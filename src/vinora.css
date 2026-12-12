@@ -33,6 +33,12 @@
   background: var(--aura-bg);
 }
 
+/* Cibles tactiles : Aura utilise 40 px pour les boutons compacts ; le projet
+   applique le minimum de 44 px sans modifier le framework. */
+.aura-app .aura-btn--sm {
+  min-height: 44px;
+}
+
 .vinora-auth-shell {
   display: grid;
   align-items: center;

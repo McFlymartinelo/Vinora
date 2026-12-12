@@ -237,7 +237,7 @@ export function InventoryPage({
       ) : bottles.length === 0 ? (
         <EmptyState
           title={search || color || drinkStatus ? "Aucun vin ne correspond" : "Votre cave est encore vide"}
-          description={search || color || drinkStatus ? "Modifiez la recherche ou les filtres." : "Ajoutez une référence manuellement. Le scanner sera disponible dans une étape suivante."}
+          description={search || color || drinkStatus ? "Modifiez la recherche ou les filtres." : "Ajoutez une référence manuellement depuis ce bouton ou depuis le scanner."}
           action={<Button onClick={() => { setEditing(null); setFormOpen(true) }}>Ajouter un vin</Button>}
         />
       ) : (

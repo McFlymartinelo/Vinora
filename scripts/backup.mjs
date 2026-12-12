@@ -1,6 +1,6 @@
 import { resolve } from "node:path"
 import { existsSync } from "node:fs"
-import { createBackup } from "../server/backup/backup-service.js"
+import { createBackup } from "../server/backup/backup-service.ts"
 
 if (existsSync(resolve(process.cwd(), ".env"))) process.loadEnvFile(resolve(process.cwd(), ".env"))
 
