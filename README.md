@@ -50,7 +50,7 @@ Variables à fournir dans `.env` en production : `AUTH_SECRET`, `AUTH_REGISTRATI
 
 ## Déploiement Cloudflare Tunnel
 
-Pour une instance OCI sans reverse proxy local, `deploy/cloudflare/` fournit un compose autonome : `vinora` et `cloudflared` sur un réseau Docker interne, **aucun port entrant à ouvrir** (seul SSH reste nécessaire). C’est le mode recommandé par ApexGrid pour une PWA qui exige HTTPS. La procédure complète est dans [`deploy/cloudflare/README.md`](deploy/cloudflare/README.md).
+Pour une instance OCI derrière un Cloudflare Tunnel **déjà installé sur l’hôte** (modèle ApexGrid), `deploy/cloudflare/` fournit un compose qui ne contient que `vinora`, lié à `127.0.0.1:3000` : **aucun port entrant à ouvrir** (seul SSH reste nécessaire) et aucun jeton de tunnel dans le `.env`. Le tunnel doit router `cave.martylab.fr` vers `http://localhost:3000`. La procédure complète est dans [`deploy/cloudflare/README.md`](deploy/cloudflare/README.md).
 
 ```bash
 docker compose -f deploy/cloudflare/compose.yaml up -d --build

@@ -1,14 +1,12 @@
-# Déploiement Vinora derrière un Cloudflare Tunnel « managé par le dashboard ».
+# Déploiement Vinora derrière un Cloudflare Tunnel EXISTANT, installé sur
+# l'hôte (modèle ApexGrid). Le tunnel n'est pas géré par ce compose.
 #
 #   docker compose -f deploy/cloudflare/compose.yaml up -d --build
 #
-# Aucun port n'est publié sur l'hôte : seul cloudflared sort vers Cloudflare.
-# La Security List OCI n'a besoin que du port 22 (SSH).
-#
-# Le hostname public est configuré dans Cloudflare Zero Trust :
-#   Networks > Tunnels > <tunnel> > Public Hostname
-#     Subdomain : cave        Domain : martylab.fr
-#     Service   : HTTP        URL : vinora:3000
+# L'application n'écoute que sur 127.0.0.1:3000 : aucun port n'est exposé
+# sur Internet. La Security List OCI n'a besoin que du port 22 (SSH).
+# Le cloudflared de l'hôte doit router le hostname public vers :
+#   http://localhost:3000
 
 name: vinora-cloudflare
 
@@ -29,19 +27,17 @@ services:
       DATABASE_PATH: /data/vinora.sqlite
       MEDIA_DIR: /uploads
       BACKUP_DIR: /backups
-      # Le tunnel Cloudflare pose X-Forwarded-Proto, pas un proxy de confiance
-      # local : on ne fait pas confiance à X-Forwarded-For.
+      # Le tunnel Cloudflare pose CF-Connecting-IP ; on ne fait pas confiance
+      # à X-Forwarded-For (AUTH_TRUST_PROXY reste à 0).
       AUTH_TRUST_PROXY: "0"
       AUTH_TRUST_CF_IP: "1"
       AUTH_SECURE_COOKIES: "true"
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
     volumes:
       - vinora-data:/data
       - vinora-uploads:/uploads
       - vinora-backups:/backups
-    expose:
-      - "3000"
-    networks:
-      - web
     healthcheck:
       test:
         - CMD
@@ -52,20 +48,6 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
-
-  cloudflared:
-    image: cloudflare/cloudflared:latest
-    container_name: vinora-cloudflared
-    restart: unless-stopped
-    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
-    depends_on:
-      vinora:
-        condition: service_healthy
-    networks:
-      - web
-
-networks:
-  web:
 
 volumes:
   vinora-data:
