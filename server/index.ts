@@ -20,10 +20,15 @@ const authSecret = process.env.AUTH_SECRET
 const registrationCode = process.env.AUTH_REGISTRATION_CODE
 
 if (!authSecret || authSecret.length < 32) {
-  throw new Error("AUTH_SECRET doit être défini et contenir au moins 32 caractères.")
+  throw new Error(
+    "AUTH_SECRET manquant ou trop court. Copie .env.example en .env puis génère une valeur avec : " +
+      "node -e \"console.log(require('node:crypto').randomBytes(32).toString('base64url'))\"",
+  )
 }
 if (!registrationCode || registrationCode.length < 16) {
-  throw new Error("AUTH_REGISTRATION_CODE doit être défini (16 caractères minimum).")
+  throw new Error(
+    "AUTH_REGISTRATION_CODE manquant ou trop court. Renseigne une valeur privée d’au moins 16 caractères dans .env.",
+  )
 }
 if (!Number.isInteger(port) || port < 1 || port > 65_535) {
   throw new Error("PORT invalide.")
