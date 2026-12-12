@@ -57,8 +57,9 @@ services:
 networks:
   proxy:
     external: true
-    # Si le réseau partagé porte un autre nom, modifier cette ligne.
-    name: proxy
+    # cloudflared est attaché au réseau du projet ApexGrid : c'est le seul
+    # réseau sur lequel il peut résoudre le nom vinora-app-1.
+    name: apex-grid_default
 
 volumes:
   vinora-data:

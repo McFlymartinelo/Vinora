@@ -40,16 +40,19 @@ docker network ls
 docker network inspect proxy --format '{{range .Containers}}{{.Name}} {{end}}'
 ```
 
-Le conteneur `cloudflared` doit apparaître sur le réseau `proxy` avec les
-autres apps. Si ton réseau porte un autre nom, modifier la ligne
-`networks.proxy.name` dans `deploy/cloudflare/compose.yaml` (l'interpolation
-`${...}` ne lit pas le `.env` racine, donc un `PROXY_NETWORK` dans le `.env`
-serait ignoré).
+Sur ton instance, `docker network ls` montre qu'il n'existe pas de réseau
+`proxy` : `cloudflared` est attaché à `apex-grid_default` (et au bridge).
+C'est donc ce réseau qui est déclaré dans `networks.proxy.name` du compose :
+c'est le seul endroit d'où `cloudflared` peut résoudre l'alias
+`vinora-app-1`. Si ton organisation change, modifier cette ligne
+(l'interpolation `${...}` ne lit pas le `.env` racine, donc un
+`PROXY_NETWORK` dans le `.env` serait ignoré).
 
-Si le conteneur `cloudflared` n'est sur aucun réseau commun, l'y attacher :
+Si le conteneur `cloudflared` n'était sur aucun réseau commun, l'attacher à
+celui déclaré dans le compose :
 
 ```bash
-docker network connect proxy <nom-du-conteneur-cloudflared>
+docker network connect apex-grid_default cloudflared
 ```
 
 ## 3. Serveur OCI
