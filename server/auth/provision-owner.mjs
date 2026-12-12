@@ -9,6 +9,7 @@ export async function provisionOwner({
   password,
   displayName,
   registrationCode,
+  emailToken,
   ip = "127.0.0.1",
 } = {}) {
   const existing = await db.get("SELECT count(*) AS count FROM aura_users")
@@ -24,5 +25,6 @@ export async function provisionOwner({
     displayName: displayName || undefined,
     code: registrationCode,
     ip,
+    ...(emailToken ? { emailToken } : {}),
   })
 }

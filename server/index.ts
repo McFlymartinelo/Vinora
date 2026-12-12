@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs"
+import { isIP } from "node:net"
 import { resolve } from "node:path"
 import express, { type NextFunction, type Request, type Response } from "express"
 import helmet from "helmet"
@@ -13,6 +14,9 @@ import { createVinoraRouter } from "./api/vinora-router.js"
 if (existsSync(resolve(process.cwd(), ".env"))) process.loadEnvFile(resolve(process.cwd(), ".env"))
 
 const isProduction = process.env.NODE_ENV === "production"
+// Derrière Cloudflare Tunnel, CF-Connecting-IP est posé par Cloudflare et ne
+// peut pas être forgé par le client. X-Forwarded-For n'est pas utilisé.
+const trustCfConnectingIp = process.env.AUTH_TRUST_CF_IP === "1"
 const port = Number(process.env.PORT ?? 3000)
 const appOrigin = new URL(process.env.APP_ORIGIN ?? `http://localhost:${port}`).origin
 const databasePath = resolve(process.env.DATABASE_PATH ?? "./data/vinora.sqlite")
@@ -151,7 +155,7 @@ app.use("/api", (req: Request, res: Response, next: NextFunction) => {
 })
 
 const authRouter = createExpressAuthRouter(auth, {
-  clientIp: (req: Request) => req.ip,
+  clientIp,
 })
 
 // Aucun compte ne peut être créé via HTTP. Le premier propriétaire est ajouté
@@ -254,6 +258,15 @@ async function shutdown() {
 }
 process.once("SIGINT", () => void shutdown())
 process.once("SIGTERM", () => void shutdown())
+
+function clientIp(req: Request): string {
+  if (trustCfConnectingIp) {
+    const header = req.get("cf-connecting-ip")
+    const candidate = header?.split(",")[0]?.trim()
+    if (candidate && isIP(candidate)) return candidate
+  }
+  return req.ip ?? "127.0.0.1"
+}
 
 function parseTrustProxy(value: string | undefined): boolean | number {
   if (!value || value === "0" || value.toLowerCase() === "false") return false

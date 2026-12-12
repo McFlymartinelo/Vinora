@@ -48,4 +48,23 @@ Le nom doit correspondre exactement à un répertoire de `BACKUP_DIR`. La restau
 
 Variables à fournir dans `.env` en production : `AUTH_SECRET`, `AUTH_REGISTRATION_CODE`, `RESEND_API_KEY`, `MAIL_FROM`, `APP_ORIGIN=https://cave.martylab.fr`, et les trois variables VAPID pour activer les push. Le domaine `cave.martylab.fr` doit être configuré dans le reverse proxy existant ; ce dépôt ne le modifie pas.
 
+## Déploiement Cloudflare Tunnel
+
+Pour une instance OCI sans reverse proxy local, `deploy/cloudflare/` fournit un compose autonome : `vinora` et `cloudflared` sur un réseau Docker interne, **aucun port entrant à ouvrir** (seul SSH reste nécessaire). C’est le mode recommandé par ApexGrid pour une PWA qui exige HTTPS. La procédure complète est dans [`deploy/cloudflare/README.md`](deploy/cloudflare/README.md).
+
+```bash
+docker compose -f deploy/cloudflare/compose.yaml up -d --build
+```
+
+Le premier compte se crée ensuite dans le conteneur, une seule fois, avec `BOOTSTRAP_EMAIL` et `BOOTSTRAP_PASSWORD` :
+
+```bash
+docker compose -f deploy/cloudflare/compose.yaml exec -T \
+  -e BOOTSTRAP_EMAIL="proprietaire@exemple.fr" \
+  -e BOOTSTRAP_PASSWORD="…" \
+  vinora node dist/server/auth/bootstrap-owner.mjs
+```
+
+Dans ce mode, `AUTH_TRUST_CF_IP=1` fait utiliser `CF-Connecting-IP` pour le rate limiting au lieu de l’IP du tunnel. Les scripts de `scripts/` (bootstrap interactif, sauvegarde locale) nécessitent `tsx` et ne sont pas copiés dans l’image : en production, utiliser les CLI compilés `dist/server/auth/bootstrap-owner.mjs`, `dist/server/backup/backup-service-cli.js` et `dist/server/backup/restore-cli.mjs`.
+
 La direction artistique et les décisions d’architecture sont décrites dans `DESIGN.md` et `ARCHITECTURE.md`.

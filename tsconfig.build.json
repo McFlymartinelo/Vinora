@@ -14,6 +14,14 @@
     "declaration": false,
     "esModuleInterop": true
   },
-  "include": ["server/**/*.ts", "src/aura/auth/server/**/*.mjs", "src/aura/notify/server/**/*.mjs", "src/aura/pwa/cache-headers.snippet.mjs"],
+  "include": [
+    "server/**/*.ts",
+    "server/auth/provision-owner.mjs",
+    "server/auth/bootstrap-owner.mjs",
+    "server/backup/restore-cli.mjs",
+    "src/aura/auth/server/**/*.mjs",
+    "src/aura/notify/server/**/*.mjs",
+    "src/aura/pwa/cache-headers.snippet.mjs"
+  ],
   "exclude": ["server/**/*.test.ts"]
 }
