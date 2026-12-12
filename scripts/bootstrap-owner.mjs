@@ -7,7 +7,7 @@ import {
   createConsoleMailer,
   createResendMailer,
 } from "../src/aura/auth/server/index.mjs"
-import { openDatabase } from "../server/db/migrations.js"
+import { openDatabase } from "../server/db/migrations.ts"
 import { provisionOwner } from "../server/auth/provision-owner.mjs"
 
 if (existsSync(resolve(process.cwd(), ".env"))) process.loadEnvFile(resolve(process.cwd(), ".env"))

@@ -23,10 +23,11 @@
     "test:auth-bootstrap": "node --test server/auth/provision-owner.test.mjs",
     "test": "npm run test:aura && npm run test:database && npm run test:auth-bootstrap && npm run test:catalog && npm run test:alerts && npm run test:backup && npm run test:api && npm run test:security",
     "smoke:server": "node scripts/smoke-server.mjs",
-    "auth:bootstrap": "node scripts/bootstrap-owner.mjs",
+    "auth:bootstrap": "node --import tsx scripts/bootstrap-owner.mjs",
     "backup": "node --import tsx scripts/backup.mjs",
     "restore": "node scripts/restore-backup.mjs",
-    "pwa:icons": "pwa-assets-generator --preset minimal public/vinora-icon.svg"
+    "brand:assets": "node scripts/sync-brand-assets.mjs",
+    "pwa:icons": "npm run brand:assets"
   },
   "dependencies": {
     "busboy": "^1.6.0",
