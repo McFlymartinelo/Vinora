@@ -1,0 +1,104 @@
+import { lazy, Suspense, useState } from "react"
+import { AuthScreen, useAuth } from "./aura/auth/react"
+import { AppBar, BottomTabs, Button, Screen, Skeleton } from "./aura/react"
+import { DashboardPage } from "./features/dashboard/DashboardPage"
+import { InventoryPage } from "./features/bottles/InventoryPage"
+import { ScannerPage } from "./features/scanner/ScannerPage"
+import { AlertScheduleSync } from "./features/alerts/AlertScheduleSync"
+import { AdvisorPage } from "./features/recommendations/AdvisorPage"
+
+const StatisticsPage = lazy(() => import("./features/statistics/StatisticsPage").then((module) => ({ default: module.StatisticsPage })))
+
+export function App() {
+  const { status, user, signOut } = useAuth()
+  const [tab, setTab] = useState("home")
+  const [focusedBottleId, setFocusedBottleId] = useState<number | null>(null)
+
+  if (status === "loading") {
+    return (
+      <div className="aura-app">
+        <main className="vinora-loading" aria-live="polite" aria-busy="true">
+          <span className="vinora-monogram" aria-hidden="true">V</span>
+          <span>VINORA</span>
+          <span className="aura-sr-only">Chargement de la session</span>
+        </main>
+      </div>
+    )
+  }
+
+  if (status === "anonymous") {
+    return (
+      <div className="aura-app vinora-auth-shell">
+        <AuthScreen
+          appName="VINORA"
+          tagline="Votre cave, au bon moment."
+          initialMode="signin"
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div className="aura-app">
+      <AlertScheduleSync />
+      <div className="aura-frame">
+        <AppBar
+          title="VINORA"
+          subtitle={user?.displayName ? `Bonjour, ${user.displayName}` : "Votre cave à vin"}
+          actions={
+            <Button variant="ghost" size="sm" onClick={() => void signOut()}>
+              Déconnexion
+            </Button>
+          }
+        />
+        <Screen>
+          {tab === "home" ? <DashboardPage onOpenStatistics={() => setTab("stats")} onOpenAdvisor={() => setTab("advisor")} /> : tab === "cellar" ? (
+            <InventoryPage initialSelectedId={focusedBottleId} onInitialSelectionHandled={() => setFocusedBottleId(null)} />
+          ) : tab === "advisor" ? (
+            <AdvisorPage onBack={() => setTab("home")} onOpenBottle={(id) => { setFocusedBottleId(id); setTab("cellar") }} />
+          ) : tab === "stats" ? (
+            <Suspense fallback={<div className="aura-content vinora-statistics"><Skeleton height={36} /><Skeleton height={220} /><span className="aura-sr-only">Chargement des statistiques</span></div>}>
+              <StatisticsPage onBack={() => setTab("home")} />
+            </Suspense>
+          ) : <ScannerPage onCreated={() => setTab("cellar")} />}
+        </Screen>
+        <BottomTabs
+          value={tab === "stats" || tab === "advisor" ? "home" : tab}
+          onChange={(id) => { setTab(id); if (id !== "cellar") setFocusedBottleId(null) }}
+          items={[
+            { id: "home", label: "Accueil", icon: <HomeGlyph /> },
+            { id: "scanner", label: "Scanner", icon: <ScannerTabGlyph />, cta: true },
+            { id: "cellar", label: "Ma cave", icon: <CellarGlyph /> },
+          ]}
+        />
+      </div>
+    </div>
+  )
+}
+
+function HomeGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m3 10 9-7 9 7" />
+      <path d="M5 9v11h14V9M9 20v-6h6v6" />
+    </svg>
+  )
+}
+
+function CellarGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M8 3h8v3l-1.5 2v3c0 2 3 3.5 3 6v1a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3v-1c0-2.5 3-4 3-6V8L8 6V3Z" />
+      <path d="M8 15c2.5 1 5.5 1 8 0" />
+    </svg>
+  )
+}
+
+function ScannerTabGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" />
+      <path d="M7 12h10M9 10v4m3-4v4m3-4v4" />
+    </svg>
+  )
+}

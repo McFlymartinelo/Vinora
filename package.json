@@ -1,0 +1,63 @@
+{
+  "name": "vinora",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "dev": "tsx watch server/index.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build:server": "tsc -p tsconfig.build.json",
+    "build:client": "vite build",
+    "build": "npm run typecheck && npm run build:server && npm run build:client",
+    "start": "node dist/server/index.js",
+    "test:aura": "node --test src/aura/auth/server/test/auth.test.mjs src/aura/auth/server/test/node.test.mjs src/aura/auth/server/test/security.test.mjs src/aura/auth/server/test/express.test.mjs src/aura/notify/server/test/security.test.mjs src/aura/notify/server/test/schedule.test.mjs src/aura/notify/server/test/webpush-options.test.mjs",
+    "test:database": "node --import tsx --test server/db/test/migrations.test.ts",
+    "test:catalog": "node --import tsx --test server/integrations/open-food-facts.test.ts",
+    "test:alerts": "node --import tsx --test src/features/alerts/build-alert-schedule.test.ts",
+    "test:backup": "node --import tsx --test server/backup/backup-service.test.ts",
+    "test:api": "node --import tsx --test server/api/vinora-router.test.ts",
+    "test:security": "node --import tsx --test server/api/security.test.ts",
+    "test:auth-bootstrap": "node --test server/auth/provision-owner.test.mjs",
+    "test": "npm run test:aura && npm run test:database && npm run test:auth-bootstrap && npm run test:catalog && npm run test:alerts && npm run test:backup && npm run test:api && npm run test:security",
+    "smoke:server": "node scripts/smoke-server.mjs",
+    "auth:bootstrap": "node scripts/bootstrap-owner.mjs",
+    "backup": "node scripts/backup.mjs",
+    "restore": "node scripts/restore-backup.mjs",
+    "pwa:icons": "pwa-assets-generator --preset minimal public/vinora-icon.svg"
+  },
+  "dependencies": {
+    "busboy": "^1.6.0",
+    "chart.js": "^4.6.3",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^8.1.0",
+    "html5-qrcode": "^2.3.9",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "sharp": "^0.35.6",
+    "web-push": "^3.6.7",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/busboy": "^1.5.5",
+    "@types/express": "^5.0.3",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@types/web-push": "^3.6.4",
+    "@vite-pwa/assets-generator": "^1.0.0",
+    "@vitejs/plugin-react": "^5.0.2",
+    "tsx": "^4.20.3",
+    "typescript": "^5.9.2",
+    "vite": "^6.4.6",
+    "vite-plugin-pwa": "^1.0.3"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "^15.0.3"
+    }
+  }
+}
