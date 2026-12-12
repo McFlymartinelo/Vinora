@@ -50,7 +50,7 @@ Variables à fournir dans `.env` en production : `AUTH_SECRET`, `AUTH_REGISTRATI
 
 ## Déploiement Cloudflare Tunnel
 
-Pour une instance OCI derrière un Cloudflare Tunnel **déjà installé sur l’hôte** (modèle ApexGrid), `deploy/cloudflare/` fournit un compose qui ne contient que `vinora`, lié à `127.0.0.1:3000` : **aucun port entrant à ouvrir** (seul SSH reste nécessaire) et aucun jeton de tunnel dans le `.env`. Le tunnel doit router `cave.martylab.fr` vers `http://localhost:3000`. La procédure complète est dans [`deploy/cloudflare/README.md`](deploy/cloudflare/README.md).
+Pour une instance OCI derrière le tunnel Cloudflare existant `OCI_martylab`, `deploy/cloudflare/` fournit un compose qui ne contient que `vinora` : **aucun port entrant à ouvrir**, aucun `cloudflared` à installer, aucun jeton de tunnel. Le conteneur rejoint le réseau Docker partagé sous l’alias `vinora-app-1`, attendu par la route Cloudflare, et `APP_ORIGIN` y est fixé à `https://vinora.martylab.fr`. La procédure complète est dans [`deploy/cloudflare/README.md`](deploy/cloudflare/README.md).
 
 ```bash
 docker compose -f deploy/cloudflare/compose.yaml up -d --build

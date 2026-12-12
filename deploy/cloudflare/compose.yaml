@@ -1,12 +1,12 @@
-# Déploiement Vinora derrière un Cloudflare Tunnel EXISTANT, installé sur
-# l'hôte (modèle ApexGrid). Le tunnel n'est pas géré par ce compose.
+# Vinora derrière le tunnel Cloudflare EXISTANT « OCI_martylab » (dashboard).
 #
 #   docker compose -f deploy/cloudflare/compose.yaml up -d --build
 #
-# L'application n'écoute que sur 127.0.0.1:3000 : aucun port n'est exposé
-# sur Internet. La Security List OCI n'a besoin que du port 22 (SSH).
-# Le cloudflared de l'hôte doit router le hostname public vers :
-#   http://localhost:3000
+# cloudflared tourne déjà dans un conteneur sur le réseau Docker partagé
+# (PROXY_NETWORK, par défaut « proxy ») avec les autres apps martylab.fr.
+# Aucun cloudflared à installer sur l'hôte, aucun token dans le .env,
+# aucun port publié sur l'hôte : la cible du tunnel est vinora-app-1:3000,
+# fournie ci-dessous comme alias réseau.
 
 name: vinora-cloudflare
 
@@ -23,17 +23,22 @@ services:
     environment:
       NODE_ENV: production
       PORT: "3000"
-      APP_ORIGIN: ${APP_ORIGIN:-https://cave.martylab.fr}
+      # Fixé ici : l'interpolation Compose ne lit pas le .env racine.
+      APP_ORIGIN: https://vinora.martylab.fr
       DATABASE_PATH: /data/vinora.sqlite
       MEDIA_DIR: /uploads
       BACKUP_DIR: /backups
-      # Le tunnel Cloudflare pose CF-Connecting-IP ; on ne fait pas confiance
-      # à X-Forwarded-For (AUTH_TRUST_PROXY reste à 0).
+      # Cloudflare tunnel pose CF-Connecting-IP : l'IP client vient de là,
+      # pas de X-Forwarded-For (AUTH_TRUST_PROXY reste à 0).
       AUTH_TRUST_PROXY: "0"
       AUTH_TRUST_CF_IP: "1"
       AUTH_SECURE_COOKIES: "true"
-    ports:
-      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    expose:
+      - "3000"
+    networks:
+      proxy:
+        aliases:
+          - vinora-app-1
     volumes:
       - vinora-data:/data
       - vinora-uploads:/uploads
@@ -48,6 +53,12 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+
+networks:
+  proxy:
+    external: true
+    # Si le réseau partagé porte un autre nom, modifier cette ligne.
+    name: proxy
 
 volumes:
   vinora-data:
