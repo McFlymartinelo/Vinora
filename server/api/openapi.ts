@@ -1,0 +1,102 @@
+import type { Router } from "express"
+
+/** Contrat OpenAPI 3.1 minimal mais complet pour les routes de Vinora. */
+export const openapiDocument = {
+  openapi: "3.1.0",
+  info: {
+    title: "VINORA API",
+    version: "0.1.0",
+    description: "API privée de gestion de cave à vin. Toutes les routes métier exigent une session Aura (cookie httpOnly).",
+  },
+  servers: [{ url: "/api" }],
+  security: [{ cookieAuth: [] }],
+  components: {
+    securitySchemes: {
+      cookieAuth: { type: "apiKey", in: "cookie", name: "aura_session" },
+    },
+    schemas: {
+      Error: {
+        type: "object",
+        required: ["error", "code"],
+        properties: { error: { type: "string" }, code: { type: "string" } },
+      },
+      Wine: {
+        type: "object",
+        properties: {
+          id: { type: "integer" },
+          name: { type: "string" },
+          domaine: { type: ["string", "null"] },
+          vintageYear: { type: ["integer", "null"] },
+          color: { type: "string", enum: ["red", "white", "rose", "orange", "other"] },
+          quantityAvailable: { type: "integer", minimum: 0 },
+          drinkStatus: { type: "string", enum: ["too_young", "mature", "soon", "overdue"] },
+        },
+      },
+    },
+  },
+  paths: {
+    "/auth/register": { post: { summary: "Fermée : création de compte hors ligne uniquement", security: [], responses: { "403": { description: "Inscription refusée" } } } },
+    "/auth/login": { post: { summary: "Connexion Aura + OTP", security: [], responses: { "200": { description: "Session" } } } },
+    "/dashboard": { get: { summary: "Indicateurs et sections du tableau de bord", responses: { "200": { description: "Résumé réel" } } } },
+    "/bottles": {
+      get: { summary: "Inventaire paginé", parameters: [
+        { name: "q", in: "query", schema: { type: "string" } },
+        { name: "color", in: "query", schema: { type: "string" } },
+        { name: "drink_status", in: "query", schema: { type: "string" } },
+        { name: "sort", in: "query", schema: { type: "string", enum: ["newest", "name", "vintage"] } },
+        { name: "cursor", in: "query", schema: { type: "string" } },
+        { name: "limit", in: "query", schema: { type: "integer", maximum: 100 } },
+      ], responses: { "200": { description: "Page de références" } } },
+      post: { summary: "Créer une référence (+ achat initial optionnel)", responses: { "201": { description: "Référence créée" } } },
+    },
+    "/bottles/{id}": {
+      get: { summary: "Fiche détaillée", responses: { "200": { description: "Fiche" }, "404": { description: "Introuvable" } } },
+      put: { summary: "Modifier les informations éditables", responses: { "200": { description: "Fiche mise à jour" } } },
+      delete: { summary: "Archiver si stock nul", responses: { "204": { description: "Archivé" }, "409": { description: "Stock restant" } } },
+    },
+    "/purchases": {
+      get: { summary: "Historique des achats", responses: { "200": { description: "Achats" } } },
+      post: { summary: "Ajouter un achat (Idempotency-Key requis)", parameters: [{ name: "Idempotency-Key", in: "header", required: true, schema: { type: "string" } }], responses: { "201": { description: "Achat créé" } } },
+    },
+    "/tastings": {
+      get: { summary: "Historique des dégustations", responses: { "200": { description: "Dégustations" } } },
+      post: { summary: "Déguster (transaction atomique, Idempotency-Key requis)", parameters: [{ name: "Idempotency-Key", in: "header", required: true, schema: { type: "string" } }], responses: { "201": { description: "Dégustation enregistrée" } } },
+    },
+    "/stock/adjustments": { post: { summary: "Corriger le stock (motif obligatoire)", responses: { "201": { description: "Correction enregistrée" } } } },
+    "/stock/transfers": { post: { summary: "Transférer un lot entre emplacements", responses: { "201": { description: "Transfert enregistré" } } } },
+    "/locations": {
+      get: { summary: "Arbre des emplacements", responses: { "200": { description: "Emplacements" } } },
+      post: { summary: "Créer un emplacement", responses: { "201": { description: "Emplacement créé" } } },
+    },
+    "/locations/{id}": {
+      put: { summary: "Renommer ou déplacer un emplacement", responses: { "200": { description: "Emplacement mis à jour" } } },
+      delete: { summary: "Archiver si vide", responses: { "204": { description: "Archivé" }, "409": { description: "Non vide" } } },
+    },
+    "/alerts": { get: { summary: "Alertes de maturité et de fin de garde", responses: { "200": { description: "Alertes" } } } },
+    "/statistics": { get: { summary: "Agrégats financiers et distributions", responses: { "200": { description: "Statistiques" } } } },
+    "/recommendations": { post: { summary: "Trois suggestions à partir du stock disponible", responses: { "200": { description: "Suggestions" } } } },
+    "/catalog/barcode-lookup": { post: { summary: "Recherche EAN via Open Food Facts (suggestion non enregistrée)", responses: { "200": { description: "Suggestion" } } } },
+    "/media": { post: { summary: "Upload d’étiquette (image réelle, ré-encodée, privée)", responses: { "201": { description: "Ressource créée" } } } },
+    "/media/{id}": { get: { summary: "Lire une étiquette privée", responses: { "200": { description: "image/webp" }, "404": { description: "Introuvable" } } } },
+    "/notifications/schedule": {
+      get: { summary: "Échéances Aura Notify", responses: { "200": { description: "Calendrier" } } },
+      post: { summary: "Remplacer les échéances futures", responses: { "200": { description: "Calendrier mis à jour" } } },
+    },
+    "/push/vapid": { get: { summary: "Clé VAPID publique", security: [], responses: { "200": { description: "Configuration push" } } } },
+    "/health": { get: { summary: "Contrôle d’état", security: [], responses: { "200": { description: "OK" } } } },
+  },
+} as const
+
+/** Send the JSON contract without exposing Swagger UI in production. */
+export function registerOpenApi(router: Router, options: { allowDocsUi: boolean } = { allowDocsUi: false }) {
+  router.get("/openapi.json", (_req, res) => res.json(openapiDocument))
+  if (options.allowDocsUi) {
+    router.get("/docs", (_req, res) => {
+      res.type("html").send(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>VINORA API</title>
+<link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css"></head><body><div id="swagger-ui"></div>
+<script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+<script>SwaggerUIBundle({url:'/api/openapi.json',dom_id:'#swagger-ui'});</script></body></html>`)
+    })
+  }
+  return openapiDocument
+}

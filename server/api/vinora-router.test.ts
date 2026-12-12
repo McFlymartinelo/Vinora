@@ -1,0 +1,749 @@
+import assert from "node:assert/strict"
+import express from "express"
+import { randomBytes } from "node:crypto"
+import { once } from "node:events"
+import { mkdtempSync, readdirSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import test from "node:test"
+import sharp from "sharp"
+import { createAuthService } from "../../src/aura/auth/server/index.mjs"
+import { openDatabase } from "../db/migrations.js"
+import type { OpenFoodFactsSuggestion } from "../integrations/open-food-facts.js"
+import { createVinoraRouter } from "./vinora-router.js"
+
+async function setup(lookupBarcode?: (ean: string) => Promise<OpenFoodFactsSuggestion>, mediaDirectory?: string) {
+  const { db } = openDatabase({ file: ":memory:" })
+  const registrationCode = randomBytes(18).toString("base64url")
+  const auth = createAuthService({
+    db,
+    mailer: async () => {},
+    config: {
+      secret: randomBytes(32).toString("base64url"),
+      appName: "VINORA tests",
+      registrationCode,
+      requireEmailVerification: false,
+      requireOtpOnLogin: false,
+      rateLimitMax: 1000,
+      rateLimitOtpMax: 1000,
+    },
+  })
+  const app = express()
+  app.use("/api", createVinoraRouter({ db, auth, lookupBarcode, mediaDirectory }))
+  app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    const details = error && typeof error === "object" ? error as { status?: number; code?: string; message?: string } : {}
+    const status = details.status ?? 500
+    res.status(status).json({ error: status === 500 ? "Erreur serveur." : details.message, code: details.code ?? (status === 500 ? "server_error" : "request_error") })
+  })
+  const server = app.listen(0, "127.0.0.1")
+  await once(server, "listening")
+  const address = server.address()
+  if (!address || typeof address === "string") throw new Error("Échec du démarrage du serveur de test")
+  const baseUrl = `http://127.0.0.1:${address.port}/api`
+  const tokenFor = async (email: string) => {
+    const result = await auth.register({ email, password: "TastingPassword!234", code: registrationCode })
+    const issued = result as { session?: { token: string } }
+    if (!issued.session) throw new Error("Le compte de test n'a pas reçu de session.")
+    return issued.session.token
+  }
+  const close = async () => {
+    server.close()
+    await once(server, "close")
+    db.close()
+  }
+  return { db, auth, baseUrl, tokenFor, close }
+}
+
+async function request(baseUrl: string, token: string, path: string, init: RequestInit = {}) {
+  return fetch(`${baseUrl}${path}`, {
+    ...init,
+    headers: {
+      ...(init.body ? { "Content-Type": "application/json" } : {}),
+      Authorization: `Bearer ${token}`,
+      ...((init.headers as Record<string, string> | undefined) ?? {}),
+    },
+  })
+}
+
+test("crée une référence et un achat initial séparés et retourne les positions de stock", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("inventory@example.test")
+    const locationResponse = await request(app.baseUrl, token, "/locations", {
+      method: "POST",
+      body: JSON.stringify({ name: "Casier 1", kind: "rack" }),
+    })
+    assert.equal(locationResponse.status, 201)
+    const { location } = await locationResponse.json() as { location: { id: number } }
+
+    const bottleResponse = await request(app.baseUrl, token, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Clos des Tests",
+        domaine: "Domaine Exemple",
+        color: "red",
+        wineType: "still",
+        vintageYear: 2020,
+        drinkFromYear: 2025,
+        drinkToYear: 2032,
+        grapes: ["Merlot", "Cabernet Franc"],
+        openingPurchase: {
+          purchasedOn: "2026-04-10",
+          supplier: "Caviste du quartier",
+          quantity: 3,
+          unitPriceCents: 1590,
+          locationId: location.id,
+        },
+      }),
+    })
+    assert.equal(bottleResponse.status, 201)
+    const bottle = await bottleResponse.json() as { id: number; quantityAvailable: number; grapes: Array<{ name: string }>; positions: Array<{ id: number }>; purchaseHistory: Array<{ quantityReceived: number }> }
+    assert.equal(bottle.quantityAvailable, 3)
+    assert.deepEqual(bottle.grapes.map((grape) => grape.name), ["Cabernet Franc", "Merlot"])
+    assert.equal(bottle.positions.length, 1)
+    assert.equal(bottle.purchaseHistory.length, 1)
+    assert.equal(bottle.purchaseHistory[0]?.quantityReceived, 3)
+
+    const listed = await request(app.baseUrl, token, "/bottles?in_stock=true&color=red")
+    assert.equal(listed.status, 200)
+    assert.equal((await listed.json() as { data: unknown[] }).data.length, 1)
+  } finally {
+    await app.close()
+  }
+})
+
+test("dégustation décrémente le stock atomiquement et rejoue une clé sans double consommation", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("tasting@example.test")
+    const locationResponse = await request(app.baseUrl, token, "/locations", {
+      method: "POST",
+      body: JSON.stringify({ name: "Cave", kind: "cellar" }),
+    })
+    const { location } = await locationResponse.json() as { location: { id: number } }
+    const createResponse = await request(app.baseUrl, token, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Pinot Test",
+        color: "red",
+        wineType: "still",
+        vintageYear: 2019,
+        drinkFromYear: 2024,
+        drinkToYear: 2030,
+        openingPurchase: { purchasedOn: "2026-01-02", quantity: 2, locationId: location.id },
+      }),
+    })
+    const bottle = await createResponse.json() as { id: number; positions: Array<{ id: number }> }
+    const body = JSON.stringify({
+      wineId: bottle.id,
+      stockPositionId: bottle.positions[0]!.id,
+      quantityConsumed: 1,
+      ratingTenths: 85,
+      comment: "Test réussi",
+      pairing: "Fromages",
+    })
+    const headers = { "Idempotency-Key": "tasting-request-0001" }
+    const first = await request(app.baseUrl, token, "/tastings", { method: "POST", headers, body })
+    assert.equal(first.status, 201)
+    const firstBody = await first.json() as { tasting: { ratingTenths: number }; stockRemaining: number }
+    assert.equal(firstBody.tasting.ratingTenths, 85)
+    assert.equal(firstBody.stockRemaining, 1)
+
+    const retry = await request(app.baseUrl, token, "/tastings", { method: "POST", headers, body })
+    assert.equal(retry.status, 200)
+    assert.deepEqual(await retry.json(), firstBody)
+    assert.equal(app.db.get("SELECT quantity_on_hand FROM stock_positions WHERE id = ?", [bottle.positions[0]!.id])?.quantity_on_hand, 1)
+    assert.equal(app.db.get("SELECT count(*) AS count FROM tastings")?.count, 1)
+    assert.equal(app.db.get("SELECT count(*) AS count FROM stock_movements WHERE movement_type = 'consume'")?.count, 1)
+  } finally {
+    await app.close()
+  }
+})
+
+test("refuse le stock insuffisant sans créer de dégustation ni mouvement partiel", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("empty-stock@example.test")
+    const now = new Date().toISOString()
+    const wineId = app.db.run(
+      `INSERT INTO wines (user_id, name, color, wine_type, drink_from_year, drink_to_year, created_at, updated_at)
+       VALUES (1, 'Vin épuisé', 'white', 'still', 2025, 2030, ?, ?)`,
+      [now, now],
+    ).lastInsertRowid
+    const locationId = app.db.run(
+      "INSERT INTO locations (user_id, name, kind, created_at, updated_at) VALUES (1, 'Étagère vide', 'shelf', ?, ?)",
+      [now, now],
+    ).lastInsertRowid
+    const purchaseId = app.db.run(
+      "INSERT INTO purchases (user_id, purchased_on, created_at) VALUES (1, '2026-06-01', ?)",
+      [now],
+    ).lastInsertRowid
+    const lineId = app.db.run(
+      "INSERT INTO purchase_lines (user_id, purchase_id, wine_id, quantity_received, created_at) VALUES (1, ?, ?, 1, ?)",
+      [purchaseId, wineId, now],
+    ).lastInsertRowid
+    const positionId = app.db.run(
+      `INSERT INTO stock_positions (user_id, purchase_line_id, wine_id, location_id, quantity_on_hand, created_at, updated_at)
+       VALUES (1, ?, ?, ?, 0, ?, ?)`,
+      [lineId, wineId, locationId, now, now],
+    ).lastInsertRowid
+
+    const response = await request(app.baseUrl, token, "/tastings", {
+      method: "POST",
+      headers: { "Idempotency-Key": "tasting-empty-0001" },
+      body: JSON.stringify({ wineId, stockPositionId: positionId, quantityConsumed: 1 }),
+    })
+    assert.equal(response.status, 409)
+    assert.equal((await response.json() as { code: string }).code, "insufficient_stock")
+    assert.equal(app.db.get("SELECT count(*) AS count FROM tastings")?.count, 0)
+    assert.equal(app.db.get("SELECT count(*) AS count FROM stock_movements WHERE movement_type = 'consume'")?.count, 0)
+  } finally {
+    await app.close()
+  }
+})
+
+test("les identifiants d’un autre propriétaire restent invisibles", async () => {
+  const app = await setup()
+  try {
+    const ownerToken = await app.tokenFor("owner-api@example.test")
+    const otherToken = await app.tokenFor("other-api@example.test")
+    const created = await request(app.baseUrl, ownerToken, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({ name: "Privé", color: "other", wineType: "still", drinkFromYear: 2025, drinkToYear: 2030 }),
+    })
+    const bottle = await created.json() as { id: number }
+    const response = await request(app.baseUrl, otherToken, `/bottles/${bottle.id}`)
+    assert.equal(response.status, 404)
+    assert.equal((await response.json() as { code: string }).code, "not_found")
+  } finally {
+    await app.close()
+  }
+})
+
+test("pagination par curseur et filtre de maturité restent déterministes", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("filters@example.test")
+    const currentYear = new Date().getFullYear()
+    for (const [name, drinkFromYear] of [["Bordeaux", currentYear - 1], ["Chianti", currentYear - 1], ["Merlot", currentYear + 2]] as const) {
+      const response = await request(app.baseUrl, token, "/bottles", {
+        method: "POST",
+        body: JSON.stringify({
+          name,
+          color: "red",
+          wineType: "still",
+          drinkFromYear,
+          drinkToYear: currentYear + 6,
+        }),
+      })
+      assert.equal(response.status, 201)
+    }
+
+    const firstPageResponse = await request(app.baseUrl, token, "/bottles?sort=name&limit=1")
+    const firstPage = await firstPageResponse.json() as { data: Array<{ name: string }>; page: { hasMore: boolean; nextCursor: string } }
+    assert.equal(firstPage.data[0]?.name, "Bordeaux")
+    assert.equal(firstPage.page.hasMore, true)
+    const nextPageResponse = await request(app.baseUrl, token, `/bottles?sort=name&limit=1&cursor=${encodeURIComponent(firstPage.page.nextCursor)}`)
+    const nextPage = await nextPageResponse.json() as { data: Array<{ name: string }> }
+    assert.equal(nextPage.data[0]?.name, "Chianti")
+
+    const tooYoungResponse = await request(app.baseUrl, token, "/bottles?drink_status=too_young")
+    const tooYoung = await tooYoungResponse.json() as { data: Array<{ name: string; drinkStatus: string }> }
+    assert.deepEqual(tooYoung.data.map((item) => [item.name, item.drinkStatus]), [["Merlot", "too_young"]])
+  } finally {
+    await app.close()
+  }
+})
+
+test("valide les EAN et rejette les champs inattendus côté serveur", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("validation@example.test")
+    const response = await request(app.baseUrl, token, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "EAN invalide",
+        color: "red",
+        wineType: "still",
+        drinkFromYear: 2025,
+        drinkToYear: 2030,
+        barcodeEan: "4006381333932",
+        userId: 999,
+      }),
+    })
+    assert.equal(response.status, 400)
+    assert.equal((await response.json() as { code: string }).code, "validation_error")
+    assert.equal(app.db.get("SELECT count(*) AS count FROM wines")?.count, 0)
+  } finally {
+    await app.close()
+  }
+})
+
+test("dashboard agrège le stock et sépare les fenêtres de garde depuis SQLite", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("dashboard@example.test")
+    const locationResponse = await request(app.baseUrl, token, "/locations", {
+      method: "POST",
+      body: JSON.stringify({ name: "Cave principale", kind: "cellar" }),
+    })
+    const { location } = await locationResponse.json() as { location: { id: number } }
+    const currentYear = new Date().getFullYear()
+    const bottles = [
+      { name: "Prêt", from: currentYear - 1, to: currentYear + 4, qty: 3, price: 2000 },
+      { name: "Bientôt", from: currentYear - 1, to: currentYear + 1, qty: 1, price: 1000 },
+      { name: "Trop jeune", from: currentYear + 3, to: currentYear + 7, qty: 2, price: 1200 },
+    ]
+    for (const bottle of bottles) {
+      const response = await request(app.baseUrl, token, "/bottles", {
+        method: "POST",
+        body: JSON.stringify({
+          name: bottle.name,
+          color: "red",
+          wineType: "still",
+          drinkFromYear: bottle.from,
+          drinkToYear: bottle.to,
+          openingPurchase: {
+            purchasedOn: `${currentYear}-01-01`,
+            quantity: bottle.qty,
+            unitPriceCents: bottle.price,
+            locationId: location.id,
+          },
+        }),
+      })
+      assert.equal(response.status, 201)
+    }
+
+    const response = await request(app.baseUrl, token, "/dashboard")
+    assert.equal(response.status, 200)
+    const dashboard = await response.json() as {
+      summary: { referenceCount: number; bottlesCount: number; purchaseValueCents: number; matureBottles: number; soonBottles: number; youngBottles: number }
+      drinkNow: Array<{ name: string }>
+      watch: Array<{ name: string }>
+      tooYoung: Array<{ name: string }>
+    }
+    assert.equal(dashboard.summary.referenceCount, 3)
+    assert.equal(dashboard.summary.bottlesCount, 6)
+    assert.equal(dashboard.summary.purchaseValueCents, 9400)
+    assert.equal(dashboard.summary.matureBottles, 3)
+    assert.equal(dashboard.summary.soonBottles, 1)
+    assert.equal(dashboard.summary.youngBottles, 2)
+    assert.deepEqual(dashboard.drinkNow.map((item) => item.name), ["Prêt"])
+    assert.deepEqual(dashboard.watch.map((item) => item.name), ["Bientôt"])
+    assert.deepEqual(dashboard.tooYoung.map((item) => item.name), ["Trop jeune"])
+  } finally {
+    await app.close()
+  }
+})
+
+test("modifie une fiche sans réécrire les achats et refuse d’archiver du stock restant", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("edit-bottle@example.test")
+    const locationResponse = await request(app.baseUrl, token, "/locations", {
+      method: "POST",
+      body: JSON.stringify({ name: "Casier à vins", kind: "rack" }),
+    })
+    const { location } = await locationResponse.json() as { location: { id: number } }
+    const createResponse = await request(app.baseUrl, token, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Nom provisoire",
+        color: "white",
+        wineType: "still",
+        drinkFromYear: 2025,
+        drinkToYear: 2030,
+        openingPurchase: { purchasedOn: "2026-03-01", quantity: 2, unitPriceCents: 2500, locationId: location.id },
+      }),
+    })
+    const bottle = await createResponse.json() as { id: number }
+    const update = await request(app.baseUrl, token, `/bottles/${bottle.id}`, {
+      method: "PUT",
+      body: JSON.stringify({ name: "Nom corrigé", grapes: ["Chardonnay"] }),
+    })
+    assert.equal(update.status, 200)
+    const updated = await update.json() as { name: string; quantityAvailable: number; grapes: Array<{ name: string }>; purchaseHistory: Array<{ unitPriceCents: number }> }
+    assert.equal(updated.name, "Nom corrigé")
+    assert.equal(updated.quantityAvailable, 2)
+    assert.equal(updated.grapes[0]?.name, "Chardonnay")
+    assert.equal(updated.purchaseHistory[0]?.unitPriceCents, 2500)
+
+    const archive = await request(app.baseUrl, token, `/bottles/${bottle.id}`, { method: "DELETE" })
+    assert.equal(archive.status, 409)
+    assert.equal((await archive.json() as { code: string }).code, "stock_remaining")
+    assert.equal(app.db.get("SELECT archived_at FROM wines WHERE id = ?", [bottle.id])?.archived_at, null)
+  } finally {
+    await app.close()
+  }
+})
+
+test("archive logiquement une référence sans stock et garde sa ligne en base", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("archive@example.test")
+    const created = await request(app.baseUrl, token, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({ name: "À archiver", color: "other", wineType: "still", drinkFromYear: 2025, drinkToYear: 2030 }),
+    })
+    const bottle = await created.json() as { id: number }
+    const archived = await request(app.baseUrl, token, `/bottles/${bottle.id}`, { method: "DELETE" })
+    assert.equal(archived.status, 204)
+    assert.ok(app.db.get("SELECT archived_at FROM wines WHERE id = ?", [bottle.id])?.archived_at)
+    const hidden = await request(app.baseUrl, token, `/bottles/${bottle.id}`)
+    assert.equal(hidden.status, 404)
+  } finally {
+    await app.close()
+  }
+})
+
+test("recherche un EAN via le service catalogue sans enregistrer automatiquement la référence", async () => {
+  const queried: string[] = []
+  const app = await setup(async (ean) => {
+    queried.push(ean)
+    return {
+      found: true,
+      ean,
+      suggestions: { name: "Domaine suggéré", producer: "Producteur suggéré", originHint: "France", packagingHint: "750 ml" },
+      source: "Open Food Facts",
+    }
+  })
+  try {
+    const token = await app.tokenFor("scanner@example.test")
+    const response = await request(app.baseUrl, token, "/catalog/barcode-lookup", {
+      method: "POST",
+      body: JSON.stringify({ ean: "4006381333931" }),
+    })
+    assert.equal(response.status, 200)
+    assert.equal((await response.json() as { suggestions: { name: string } }).suggestions.name, "Domaine suggéré")
+    assert.deepEqual(queried, ["4006381333931"])
+    assert.equal(app.db.get("SELECT count(*) AS count FROM wines")?.count, 0)
+
+    const invalid = await request(app.baseUrl, token, "/catalog/barcode-lookup", {
+      method: "POST",
+      body: JSON.stringify({ ean: "4006381333932" }),
+    })
+    assert.equal(invalid.status, 400)
+    assert.deepEqual(queried, ["4006381333931"])
+  } finally {
+    await app.close()
+  }
+})
+
+test("l’ajout d’un achat est idempotent et ne réceptionne pas deux fois le stock", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("purchase-retry@example.test")
+    const locationResponse = await request(app.baseUrl, token, "/locations", {
+      method: "POST",
+      body: JSON.stringify({ name: "Casier achats", kind: "rack" }),
+    })
+    const { location } = await locationResponse.json() as { location: { id: number } }
+    const bottleResponse = await request(app.baseUrl, token, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({ name: "Achat répété", color: "red", wineType: "still", drinkFromYear: 2025, drinkToYear: 2030 }),
+    })
+    const bottle = await bottleResponse.json() as { id: number }
+    const body = JSON.stringify({
+      purchasedOn: "2026-03-20",
+      supplier: "Caviste",
+      lines: [{ wineId: bottle.id, quantity: 2, unitPriceCents: 2200, locationId: location.id }],
+    })
+    const headers = { "Idempotency-Key": "purchase-retry-0001" }
+    const first = await request(app.baseUrl, token, "/purchases", { method: "POST", headers, body })
+    assert.equal(first.status, 201)
+    const firstResult = await first.json()
+    const retry = await request(app.baseUrl, token, "/purchases", { method: "POST", headers, body })
+    assert.equal(retry.status, 200)
+    assert.deepEqual(await retry.json(), firstResult)
+    assert.equal(app.db.get("SELECT count(*) AS count FROM purchases")?.count, 1)
+    assert.equal(app.db.get("SELECT sum(quantity_on_hand) AS quantity FROM stock_positions")?.quantity, 2)
+
+    const conflict = await request(app.baseUrl, token, "/purchases", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ purchasedOn: "2026-03-20", lines: [{ wineId: bottle.id, quantity: 3, locationId: location.id }] }),
+    })
+    assert.equal(conflict.status, 409)
+    assert.equal((await conflict.json() as { code: string }).code, "idempotency_conflict")
+  } finally {
+    await app.close()
+  }
+})
+
+test("transfère un lot atomiquement sans changer le stock total et rejoue sans doublon", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("transfer@example.test")
+    const locationAResponse = await request(app.baseUrl, token, "/locations", {
+      method: "POST",
+      body: JSON.stringify({ name: "Casier source", kind: "rack" }),
+    })
+    const locationBResponse = await request(app.baseUrl, token, "/locations", {
+      method: "POST",
+      body: JSON.stringify({ name: "Casier destination", kind: "rack" }),
+    })
+    const { location: source } = await locationAResponse.json() as { location: { id: number } }
+    const { location: destination } = await locationBResponse.json() as { location: { id: number } }
+    const bottleResponse = await request(app.baseUrl, token, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "À déplacer",
+        color: "red",
+        wineType: "still",
+        drinkFromYear: 2025,
+        drinkToYear: 2030,
+        openingPurchase: { purchasedOn: "2026-02-01", quantity: 3, locationId: source.id },
+      }),
+    })
+    const bottle = await bottleResponse.json() as { positions: Array<{ id: number }> }
+    const body = JSON.stringify({ sourcePositionId: bottle.positions[0]!.id, targetLocationId: destination.id, quantity: 1 })
+    const headers = { "Idempotency-Key": "stock-transfer-0001" }
+    const first = await request(app.baseUrl, token, "/stock/transfers", { method: "POST", headers, body })
+    assert.equal(first.status, 201)
+    const result = await first.json() as { transferId: string; targetPositionId: number }
+    assert.equal(app.db.get("SELECT sum(quantity_on_hand) AS count FROM stock_positions")?.count, 3)
+    assert.equal(app.db.get("SELECT count(*) AS count FROM stock_movements WHERE transfer_id = ?", [result.transferId])?.count, 2)
+
+    const retry = await request(app.baseUrl, token, "/stock/transfers", { method: "POST", headers, body })
+    assert.equal(retry.status, 200)
+    assert.deepEqual(await retry.json(), result)
+    assert.equal(app.db.get("SELECT sum(quantity_on_hand) AS count FROM stock_positions")?.count, 3)
+    assert.equal(app.db.get("SELECT count(*) AS count FROM stock_movements WHERE transfer_id = ?", [result.transferId])?.count, 2)
+  } finally {
+    await app.close()
+  }
+})
+
+test("corrige le stock avec motif obligatoire et empêche le stock négatif", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("adjustment@example.test")
+    const locationResponse = await request(app.baseUrl, token, "/locations", {
+      method: "POST",
+      body: JSON.stringify({ name: "Cave correction", kind: "cellar" }),
+    })
+    const { location } = await locationResponse.json() as { location: { id: number } }
+    const bottleResponse = await request(app.baseUrl, token, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "À compter",
+        color: "white",
+        wineType: "still",
+        drinkFromYear: 2025,
+        drinkToYear: 2030,
+        openingPurchase: { purchasedOn: "2026-02-01", quantity: 2, locationId: location.id },
+      }),
+    })
+    const bottle = await bottleResponse.json() as { positions: Array<{ id: number }> }
+    const positionId = bottle.positions[0]!.id
+    const adjusted = await request(app.baseUrl, token, "/stock/adjustments", {
+      method: "POST",
+      headers: { "Idempotency-Key": "stock-adjust-0001" },
+      body: JSON.stringify({ stockPositionId: positionId, delta: -1, reason: "Comptage physique" }),
+    })
+    assert.equal(adjusted.status, 201)
+    assert.equal((await adjusted.json() as { quantityAvailable: number }).quantityAvailable, 1)
+
+    const underflow = await request(app.baseUrl, token, "/stock/adjustments", {
+      method: "POST",
+      headers: { "Idempotency-Key": "stock-adjust-0002" },
+      body: JSON.stringify({ stockPositionId: positionId, delta: -2, reason: "Correction test" }),
+    })
+    assert.equal(underflow.status, 409)
+    assert.equal(app.db.get("SELECT quantity_on_hand FROM stock_positions WHERE id = ?", [positionId])?.quantity_on_hand, 1)
+    assert.equal(app.db.get("SELECT count(*) AS count FROM stock_movements WHERE movement_type = 'adjustment'")?.count, 1)
+  } finally {
+    await app.close()
+  }
+})
+
+test("maintient l’arbre d’emplacements sans cycle et archive uniquement les lieux vides", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("locations@example.test")
+    const rootResponse = await request(app.baseUrl, token, "/locations", {
+      method: "POST",
+      body: JSON.stringify({ name: "Cave principale", kind: "cellar" }),
+    })
+    const { location: root } = await rootResponse.json() as { location: { id: number } }
+    const childResponse = await request(app.baseUrl, token, "/locations", {
+      method: "POST",
+      body: JSON.stringify({ name: "Étagère haute", kind: "shelf", parentId: root.id }),
+    })
+    const { location: child } = await childResponse.json() as { location: { id: number } }
+
+    const cycle = await request(app.baseUrl, token, `/locations/${root.id}`, {
+      method: "PUT",
+      body: JSON.stringify({ parentId: child.id }),
+    })
+    assert.equal(cycle.status, 400)
+    assert.equal((await cycle.json() as { code: string }).code, "location_cycle")
+
+    const rootDelete = await request(app.baseUrl, token, `/locations/${root.id}`, { method: "DELETE" })
+    assert.equal(rootDelete.status, 409)
+    const childDelete = await request(app.baseUrl, token, `/locations/${child.id}`, { method: "DELETE" })
+    assert.equal(childDelete.status, 204)
+    const rootDeleteAfterChild = await request(app.baseUrl, token, `/locations/${root.id}`, { method: "DELETE" })
+    assert.equal(rootDeleteAfterChild.status, 204)
+    assert.equal(app.db.get("SELECT count(*) AS count FROM locations WHERE archived_at IS NOT NULL")?.count, 2)
+  } finally {
+    await app.close()
+  }
+})
+
+test("statistiques agrègent dépenses, stock, dégustations et distributions par propriétaire", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("stats@example.test")
+    const currentYear = new Date().getFullYear()
+    const locationResponse = await request(app.baseUrl, token, "/locations", {
+      method: "POST",
+      body: JSON.stringify({ name: "Casier stats", kind: "rack" }),
+    })
+    const { location } = await locationResponse.json() as { location: { id: number } }
+    const bottleResponse = await request(app.baseUrl, token, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Vin statistique",
+        domaine: "Domaine stats",
+        region: "Bordeaux",
+        color: "red",
+        wineType: "still",
+        vintageYear: 2020,
+        drinkFromYear: currentYear - 1,
+        drinkToYear: currentYear + 5,
+        openingPurchase: { purchasedOn: `${currentYear}-02-01`, quantity: 2, unitPriceCents: 3000, locationId: location.id },
+      }),
+    })
+    const bottle = await bottleResponse.json() as { id: number; positions: Array<{ id: number }> }
+    const tasting = await request(app.baseUrl, token, "/tastings", {
+      method: "POST",
+      headers: { "Idempotency-Key": "stats-tasting-0001" },
+      body: JSON.stringify({ wineId: bottle.id, stockPositionId: bottle.positions[0]!.id, ratingTenths: 85 }),
+    })
+    assert.equal(tasting.status, 201)
+
+    const statsResponse = await request(app.baseUrl, token, `/statistics?from=${currentYear}-01-01&to=${currentYear}-12-31`)
+    assert.equal(statsResponse.status, 200)
+    const stats = await statsResponse.json() as {
+      stock: { referencesCount: number; bottlesCount: number; purchaseValueCents: number }
+      spend: { spendCents: number }
+      spendByYear: Array<{ year: string; bottlesPurchased: number; spendCents: number }>
+      tastingSummary: { bottlesConsumed: number; averageRatingTenths: number; tastingCount: number }
+      byRegion: Array<{ region: string; bottles: number }>
+      byVintage: Array<{ vintage: string; bottles: number }>
+      topDomains: Array<{ domaine: string; bottles: number }>
+    }
+    assert.equal(stats.stock.referencesCount, 1)
+    assert.equal(stats.stock.bottlesCount, 1)
+    assert.equal(stats.stock.purchaseValueCents, 3000)
+    assert.equal(stats.spend.spendCents, 6000)
+    assert.deepEqual(stats.spendByYear[0], { year: String(currentYear), spendCents: 6000, bottlesPurchased: 2 })
+    assert.equal(stats.tastingSummary.bottlesConsumed, 1)
+    assert.equal(stats.tastingSummary.averageRatingTenths, 85)
+    assert.equal(stats.tastingSummary.tastingCount, 1)
+    assert.equal(stats.byRegion[0]?.region, "Bordeaux")
+    assert.equal(stats.byVintage[0]?.vintage, "2020")
+    assert.equal(stats.topDomains[0]?.domaine, "Domaine stats")
+  } finally {
+    await app.close()
+  }
+})
+
+test("upload d’étiquette valide le contenu réel et sert l’image uniquement au propriétaire", async () => {
+  const mediaDirectory = mkdtempSync(join(tmpdir(), "vinora-media-test-"))
+  const app = await setup(undefined, mediaDirectory)
+  try {
+    const token = await app.tokenFor("media@example.test")
+    const otherToken = await app.tokenFor("other-media@example.test")
+    const validImage = await sharp({
+      create: { width: 640, height: 480, channels: 3, background: { r: 110, g: 35, b: 55 } },
+    }).jpeg().toBuffer()
+    const form = new FormData()
+    form.set("photo", new Blob([validImage], { type: "image/jpeg" }), "etiquette.jpg")
+    const upload = await fetch(`${app.baseUrl}/media`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+    })
+    assert.equal(upload.status, 201)
+    const { asset } = await upload.json() as { asset: { id: number; mimeType: string; width: number; height: number } }
+    assert.equal(asset.mimeType, "image/webp")
+
+    const imageResponse = await fetch(`${app.baseUrl}/media/${asset.id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(imageResponse.status, 200)
+    assert.match(imageResponse.headers.get("content-type") ?? "", /image\/webp/)
+    const served = Buffer.from(await imageResponse.arrayBuffer())
+    const metadata = await sharp(served).metadata()
+    assert.equal(metadata.format, "webp")
+
+    const forbidden = await fetch(`${app.baseUrl}/media/${asset.id}`, {
+      headers: { Authorization: `Bearer ${otherToken}` },
+    })
+    assert.equal(forbidden.status, 404)
+
+    const badForm = new FormData()
+    badForm.set("photo", new Blob(["<script>alert(1)</script>"], { type: "image/jpeg" }), "faux.jpg")
+    const rejected = await fetch(`${app.baseUrl}/media`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: badForm,
+    })
+    assert.equal(rejected.status, 400)
+    assert.equal((await rejected.json() as { code: string }).code, "invalid_image")
+    assert.equal(readdirSync(mediaDirectory).filter((name) => name.endsWith(".webp")).length, 1)
+  } finally {
+    await app.close()
+    rmSync(mediaDirectory, { recursive: true, force: true })
+  }
+})
+
+test("conseiller ne propose que du stock disponible dans une fenêtre de dégustation", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("advisor@example.test")
+    const locationResponse = await request(app.baseUrl, token, "/locations", {
+      method: "POST",
+      body: JSON.stringify({ name: "Casier conseil", kind: "rack" }),
+    })
+    const { location } = await locationResponse.json() as { location: { id: number } }
+    const currentYear = new Date().getFullYear()
+    const wines = [
+      { name: "Blanc mûr", color: "white", from: currentYear - 1, to: currentYear + 5, quantity: 2 },
+      { name: "Rouge bientôt", color: "red", from: currentYear - 1, to: currentYear + 1, quantity: 1 },
+      { name: "Blanc trop jeune", color: "white", from: currentYear + 3, to: currentYear + 8, quantity: 1 },
+    ] as const
+    for (const wine of wines) {
+      const response = await request(app.baseUrl, token, "/bottles", {
+        method: "POST",
+        body: JSON.stringify({
+          name: wine.name,
+          color: wine.color,
+          wineType: "still",
+          drinkFromYear: wine.from,
+          drinkToYear: wine.to,
+          openingPurchase: { purchasedOn: `${currentYear}-01-01`, quantity: wine.quantity, locationId: location.id },
+        }),
+      })
+      assert.equal(response.status, 201)
+    }
+    await request(app.baseUrl, token, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({ name: "Épuisé", color: "red", wineType: "still", drinkFromYear: currentYear - 1, drinkToYear: currentYear + 2 }),
+    })
+
+    const response = await request(app.baseUrl, token, "/recommendations", {
+      method: "POST",
+      body: JSON.stringify({ occasion: "Plateau de fromages" }),
+    })
+    assert.equal(response.status, 200)
+    const result = await response.json() as { recommendations: Array<{ name: string; quantityAvailable: number; drinkStatus: string; reasons: string[] }> }
+    assert.deepEqual(result.recommendations.map((wine) => wine.name), ["Blanc mûr", "Rouge bientôt"])
+    assert.ok(result.recommendations.every((wine) => wine.quantityAvailable > 0 && ["mature", "soon"].includes(wine.drinkStatus)))
+    assert.ok(result.recommendations[0]?.reasons.length)
+  } finally {
+    await app.close()
+  }
+})

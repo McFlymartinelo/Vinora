@@ -1,0 +1,1342 @@
+import { createHash, randomUUID } from "node:crypto"
+import { createReadStream } from "node:fs"
+import { mkdir, rename, stat, unlink, writeFile } from "node:fs/promises"
+import { join, resolve } from "node:path"
+import Busboy from "busboy"
+import express, { Router, type NextFunction, type Request, type Response } from "express"
+import { rateLimit } from "express-rate-limit"
+import sharp, { type Metadata, type OutputInfo } from "sharp"
+import { z } from "zod"
+import { readCookie } from "../../src/aura/auth/server/index.mjs"
+import { openDatabase } from "../db/migrations.js"
+import { lookupOpenFoodFacts } from "../integrations/open-food-facts.js"
+import { registerOpenApi } from "./openapi.js"
+
+type Database = ReturnType<typeof openDatabase>["db"]
+
+interface AuthGateway {
+  config: { cookieName: string }
+  requireSession(input: { token?: string }): Promise<{ id: number }>
+}
+
+type BarcodeLookup = (ean: string) => ReturnType<typeof lookupOpenFoodFacts>
+
+interface RecommendationCandidate {
+  id: number
+  name: string
+  domaine: string | null
+  appellation: string | null
+  region: string | null
+  color: string
+  wineType: string
+  vintageYear: number | null
+  drinkFromYear: number
+  drinkToYear: number
+  personalNotes: string | null
+  quantityAvailable: number
+  grapes: string | null
+  ratingTenths: number | null
+}
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly code: string,
+  ) {
+    super(message)
+    this.name = "ApiError"
+  }
+}
+
+const year = z.number().int().min(1800).max(2200)
+const optionalText = (max: number) => z.string().trim().max(max).nullable().optional()
+const priceCents = z.number().int().min(0).max(100_000_000).nullable().optional()
+const ean = z.string().regex(/^(?:\d{8}|\d{13,14})$/).refine(isValidEan, "EAN invalide.").nullable().optional()
+const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
+  const date = new Date(`${value}T00:00:00.000Z`)
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+})
+
+const bottleFields = {
+  name: z.string().trim().min(1).max(180),
+  domaine: optionalText(180),
+  producer: optionalText(180),
+  appellation: optionalText(180),
+  region: optionalText(120),
+  country: optionalText(100),
+  color: z.enum(["red", "white", "rose", "orange", "other"]),
+  wineType: z.enum(["still", "sparkling", "fortified", "sweet", "other"]),
+  vintageYear: year.nullable().optional(),
+  barcodeEan: ean,
+  drinkFromYear: year,
+  drinkToYear: year,
+  personalNotes: optionalText(4000),
+  labelAssetId: z.number().int().positive().nullable().optional(),
+}
+
+const bottleSchema = z.object({
+  ...bottleFields,
+  grapes: z.array(z.string().trim().min(1).max(100)).max(20).default([]),
+  openingPurchase: z.object({
+    purchasedOn: dateOnly,
+    supplier: optionalText(180),
+    quantity: z.number().int().min(1).max(10000),
+    unitPriceCents: priceCents,
+    locationId: z.number().int().positive(),
+  }).optional(),
+}).strict().refine((value) => value.drinkFromYear <= value.drinkToYear, {
+  message: "La fin de garde doit être postérieure ou égale au début.",
+  path: ["drinkToYear"],
+})
+
+const bottlePatchSchema = z.object(bottleFields).partial().strict()
+  .extend({ grapes: z.array(z.string().trim().min(1).max(100)).max(20).optional() })
+  .refine((value) => value.drinkFromYear == null || value.drinkToYear == null || value.drinkFromYear <= value.drinkToYear, {
+    message: "La fin de garde doit être postérieure ou égale au début.",
+    path: ["drinkToYear"],
+  })
+
+const purchaseSchema = z.object({
+  purchasedOn: dateOnly,
+  supplier: optionalText(180),
+  notes: optionalText(2000),
+  lines: z.array(z.object({
+    wineId: z.number().int().positive(),
+    quantity: z.number().int().min(1).max(10000),
+    unitPriceCents: priceCents,
+    locationId: z.number().int().positive(),
+  }).strict()).min(1).max(20),
+}).strict()
+
+const tastingSchema = z.object({
+  wineId: z.number().int().positive(),
+  stockPositionId: z.number().int().positive(),
+  quantityConsumed: z.number().int().min(1).max(10000).default(1),
+  tastedAt: z.string().datetime({ offset: true }).optional(),
+  ratingTenths: z.number().int().min(0).max(100).nullable().optional(),
+  comment: optionalText(4000),
+  pairing: optionalText(500),
+}).strict()
+
+const stockAdjustmentSchema = z.object({
+  stockPositionId: z.number().int().positive(),
+  delta: z.number().int().min(-10000).max(10000).refine((value) => value !== 0),
+  reason: z.string().trim().min(1).max(500),
+}).strict()
+
+const stockTransferSchema = z.object({
+  sourcePositionId: z.number().int().positive(),
+  targetLocationId: z.number().int().positive(),
+  quantity: z.number().int().min(1).max(10000),
+}).strict()
+
+const recommendationSchema = z.object({
+  occasion: z.string().trim().min(2).max(400),
+}).strict()
+
+const locationSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  kind: z.enum(["cellar", "shelf", "rack", "row", "slot", "other"]),
+  parentId: z.number().int().positive().nullable().optional(),
+  sortOrder: z.number().int().min(-100000).max(100000).optional(),
+}).strict()
+
+const locationPatchSchema = locationSchema.partial().strict()
+
+export function createVinoraRouter({
+  db,
+  auth,
+  lookupBarcode = lookupOpenFoodFacts,
+  mediaDirectory = resolve(process.env.MEDIA_DIR ?? "./uploads"),
+}: { db: Database; auth: AuthGateway; lookupBarcode?: BarcodeLookup; mediaDirectory?: string }) {
+  const router = Router()
+  registerOpenApi(router, { allowDocsUi: !isProductionEnv() })
+  router.use(express.json({ limit: "64kb" }))
+  router.use(rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 300,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    handler: (_req, res) => res.status(429).json({ error: "Trop de requêtes.", code: "rate_limited" }),
+  }))
+
+  const barcodeLookupLimit = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 20,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    handler: (_req, res) => res.status(429).json({ error: "Trop de recherches de code-barres.", code: "rate_limited" }),
+  })
+  router.post("/catalog/barcode-lookup", barcodeLookupLimit, asyncRoute(async (req, res) => {
+    await requireUser(req, auth)
+    const input = parse(z.object({
+      ean: z.string().regex(/^(?:\d{8}|\d{13,14})$/).refine(isValidEan, "EAN invalide."),
+    }).strict(), req.body)
+    try {
+      res.json(await lookupBarcode(input.ean))
+    } catch {
+      throw new ApiError(502, "Le catalogue produit est momentanément indisponible. Tu peux continuer la saisie manuellement.", "catalog_unavailable")
+    }
+  }))
+
+  const mediaUploadLimit = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 10,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    handler: (_req, res) => res.status(429).json({ error: "Trop d’envois d’images.", code: "rate_limited" }),
+  })
+
+  router.post("/media", mediaUploadLimit, asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const original = await readSingleImage(req)
+    let metadata: Metadata
+    try {
+      metadata = await sharp(original, { failOn: "error", limitInputPixels: 40_000_000 }).metadata()
+    } catch {
+      throw new ApiError(400, "Le fichier envoyé n’est pas une image valide.", "invalid_image")
+    }
+    if (!metadata.format || !["jpeg", "png", "webp"].includes(metadata.format) || !metadata.width || !metadata.height || metadata.width > 12000 || metadata.height > 12000) {
+      throw new ApiError(400, "Format ou dimensions d’image non pris en charge.", "invalid_image")
+    }
+
+    let converted: { data: Buffer; info: OutputInfo }
+    try {
+      converted = await sharp(original, { failOn: "error", limitInputPixels: 40_000_000 })
+        .rotate()
+        .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
+        .webp({ quality: 82 })
+        .toBuffer({ resolveWithObject: true })
+    } catch {
+      throw new ApiError(400, "Impossible de traiter cette image.", "invalid_image")
+    }
+    if (converted.data.length > 8_000_000) throw new ApiError(413, "L’image convertie dépasse la taille maximale.", "image_too_large")
+
+    await mkdir(mediaDirectory, { recursive: true })
+    const storageKey = `${randomUUID()}.webp`
+    const temporaryPath = join(mediaDirectory, `.${storageKey}.tmp`)
+    const finalPath = join(mediaDirectory, storageKey)
+    let finalStored = false
+    try {
+      await writeFile(temporaryPath, converted.data, { flag: "wx", mode: 0o600 })
+      await rename(temporaryPath, finalPath)
+      finalStored = true
+      const now = new Date().toISOString()
+      const id = withTransaction(db, () => db.run(
+        `INSERT INTO media_assets (user_id, storage_key, mime_type, size_bytes, width, height, sha256, created_at)
+         VALUES (?, ?, 'image/webp', ?, ?, ?, ?, ?)`,
+        [user.id, storageKey, converted.data.length, converted.info.width, converted.info.height,
+          createHash("sha256").update(converted.data).digest("hex"), now],
+      ).lastInsertRowid)
+      res.status(201).json({ asset: { id, mimeType: "image/webp", sizeBytes: converted.data.length, width: converted.info.width, height: converted.info.height } })
+    } catch (error) {
+      await unlink(temporaryPath).catch(() => {})
+      if (finalStored) await unlink(finalPath).catch(() => {})
+      throw error
+    }
+  }))
+
+  router.get("/media/:id", asyncRoute(async (req, res, next) => {
+    const user = await requireUser(req, auth)
+    const id = parseId(req.params.id)
+    const asset = db.get(
+      "SELECT storage_key, mime_type, size_bytes FROM media_assets WHERE id = ? AND user_id = ?",
+      [id, user.id],
+    ) as { storage_key: string; mime_type: string; size_bytes: number } | undefined
+    if (!asset || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/.test(asset.storage_key)) throw new ApiError(404, "Image introuvable.", "not_found")
+    const path = join(mediaDirectory, asset.storage_key)
+    try {
+      const info = await stat(path)
+      if (!info.isFile() || info.size !== asset.size_bytes) throw new Error("asset mismatch")
+    } catch {
+      throw new ApiError(404, "Image introuvable.", "not_found")
+    }
+    res.setHeader("Content-Type", asset.mime_type)
+    res.setHeader("Content-Length", String(asset.size_bytes))
+    res.setHeader("Cache-Control", "private, max-age=3600")
+    res.setHeader("X-Content-Type-Options", "nosniff")
+    createReadStream(path).on("error", next).pipe(res)
+  }))
+
+  router.get("/bottles", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const querySchema = z.object({
+      q: z.string().trim().max(120).optional(),
+      color: z.enum(["red", "white", "rose", "orange", "other"]).optional(),
+      region: z.string().trim().max(120).optional(),
+      vintage: z.coerce.number().int().min(1800).max(2200).optional(),
+      in_stock: z.enum(["true", "false"]).optional(),
+      location_id: z.coerce.number().int().positive().optional(),
+      drink_status: z.enum(["too_young", "mature", "soon", "overdue"]).optional(),
+      sort: z.enum(["newest", "name", "vintage"]).default("newest"),
+      cursor: z.string().max(500).optional(),
+      limit: z.coerce.number().int().min(1).max(100).default(30),
+    }).strict()
+    const query = parse(querySchema, req.query)
+    const settings = db.get("SELECT warning_years FROM user_settings WHERE user_id = ?", [user.id]) as { warning_years: number } | undefined
+    const warningYears = settings?.warning_years ?? 2
+    const currentYear = currentYearForUser(db, user.id)
+    const cursor = decodeBottleCursor(query.cursor, query.sort)
+    const conditions = ["w.user_id = ?", "w.archived_at IS NULL"]
+    const params: unknown[] = [user.id]
+
+    if (query.q) {
+      const q = `%${query.q.replace(/[\\%_]/g, "\\$&")}%`
+      conditions.push("(w.name LIKE ? ESCAPE '\\' COLLATE NOCASE OR COALESCE(w.domaine, '') LIKE ? ESCAPE '\\' COLLATE NOCASE OR COALESCE(w.appellation, '') LIKE ? ESCAPE '\\' COLLATE NOCASE)")
+      params.push(q, q, q)
+    }
+    if (query.color) { conditions.push("w.color = ?"); params.push(query.color) }
+    if (query.region) { conditions.push("w.region = ? COLLATE NOCASE"); params.push(query.region) }
+    if (query.vintage) { conditions.push("w.vintage_year = ?"); params.push(query.vintage) }
+    if (query.in_stock) {
+      conditions.push(`${query.in_stock === "true" ? "" : "NOT "}EXISTS (
+        SELECT 1 FROM stock_positions sp WHERE sp.user_id = w.user_id AND sp.wine_id = w.id AND sp.quantity_on_hand > 0
+      )`)
+    }
+    if (query.location_id) {
+      conditions.push("EXISTS (SELECT 1 FROM stock_positions sp WHERE sp.user_id = w.user_id AND sp.wine_id = w.id AND sp.location_id = ? AND sp.quantity_on_hand > 0)")
+      params.push(query.location_id)
+    }
+    if (query.drink_status) {
+      const filter = drinkStatusCondition(query.drink_status, currentYear, warningYears)
+      conditions.push(filter.sql)
+      params.push(...filter.params)
+    }
+    if (cursor) {
+      const cursorCondition = query.sort === "name"
+        ? "(w.name COLLATE NOCASE > ? OR (w.name COLLATE NOCASE = ? AND w.id > ?))"
+        : query.sort === "vintage"
+          ? "(COALESCE(w.vintage_year, 0) < ? OR (COALESCE(w.vintage_year, 0) = ? AND w.id < ?))"
+          : "(w.created_at < ? OR (w.created_at = ? AND w.id < ?))"
+      conditions.push(cursorCondition)
+      params.push(cursor.value, cursor.value, cursor.id)
+    }
+    const orderBy = query.sort === "name"
+      ? "w.name COLLATE NOCASE ASC, w.id ASC"
+      : query.sort === "vintage"
+        ? "COALESCE(w.vintage_year, 0) DESC, w.id DESC"
+        : "w.created_at DESC, w.id DESC"
+    const rows = db.all(
+      `SELECT w.id, w.name, w.domaine, w.appellation, w.region, w.country, w.color, w.wine_type AS wineType,
+              w.vintage_year AS vintageYear, w.drink_from_year AS drinkFromYear,
+              w.drink_to_year AS drinkToYear, w.barcode_ean AS barcodeEan,
+              w.created_at AS createdAt,
+              COALESCE((SELECT sum(sp.quantity_on_hand) FROM stock_positions sp WHERE sp.user_id = w.user_id AND sp.wine_id = w.id), 0) AS quantityAvailable
+       FROM wines w WHERE ${conditions.join(" AND ")} ORDER BY ${orderBy} LIMIT ?`,
+      [...params, query.limit + 1],
+    ) as Record<string, unknown>[]
+    const hasMore = rows.length > query.limit
+    const data = rows.slice(0, query.limit).map((row) => ({
+      ...row,
+      drinkStatus: classifyDrinkStatus(currentYear, Number(row.drinkFromYear), Number(row.drinkToYear), warningYears),
+    }))
+    const last = data.at(-1)
+    res.json({
+      data,
+      page: {
+        hasMore,
+        nextCursor: hasMore && last ? encodeBottleCursor(query.sort, last) : null,
+      },
+    })
+  }))
+
+  router.get("/dashboard", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const currentYear = currentYearForUser(db, user.id)
+    const settings = db.get("SELECT warning_years FROM user_settings WHERE user_id = ?", [user.id]) as { warning_years: number } | undefined
+    const warningYears = settings?.warning_years ?? 2
+    const summary = db.get(
+      `WITH stock_per_wine AS (
+         SELECT w.id, w.drink_from_year, w.drink_to_year,
+                COALESCE(sum(sp.quantity_on_hand), 0) AS quantity,
+                COALESCE(sum(sp.quantity_on_hand * COALESCE(pl.unit_price_cents, 0)), 0) AS value_cents
+         FROM wines w
+         LEFT JOIN purchase_lines pl ON pl.wine_id = w.id AND pl.user_id = w.user_id
+         LEFT JOIN stock_positions sp ON sp.purchase_line_id = pl.id AND sp.user_id = pl.user_id
+         WHERE w.user_id = ? AND w.archived_at IS NULL
+         GROUP BY w.id
+       )
+       SELECT count(*) AS referenceCount,
+              COALESCE(sum(quantity), 0) AS bottlesCount,
+              COALESCE(sum(value_cents), 0) AS purchaseValueCents,
+              COALESCE(sum(CASE WHEN quantity > 0 AND ? >= drink_from_year AND ? < drink_to_year - ? THEN quantity ELSE 0 END), 0) AS matureBottles,
+              COALESCE(sum(CASE WHEN quantity > 0 AND ? >= drink_from_year AND ? <= drink_to_year AND ? >= drink_to_year - ? THEN quantity ELSE 0 END), 0) AS soonBottles,
+              COALESCE(sum(CASE WHEN quantity > 0 AND ? < drink_from_year THEN quantity ELSE 0 END), 0) AS youngBottles,
+              COALESCE(sum(CASE WHEN quantity > 0 AND ? > drink_to_year THEN quantity ELSE 0 END), 0) AS overdueBottles
+       FROM stock_per_wine`,
+      [user.id, currentYear, currentYear, warningYears, currentYear, currentYear, currentYear, warningYears, currentYear, currentYear],
+    )
+    const byColor = db.all(
+      `SELECT w.color, COALESCE(sum(sp.quantity_on_hand), 0) AS bottles
+       FROM wines w LEFT JOIN stock_positions sp ON sp.wine_id = w.id AND sp.user_id = w.user_id
+       WHERE w.user_id = ? AND w.archived_at IS NULL GROUP BY w.color ORDER BY w.color`,
+      [user.id],
+    )
+    const drinkNow = bottlesByStatus(db, user.id, "mature", currentYear, warningYears, 5)
+    const watch = bottlesByStatus(db, user.id, "soon", currentYear, warningYears, 5)
+    const tooYoung = bottlesByStatus(db, user.id, "too_young", currentYear, warningYears, 5)
+    const recentAdditions = db.all(
+      `SELECT w.id, w.name, w.domaine, w.vintage_year AS vintageYear, w.color, w.created_at AS createdAt,
+              COALESCE(sum(sp.quantity_on_hand), 0) AS quantityAvailable
+       FROM wines w LEFT JOIN stock_positions sp ON sp.wine_id = w.id AND sp.user_id = w.user_id
+       WHERE w.user_id = ? AND w.archived_at IS NULL
+       GROUP BY w.id ORDER BY w.created_at DESC, w.id DESC LIMIT 5`,
+      [user.id],
+    )
+    const recentTastings = db.all(
+      `SELECT t.id, t.wine_id AS wineId, w.name AS wineName, t.vintage_snapshot AS vintageYear,
+              t.tasted_at AS tastedAt, t.rating_tenths AS ratingTenths, t.pairing
+       FROM tastings t JOIN wines w ON w.id = t.wine_id AND w.user_id = t.user_id
+       WHERE t.user_id = ? ORDER BY t.tasted_at DESC, t.id DESC LIMIT 5`,
+      [user.id],
+    )
+    res.json({
+      year: currentYear,
+      summary,
+      byColor,
+      priority: drinkNow[0] ?? watch[0] ?? null,
+      drinkNow,
+      watch,
+      tooYoung,
+      recentAdditions,
+      recentTastings,
+    })
+  }))
+
+  router.post("/bottles", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const input = parse(bottleSchema, req.body)
+    const now = new Date().toISOString()
+    const created = withTransaction(db, () => {
+      const labelAssetId = input.labelAssetId ?? null
+      if (labelAssetId != null && !db.get("SELECT id FROM media_assets WHERE id = ? AND user_id = ?", [labelAssetId, user.id])) {
+        throw new ApiError(404, "Photo introuvable.", "not_found")
+      }
+      const result = db.run(
+        `INSERT INTO wines
+          (user_id, name, domaine, producer, appellation, region, country, color, wine_type, vintage_year,
+           barcode_ean, drink_from_year, drink_to_year, personal_notes, label_asset_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [user.id, input.name, input.domaine ?? null, input.producer ?? null, input.appellation ?? null,
+          input.region ?? null, input.country ?? null, input.color, input.wineType, input.vintageYear ?? null,
+          input.barcodeEan ?? null, input.drinkFromYear, input.drinkToYear, input.personalNotes ?? null,
+          labelAssetId, now, now],
+      )
+      const wineId = result.lastInsertRowid
+      for (const grape of [...new Set(input.grapes)]) {
+        db.run("INSERT INTO wine_grapes (wine_id, user_id, grape_name) VALUES (?, ?, ?)", [wineId, user.id, grape])
+      }
+      if (input.openingPurchase) {
+        createPurchaseInTransaction(db, user.id, {
+          purchasedOn: input.openingPurchase.purchasedOn,
+          supplier: input.openingPurchase.supplier ?? null,
+          notes: null,
+          lines: [{
+            wineId,
+            quantity: input.openingPurchase.quantity,
+            unitPriceCents: input.openingPurchase.unitPriceCents ?? null,
+            locationId: input.openingPurchase.locationId,
+          }],
+        }, now)
+      }
+      return wineId
+    })
+    res.status(201).json(await getBottle(db, user.id, created))
+  }))
+
+  router.get("/bottles/:id", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    res.json(await getBottle(db, user.id, parseId(req.params.id)))
+  }))
+
+  router.put("/bottles/:id", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const id = parseId(req.params.id)
+    const input = parse(bottlePatchSchema, req.body)
+    const { grapes, ...fields } = input
+    const columnMap: Record<string, string> = {
+      name: "name", domaine: "domaine", producer: "producer", appellation: "appellation",
+      region: "region", country: "country", color: "color", wineType: "wine_type",
+      vintageYear: "vintage_year", barcodeEan: "barcode_ean", drinkFromYear: "drink_from_year",
+      drinkToYear: "drink_to_year", personalNotes: "personal_notes", labelAssetId: "label_asset_id",
+    }
+    withTransaction(db, () => {
+      if (!db.get("SELECT id FROM wines WHERE id = ? AND user_id = ? AND archived_at IS NULL", [id, user.id])) {
+        throw new ApiError(404, "Bouteille introuvable.", "not_found")
+      }
+      if (fields.labelAssetId != null && !db.get("SELECT id FROM media_assets WHERE id = ? AND user_id = ?", [fields.labelAssetId, user.id])) {
+        throw new ApiError(404, "Photo introuvable.", "not_found")
+      }
+      const entries = Object.entries(fields).filter(([key]) => key in columnMap)
+      if (entries.length > 0) {
+        const setters = entries.map(([key]) => `${columnMap[key]} = ?`)
+        const values = entries.map(([, value]) => value ?? null)
+        db.run(`UPDATE wines SET ${setters.join(", ")}, updated_at = ? WHERE id = ? AND user_id = ?`, [...values, new Date().toISOString(), id, user.id])
+      }
+      if (grapes !== undefined) {
+        db.run("DELETE FROM wine_grapes WHERE wine_id = ? AND user_id = ?", [id, user.id])
+        for (const grape of [...new Set(grapes)]) db.run("INSERT INTO wine_grapes (wine_id, user_id, grape_name) VALUES (?, ?, ?)", [id, user.id, grape])
+      }
+    })
+    res.json(await getBottle(db, user.id, id))
+  }))
+
+  router.delete("/bottles/:id", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const id = parseId(req.params.id)
+    withTransaction(db, () => {
+      const bottle = db.get("SELECT id FROM wines WHERE id = ? AND user_id = ? AND archived_at IS NULL", [id, user.id])
+      if (!bottle) throw new ApiError(404, "Bouteille introuvable.", "not_found")
+      const stock = db.get("SELECT COALESCE(sum(quantity_on_hand), 0) AS quantity FROM stock_positions WHERE user_id = ? AND wine_id = ?", [user.id, id]) as { quantity: number }
+      if (stock.quantity > 0) throw new ApiError(409, "Le stock doit être résolu avant archivage.", "stock_remaining")
+      db.run("UPDATE wines SET archived_at = ?, updated_at = ? WHERE id = ? AND user_id = ?", [new Date().toISOString(), new Date().toISOString(), id, user.id])
+    })
+    res.status(204).end()
+  }))
+
+  router.get("/purchases", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const limit = parseLimit(req.query.limit)
+    const rows = db.all(
+      `SELECT p.id, p.purchased_on AS purchasedOn, p.supplier, p.notes, p.created_at AS createdAt,
+              pl.id AS lineId, pl.wine_id AS wineId, w.name AS wineName, w.vintage_year AS vintageYear,
+              pl.quantity_received AS quantityReceived, pl.unit_price_cents AS unitPriceCents,
+              pl.currency_code AS currencyCode,
+              (SELECT COALESCE(sum(sp.quantity_on_hand), 0) FROM stock_positions sp WHERE sp.purchase_line_id = pl.id AND sp.user_id = p.user_id) AS quantityAvailable
+       FROM purchases p JOIN purchase_lines pl ON pl.purchase_id = p.id AND pl.user_id = p.user_id
+       JOIN wines w ON w.id = pl.wine_id AND w.user_id = pl.user_id
+       WHERE p.user_id = ? ORDER BY p.purchased_on DESC, p.id DESC, pl.id LIMIT ?`,
+      [user.id, limit],
+    )
+    res.json({ data: rows })
+  }))
+
+  router.post("/purchases", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const input = parse(purchaseSchema, req.body)
+    const key = requireIdempotencyKey(req.get("idempotency-key"))
+    const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex")
+    const previous = db.get("SELECT request_sha256, response_json FROM idempotency_keys WHERE user_id = ? AND idempotency_key = ?", [user.id, key]) as { request_sha256: string; response_json: string } | undefined
+    if (previous) {
+      if (previous.request_sha256 !== requestHash) throw new ApiError(409, "Cette clé a déjà servi pour une autre requête.", "idempotency_conflict")
+      return res.status(200).json(JSON.parse(previous.response_json))
+    }
+    const body = withTransaction(db, () => {
+      const id = createPurchaseInTransaction(db, user.id, input, new Date().toISOString())
+      const responseBody = { purchase: getPurchase(db, user.id, id) }
+      db.run(
+        `INSERT INTO idempotency_keys (user_id, idempotency_key, request_sha256, response_json, created_at)
+         VALUES (?, ?, ?, ?, ?)`,
+        [user.id, key, requestHash, JSON.stringify(responseBody), new Date().toISOString()],
+      )
+      return responseBody
+    })
+    res.status(201).json(body)
+  }))
+
+  router.get("/tastings", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const limit = parseLimit(req.query.limit)
+    res.json({ data: db.all(
+      `SELECT t.id, t.wine_id AS wineId, w.name AS wineName, t.tasted_at AS tastedAt,
+              t.vintage_snapshot AS vintageYear, t.quantity_consumed AS quantityConsumed,
+              t.rating_tenths AS ratingTenths, t.comment, t.pairing
+       FROM tastings t JOIN wines w ON w.id = t.wine_id AND w.user_id = t.user_id
+       WHERE t.user_id = ? ORDER BY t.tasted_at DESC, t.id DESC LIMIT ?`,
+      [user.id, limit],
+    ) })
+  }))
+
+  router.post("/tastings", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const input = parse(tastingSchema, req.body)
+    const key = requireIdempotencyKey(req.get("idempotency-key"))
+    const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex")
+    const previous = db.get("SELECT request_sha256, response_json FROM idempotency_keys WHERE user_id = ? AND idempotency_key = ?", [user.id, key]) as { request_sha256: string; response_json: string } | undefined
+    if (previous) {
+      if (previous.request_sha256 !== requestHash) throw new ApiError(409, "Cette clé a déjà servi pour une autre requête.", "idempotency_conflict")
+      return res.status(200).json(JSON.parse(previous.response_json))
+    }
+
+    const result = withTransaction(db, () => {
+      const position = db.get(
+        `SELECT sp.id, sp.quantity_on_hand, sp.wine_id, w.vintage_year
+         FROM stock_positions sp JOIN wines w ON w.id = sp.wine_id AND w.user_id = sp.user_id
+         WHERE sp.id = ? AND sp.user_id = ? AND sp.wine_id = ? AND w.archived_at IS NULL`,
+        [input.stockPositionId, user.id, input.wineId],
+      ) as { id: number; quantity_on_hand: number; wine_id: number; vintage_year: number | null } | undefined
+      if (!position) throw new ApiError(404, "Position de stock introuvable.", "not_found")
+      if (position.quantity_on_hand < input.quantityConsumed) throw new ApiError(409, "Stock insuffisant.", "insufficient_stock")
+      const now = new Date().toISOString()
+      const tastingId = db.run(
+        `INSERT INTO tastings
+          (user_id, wine_id, stock_position_id, quantity_consumed, tasted_at, vintage_snapshot, rating_tenths, comment, pairing, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [user.id, input.wineId, input.stockPositionId, input.quantityConsumed, input.tastedAt ?? now,
+          position.vintage_year, input.ratingTenths ?? null, input.comment ?? null, input.pairing ?? null, now],
+      ).lastInsertRowid
+      const updated = db.run(
+        "UPDATE stock_positions SET quantity_on_hand = quantity_on_hand - ?, updated_at = ? WHERE id = ? AND user_id = ? AND quantity_on_hand >= ?",
+        [input.quantityConsumed, now, input.stockPositionId, user.id, input.quantityConsumed],
+      )
+      if (updated.changes !== 1) throw new ApiError(409, "Le stock a changé ; rechargez la fiche.", "stock_conflict")
+      db.run(
+        `INSERT INTO stock_movements (user_id, wine_id, stock_position_id, movement_type, quantity_delta, reason, tasting_id, created_at)
+         VALUES (?, ?, ?, 'consume', ?, 'Dégustation', ?, ?)`,
+        [user.id, input.wineId, input.stockPositionId, -input.quantityConsumed, tastingId, now],
+      )
+      const body = {
+        tasting: db.get(
+          `SELECT t.id, t.wine_id AS wineId, w.name AS wineName, t.tasted_at AS tastedAt,
+                  t.vintage_snapshot AS vintageYear, t.quantity_consumed AS quantityConsumed,
+                  t.rating_tenths AS ratingTenths, t.comment, t.pairing
+           FROM tastings t JOIN wines w ON w.id = t.wine_id AND w.user_id = t.user_id
+           WHERE t.id = ? AND t.user_id = ?`,
+          [tastingId, user.id],
+        ),
+        stockRemaining: position.quantity_on_hand - input.quantityConsumed,
+      }
+      db.run(
+        `INSERT INTO idempotency_keys (user_id, idempotency_key, request_sha256, response_json, created_at)
+         VALUES (?, ?, ?, ?, ?)`,
+        [user.id, key, requestHash, JSON.stringify(body), now],
+      )
+      return body
+    })
+    res.status(201).json(result)
+  }))
+
+  router.get("/tastings/:id", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const id = parseId(req.params.id)
+    const row = db.get(
+      `SELECT t.id, t.wine_id AS wineId, w.name AS wineName, t.tasted_at AS tastedAt,
+              t.vintage_snapshot AS vintageYear, t.quantity_consumed AS quantityConsumed,
+              t.rating_tenths AS ratingTenths, t.comment, t.pairing
+       FROM tastings t JOIN wines w ON w.id = t.wine_id AND w.user_id = t.user_id
+       WHERE t.id = ? AND t.user_id = ?`,
+      [id, user.id],
+    )
+    if (!row) throw new ApiError(404, "Dégustation introuvable.", "not_found")
+    res.json({ tasting: row })
+  }))
+
+  router.post("/stock/adjustments", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const input = parse(stockAdjustmentSchema, req.body)
+    const key = requireIdempotencyKey(req.get("idempotency-key"))
+    const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex")
+    const previous = readIdempotencyResponse(db, user.id, key, requestHash)
+    if (previous) return res.status(200).json(previous)
+
+    const result = withTransaction(db, () => {
+      const position = db.get(
+        "SELECT quantity_on_hand FROM stock_positions WHERE id = ? AND user_id = ?",
+        [input.stockPositionId, user.id],
+      ) as { quantity_on_hand: number } | undefined
+      if (!position) throw new ApiError(404, "Position de stock introuvable.", "not_found")
+      const nextQuantity = position.quantity_on_hand + input.delta
+      if (nextQuantity < 0) throw new ApiError(409, "La correction dépasserait le stock disponible.", "insufficient_stock")
+      const now = new Date().toISOString()
+      const update = db.run(
+        `UPDATE stock_positions SET quantity_on_hand = ?, updated_at = ?
+         WHERE id = ? AND user_id = ? AND quantity_on_hand = ?`,
+        [nextQuantity, now, input.stockPositionId, user.id, position.quantity_on_hand],
+      )
+      if (update.changes !== 1) throw new ApiError(409, "Le stock a changé ; rechargez la fiche.", "stock_conflict")
+      db.run(
+        `INSERT INTO stock_movements (user_id, wine_id, stock_position_id, movement_type, quantity_delta, reason, created_at)
+         SELECT user_id, wine_id, id, 'adjustment', ?, ?, ? FROM stock_positions WHERE id = ? AND user_id = ?`,
+        [input.delta, input.reason, now, input.stockPositionId, user.id],
+      )
+      const body = { stockPositionId: input.stockPositionId, quantityAvailable: nextQuantity }
+      storeIdempotencyResponse(db, user.id, key, requestHash, body, now)
+      return body
+    })
+    res.status(201).json(result)
+  }))
+
+  router.post("/stock/transfers", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const input = parse(stockTransferSchema, req.body)
+    const key = requireIdempotencyKey(req.get("idempotency-key"))
+    const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex")
+    const previous = readIdempotencyResponse(db, user.id, key, requestHash)
+    if (previous) return res.status(200).json(previous)
+
+    const result = withTransaction(db, () => {
+      const source = db.get(
+        `SELECT id, user_id, purchase_line_id, wine_id, location_id, quantity_on_hand
+         FROM stock_positions WHERE id = ? AND user_id = ?`,
+        [input.sourcePositionId, user.id],
+      ) as { id: number; user_id: number; purchase_line_id: number; wine_id: number; location_id: number; quantity_on_hand: number } | undefined
+      if (!source) throw new ApiError(404, "Position de stock source introuvable.", "not_found")
+      if (source.location_id === input.targetLocationId) throw new ApiError(400, "Choisis un autre emplacement de destination.", "same_location")
+      if (!db.get("SELECT id FROM locations WHERE id = ? AND user_id = ? AND archived_at IS NULL", [input.targetLocationId, user.id])) {
+        throw new ApiError(404, "Emplacement de destination introuvable.", "not_found")
+      }
+      if (source.quantity_on_hand < input.quantity) throw new ApiError(409, "Stock insuffisant pour ce déplacement.", "insufficient_stock")
+
+      const now = new Date().toISOString()
+      const decrement = db.run(
+        `UPDATE stock_positions SET quantity_on_hand = quantity_on_hand - ?, updated_at = ?
+         WHERE id = ? AND user_id = ? AND quantity_on_hand >= ?`,
+        [input.quantity, now, source.id, user.id, input.quantity],
+      )
+      if (decrement.changes !== 1) throw new ApiError(409, "Le stock a changé ; rechargez la fiche.", "stock_conflict")
+
+      const existingTarget = db.get(
+        "SELECT id FROM stock_positions WHERE purchase_line_id = ? AND location_id = ? AND user_id = ?",
+        [source.purchase_line_id, input.targetLocationId, user.id],
+      ) as { id: number } | undefined
+      let targetPositionId: number
+      if (existingTarget) {
+        db.run(
+          "UPDATE stock_positions SET quantity_on_hand = quantity_on_hand + ?, updated_at = ? WHERE id = ? AND user_id = ?",
+          [input.quantity, now, existingTarget.id, user.id],
+        )
+        targetPositionId = existingTarget.id
+      } else {
+        targetPositionId = db.run(
+          `INSERT INTO stock_positions (user_id, purchase_line_id, wine_id, location_id, quantity_on_hand, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [user.id, source.purchase_line_id, source.wine_id, input.targetLocationId, input.quantity, now, now],
+        ).lastInsertRowid
+      }
+
+      const transferId = randomUUID()
+      db.run(
+        `INSERT INTO stock_movements (user_id, wine_id, stock_position_id, movement_type, quantity_delta, transfer_id, created_at)
+         VALUES (?, ?, ?, 'transfer_out', ?, ?, ?), (?, ?, ?, 'transfer_in', ?, ?, ?)`,
+        [user.id, source.wine_id, source.id, -input.quantity, transferId, now,
+          user.id, source.wine_id, targetPositionId, input.quantity, transferId, now],
+      )
+      const body = {
+        transferId,
+        sourcePositionId: source.id,
+        targetPositionId,
+        quantity: input.quantity,
+      }
+      storeIdempotencyResponse(db, user.id, key, requestHash, body, now)
+      return body
+    })
+    res.status(201).json(result)
+  }))
+
+  router.get("/locations", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    res.json({ data: db.all(
+      `SELECT l.id, l.parent_id AS parentId, l.name, l.kind, l.sort_order AS sortOrder,
+              COALESCE(sum(sp.quantity_on_hand), 0) AS quantity
+       FROM locations l LEFT JOIN stock_positions sp ON sp.location_id = l.id AND sp.user_id = l.user_id
+       WHERE l.user_id = ? AND l.archived_at IS NULL
+       GROUP BY l.id ORDER BY l.sort_order, l.name COLLATE NOCASE, l.id`,
+      [user.id],
+    ) })
+  }))
+
+  router.post("/locations", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const input = parse(locationSchema, req.body)
+    const now = new Date().toISOString()
+    const id = withTransaction(db, () => {
+      if (input.parentId != null && !db.get("SELECT id FROM locations WHERE id = ? AND user_id = ? AND archived_at IS NULL", [input.parentId, user.id])) {
+        throw new ApiError(404, "Emplacement parent introuvable.", "not_found")
+      }
+      return db.run(
+        "INSERT INTO locations (user_id, parent_id, name, kind, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [user.id, input.parentId ?? null, input.name, input.kind, input.sortOrder ?? 0, now, now],
+      ).lastInsertRowid
+    })
+    res.status(201).json({ location: db.get("SELECT id, parent_id AS parentId, name, kind, sort_order AS sortOrder FROM locations WHERE id = ? AND user_id = ?", [id, user.id]) })
+  }))
+
+  router.put("/locations/:id", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const id = parseId(req.params.id)
+    const input = parse(locationPatchSchema, req.body)
+    const fields = Object.entries(input).filter(([, value]) => value !== undefined)
+    if (fields.length === 0) throw new ApiError(400, "Aucun champ à modifier.", "empty_patch")
+    withTransaction(db, () => {
+      const location = db.get("SELECT id, parent_id FROM locations WHERE id = ? AND user_id = ? AND archived_at IS NULL", [id, user.id]) as { id: number; parent_id: number | null } | undefined
+      if (!location) throw new ApiError(404, "Emplacement introuvable.", "not_found")
+      const parentId = input.parentId === undefined ? location.parent_id : input.parentId
+      if (parentId != null) {
+        if (parentId === id) throw new ApiError(400, "Un emplacement ne peut pas être son propre parent.", "location_cycle")
+        const parent = db.get("SELECT id FROM locations WHERE id = ? AND user_id = ? AND archived_at IS NULL", [parentId, user.id])
+        if (!parent) throw new ApiError(404, "Emplacement parent introuvable.", "not_found")
+        const cycle = db.get(
+          `WITH RECURSIVE descendants(id) AS (
+             SELECT id FROM locations WHERE parent_id = ? AND user_id = ?
+             UNION ALL SELECT l.id FROM locations l JOIN descendants d ON l.parent_id = d.id WHERE l.user_id = ?
+           ) SELECT id FROM descendants WHERE id = ? LIMIT 1`,
+          [id, user.id, user.id, parentId],
+        )
+        if (cycle) throw new ApiError(400, "Ce déplacement créerait une boucle.", "location_cycle")
+      }
+      const map: Record<string, string> = { name: "name", kind: "kind", parentId: "parent_id", sortOrder: "sort_order" }
+      const values = fields.map(([key, value]) => value === undefined ? null : value)
+      const setters = fields.map(([key]) => `${map[key]} = ?`)
+      db.run(`UPDATE locations SET ${setters.join(", ")}, updated_at = ? WHERE id = ? AND user_id = ?`, [...values, new Date().toISOString(), id, user.id])
+    })
+    res.json({ location: db.get("SELECT id, parent_id AS parentId, name, kind, sort_order AS sortOrder FROM locations WHERE id = ? AND user_id = ?", [id, user.id]) })
+  }))
+
+  router.delete("/locations/:id", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const id = parseId(req.params.id)
+    withTransaction(db, () => {
+      if (!db.get("SELECT id FROM locations WHERE id = ? AND user_id = ? AND archived_at IS NULL", [id, user.id])) {
+        throw new ApiError(404, "Emplacement introuvable.", "not_found")
+      }
+      const stock = db.get("SELECT COALESCE(sum(quantity_on_hand), 0) AS quantity FROM stock_positions WHERE location_id = ? AND user_id = ?", [id, user.id]) as { quantity: number }
+      const children = db.get("SELECT 1 AS found FROM locations WHERE parent_id = ? AND user_id = ? AND archived_at IS NULL LIMIT 1", [id, user.id])
+      if (stock.quantity > 0 || children) throw new ApiError(409, "Déplacez d’abord le stock et les sous-emplacements.", "location_not_empty")
+      const now = new Date().toISOString()
+      db.run("UPDATE locations SET archived_at = ?, updated_at = ? WHERE id = ? AND user_id = ?", [now, now, id, user.id])
+    })
+    res.status(204).end()
+  }))
+
+  router.get("/alerts", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const settings = db.get("SELECT warning_years, timezone, reminders_enabled FROM user_settings WHERE user_id = ?", [user.id]) as { warning_years: number; timezone: string; reminders_enabled: number } | undefined
+    const warningYears = settings?.warning_years ?? 2
+    const currentYear = currentYearForUser(db, user.id)
+    const rows = db.all(
+      `SELECT w.id, w.name, w.vintage_year AS vintageYear, w.drink_from_year AS drinkFromYear,
+              w.drink_to_year AS drinkToYear, w.color,
+              sum(sp.quantity_on_hand) AS quantityAvailable
+       FROM wines w JOIN stock_positions sp ON sp.wine_id = w.id AND sp.user_id = w.user_id
+       WHERE w.user_id = ? AND w.archived_at IS NULL AND sp.quantity_on_hand > 0
+       GROUP BY w.id HAVING quantityAvailable > 0 ORDER BY w.drink_to_year, w.name COLLATE NOCASE`,
+      [user.id],
+    ) as Record<string, unknown>[]
+    res.json({
+      year: currentYear,
+      timezone: settings?.timezone ?? "Europe/Paris",
+      warningYears,
+      remindersEnabled: settings?.reminders_enabled !== 0,
+      data: rows.map((row) => ({ ...row, drinkStatus: classifyDrinkStatus(currentYear, Number(row.drinkFromYear), Number(row.drinkToYear), warningYears) })),
+    })
+  }))
+
+  router.get("/statistics", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const range = parse(z.object({ from: dateOnly.optional(), to: dateOnly.optional() }).strict(), req.query)
+    if (range.from && range.to && range.from > range.to) throw new ApiError(400, "La date de début doit précéder la date de fin.", "invalid_date_range")
+    const stock = db.get(
+      `SELECT count(DISTINCT w.id) AS referencesCount,
+              COALESCE(sum(sp.quantity_on_hand), 0) AS bottlesCount,
+              COALESCE(sum(sp.quantity_on_hand * COALESCE(pl.unit_price_cents, 0)), 0) AS purchaseValueCents
+       FROM wines w LEFT JOIN purchase_lines pl ON pl.wine_id = w.id AND pl.user_id = w.user_id
+       LEFT JOIN stock_positions sp ON sp.purchase_line_id = pl.id AND sp.user_id = pl.user_id
+       WHERE w.user_id = ? AND w.archived_at IS NULL`,
+      [user.id],
+    )
+    const spendConditions = ["p.user_id = ?"]
+    const spendParams: unknown[] = [user.id]
+    if (range.from) { spendConditions.push("p.purchased_on >= ?"); spendParams.push(range.from) }
+    if (range.to) { spendConditions.push("p.purchased_on <= ?"); spendParams.push(range.to) }
+    const spend = db.get(
+      `SELECT COALESCE(sum(pl.quantity_received * COALESCE(pl.unit_price_cents, 0)), 0) AS spendCents
+       FROM purchases p JOIN purchase_lines pl ON pl.purchase_id = p.id AND pl.user_id = p.user_id
+       WHERE ${spendConditions.join(" AND ")}`,
+      spendParams,
+    )
+    const spendByYear = db.all(
+      `SELECT substr(p.purchased_on, 1, 4) AS year,
+              sum(pl.quantity_received * COALESCE(pl.unit_price_cents, 0)) AS spendCents,
+              sum(pl.quantity_received) AS bottlesPurchased
+       FROM purchases p JOIN purchase_lines pl ON pl.purchase_id = p.id AND pl.user_id = p.user_id
+       WHERE ${spendConditions.join(" AND ")}
+       GROUP BY substr(p.purchased_on, 1, 4) ORDER BY year DESC`,
+      spendParams,
+    )
+    const tastingConditions = ["user_id = ?"]
+    const tastingParams: unknown[] = [user.id]
+    if (range.from) { tastingConditions.push("substr(tasted_at, 1, 10) >= ?"); tastingParams.push(range.from) }
+    if (range.to) { tastingConditions.push("substr(tasted_at, 1, 10) <= ?"); tastingParams.push(range.to) }
+    const tastingSummary = db.get(
+      `SELECT COALESCE(sum(quantity_consumed), 0) AS bottlesConsumed,
+              avg(rating_tenths) AS averageRatingTenths,
+              count(*) AS tastingCount
+       FROM tastings WHERE ${tastingConditions.join(" AND ")}`,
+      tastingParams,
+    )
+    const byColor = db.all(
+      `SELECT w.color, COALESCE(sum(sp.quantity_on_hand), 0) AS bottles
+       FROM wines w LEFT JOIN stock_positions sp ON sp.wine_id = w.id AND sp.user_id = w.user_id
+       WHERE w.user_id = ? AND w.archived_at IS NULL GROUP BY w.color`,
+      [user.id],
+    )
+    const byRegion = db.all(
+      `SELECT COALESCE(w.region, 'Non renseignée') AS region, sum(sp.quantity_on_hand) AS bottles
+       FROM wines w JOIN stock_positions sp ON sp.wine_id = w.id AND sp.user_id = w.user_id
+       WHERE w.user_id = ? AND w.archived_at IS NULL AND sp.quantity_on_hand > 0
+       GROUP BY w.region ORDER BY bottles DESC, region COLLATE NOCASE LIMIT 20`,
+      [user.id],
+    )
+    const byVintage = db.all(
+      `SELECT COALESCE(CAST(w.vintage_year AS TEXT), 'Sans millésime') AS vintage,
+              sum(sp.quantity_on_hand) AS bottles
+       FROM wines w JOIN stock_positions sp ON sp.wine_id = w.id AND sp.user_id = w.user_id
+       WHERE w.user_id = ? AND w.archived_at IS NULL AND sp.quantity_on_hand > 0
+       GROUP BY w.vintage_year ORDER BY w.vintage_year DESC`,
+      [user.id],
+    )
+    const topDomains = db.all(
+      `SELECT COALESCE(w.domaine, w.producer, 'Non renseigné') AS domaine,
+              sum(sp.quantity_on_hand) AS bottles
+       FROM wines w JOIN stock_positions sp ON sp.wine_id = w.id AND sp.user_id = w.user_id
+       WHERE w.user_id = ? AND w.archived_at IS NULL AND sp.quantity_on_hand > 0
+       GROUP BY COALESCE(w.domaine, w.producer, 'Non renseigné')
+       ORDER BY bottles DESC, domaine COLLATE NOCASE LIMIT 10`,
+      [user.id],
+    )
+    res.json({ stock, spend, spendByYear, tastingSummary, byColor, byRegion, byVintage, topDomains })
+  }))
+
+  router.post("/recommendations", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const input = parse(recommendationSchema, req.body)
+    const currentYear = currentYearForUser(db, user.id)
+    const settings = db.get("SELECT warning_years FROM user_settings WHERE user_id = ?", [user.id]) as { warning_years: number } | undefined
+    const warningYears = settings?.warning_years ?? 2
+    const candidates = db.all(
+      `WITH stock AS (
+         SELECT wine_id, user_id, sum(quantity_on_hand) AS quantity
+         FROM stock_positions WHERE user_id = ? AND quantity_on_hand > 0 GROUP BY wine_id, user_id
+       ), grape_list AS (
+         SELECT wine_id, user_id, group_concat(grape_name, ' ') AS grapes
+         FROM wine_grapes WHERE user_id = ? GROUP BY wine_id, user_id
+       ), ratings AS (
+         SELECT wine_id, user_id, avg(rating_tenths) AS rating_tenths
+         FROM tastings WHERE user_id = ? AND rating_tenths IS NOT NULL GROUP BY wine_id, user_id
+       )
+       SELECT w.id, w.name, w.domaine, w.appellation, w.region, w.color, w.wine_type AS wineType,
+              w.vintage_year AS vintageYear, w.drink_from_year AS drinkFromYear,
+              w.drink_to_year AS drinkToYear, w.personal_notes AS personalNotes,
+              stock.quantity AS quantityAvailable, grape_list.grapes, ratings.rating_tenths AS ratingTenths
+       FROM wines w JOIN stock ON stock.wine_id = w.id AND stock.user_id = w.user_id
+       LEFT JOIN grape_list ON grape_list.wine_id = w.id AND grape_list.user_id = w.user_id
+       LEFT JOIN ratings ON ratings.wine_id = w.id AND ratings.user_id = w.user_id
+       WHERE w.user_id = ? AND w.archived_at IS NULL`,
+      [user.id, user.id, user.id, user.id],
+    ) as RecommendationCandidate[]
+    const recommendations = candidates
+      .map((candidate) => scoreRecommendation(candidate, input.occasion, currentYear, warningYears))
+      .filter((recommendation) => recommendation.drinkStatus === "mature" || recommendation.drinkStatus === "soon")
+      .sort((left, right) => right.score - left.score || left.name.localeCompare(right.name, "fr"))
+      .slice(0, 3)
+      .map(({ score: _score, ...recommendation }) => recommendation)
+    res.json({ occasion: input.occasion, recommendations })
+  }))
+
+  return router
+}
+
+function parse<T>(schema: z.ZodType<T>, value: unknown): T {
+  const result = schema.safeParse(value)
+  if (!result.success) {
+    throw new ApiError(400, "Données invalides.", "validation_error")
+  }
+  return result.data
+}
+
+function parseId(value: string | string[]) {
+  if (Array.isArray(value)) throw new ApiError(404, "Ressource introuvable.", "not_found")
+  const id = Number(value)
+  if (!Number.isSafeInteger(id) || id <= 0) throw new ApiError(404, "Ressource introuvable.", "not_found")
+  return id
+}
+
+function parseLimit(value: unknown) {
+  if (value == null) return 50
+  const parsed = Number(value)
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 100) throw new ApiError(400, "Limit doit être compris entre 1 et 100.", "invalid_limit")
+  return parsed
+}
+
+function isProductionEnv() {
+  return typeof process !== "undefined" && process.env.NODE_ENV === "production"
+}
+
+function requireIdempotencyKey(value: string | undefined) {
+  if (!value || value.length < 16 || value.length > 128) {
+    throw new ApiError(400, "Idempotency-Key requis (16 à 128 caractères).", "idempotency_key_required")
+  }
+  return value
+}
+
+function readIdempotencyResponse(db: Database, userId: number, key: string, requestHash: string) {
+  const previous = db.get(
+    "SELECT request_sha256, response_json FROM idempotency_keys WHERE user_id = ? AND idempotency_key = ?",
+    [userId, key],
+  ) as { request_sha256: string; response_json: string } | undefined
+  if (!previous) return null
+  if (previous.request_sha256 !== requestHash) {
+    throw new ApiError(409, "Cette clé a déjà servi pour une autre requête.", "idempotency_conflict")
+  }
+  return JSON.parse(previous.response_json) as unknown
+}
+
+function storeIdempotencyResponse(db: Database, userId: number, key: string, requestHash: string, response: unknown, now: string) {
+  db.run(
+    `INSERT INTO idempotency_keys (user_id, idempotency_key, request_sha256, response_json, created_at)
+     VALUES (?, ?, ?, ?, ?)`,
+    [userId, key, requestHash, JSON.stringify(response), now],
+  )
+}
+
+async function requireUser(req: Request, auth: AuthGateway) {
+  const authorization = req.get("authorization")
+  const token = authorization?.startsWith("Bearer ")
+    ? authorization.slice(7).trim()
+    : readCookie(req.headers.cookie, auth.config.cookieName)
+  return auth.requireSession({ token: token ?? undefined })
+}
+
+function asyncRoute(handler: (req: Request, res: Response, next: NextFunction) => Promise<unknown>) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    void handler(req, res, next).catch(next)
+  }
+}
+
+function withTransaction<T>(db: Database, operation: () => T): T {
+  db.exec("BEGIN IMMEDIATE")
+  try {
+    const result = operation()
+    db.exec("COMMIT")
+    return result
+  } catch (error) {
+    db.exec("ROLLBACK")
+    throw error
+  }
+}
+
+const MAX_LABEL_BYTES = 12_000_000
+
+function readSingleImage(req: Request): Promise<Buffer> {
+  if (!req.is("multipart/form-data")) {
+    throw new ApiError(415, "Envoie une image au format multipart/form-data.", "invalid_upload")
+  }
+  const contentLength = Number(req.get("content-length") ?? 0)
+  if (contentLength > MAX_LABEL_BYTES + 512_000) {
+    throw new ApiError(413, "L’image dépasse la taille maximale.", "image_too_large")
+  }
+
+  return new Promise((resolveUpload, rejectUpload) => {
+    let parser: ReturnType<typeof Busboy>
+    try {
+      parser = Busboy({
+        headers: req.headers,
+        limits: { fileSize: MAX_LABEL_BYTES, files: 1, fields: 8, parts: 10 },
+      })
+    } catch {
+      rejectUpload(new ApiError(400, "Formulaire d’envoi invalide.", "invalid_upload"))
+      return
+    }
+
+    let fileSeen = false
+    let failure: ApiError | null = null
+    const chunks: Buffer[] = []
+    const rejectOnce = (error: ApiError) => { failure ??= error }
+
+    parser.on("file", (fieldName, stream) => {
+      if (fileSeen || fieldName !== "photo") {
+        rejectOnce(new ApiError(400, "Un seul fichier nommé photo est accepté.", "invalid_upload"))
+        stream.resume()
+        return
+      }
+      fileSeen = true
+      stream.on("limit", () => rejectOnce(new ApiError(413, "L’image dépasse la taille maximale.", "image_too_large")))
+      stream.on("data", (chunk: Buffer) => {
+        if (!failure) chunks.push(Buffer.from(chunk))
+      })
+      stream.on("end", () => {
+        if (stream.truncated) rejectOnce(new ApiError(413, "L’image dépasse la taille maximale.", "image_too_large"))
+      })
+    })
+    parser.on("field", () => rejectOnce(new ApiError(400, "Aucun champ de formulaire n’est accepté avec l’image.", "invalid_upload")))
+    parser.on("filesLimit", () => rejectOnce(new ApiError(400, "Un seul fichier image est accepté.", "invalid_upload")))
+    parser.on("fieldsLimit", () => rejectOnce(new ApiError(400, "Les champs de formulaire ne sont pas acceptés.", "invalid_upload")))
+    parser.on("partsLimit", () => rejectOnce(new ApiError(400, "Formulaire d’envoi invalide.", "invalid_upload")))
+    parser.on("error", () => rejectOnce(new ApiError(400, "Formulaire d’envoi invalide.", "invalid_upload")))
+    parser.on("close", () => {
+      if (failure) return rejectUpload(failure)
+      if (!fileSeen) return rejectUpload(new ApiError(400, "Aucun fichier photo reçu.", "missing_file"))
+      resolveUpload(Buffer.concat(chunks))
+    })
+    req.once("aborted", () => rejectOnce(new ApiError(400, "Envoi interrompu.", "upload_aborted")))
+    req.pipe(parser)
+  })
+}
+
+function createPurchaseInTransaction(
+  db: Database,
+  userId: number,
+  input: { purchasedOn: string; supplier?: string | null; notes?: string | null; lines: Array<{ wineId: number; quantity: number; unitPriceCents?: number | null; locationId: number }> },
+  now: string,
+) {
+  const purchaseId = db.run(
+    "INSERT INTO purchases (user_id, purchased_on, supplier, notes, created_at) VALUES (?, ?, ?, ?, ?)",
+    [userId, input.purchasedOn, input.supplier ?? null, input.notes ?? null, now],
+  ).lastInsertRowid
+  for (const line of input.lines) {
+    if (!db.get("SELECT id FROM wines WHERE id = ? AND user_id = ? AND archived_at IS NULL", [line.wineId, userId])) {
+      throw new ApiError(404, "Référence de vin introuvable.", "not_found")
+    }
+    if (!db.get("SELECT id FROM locations WHERE id = ? AND user_id = ? AND archived_at IS NULL", [line.locationId, userId])) {
+      throw new ApiError(404, "Emplacement introuvable.", "not_found")
+    }
+    const lineId = db.run(
+      `INSERT INTO purchase_lines (user_id, purchase_id, wine_id, quantity_received, unit_price_cents, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [userId, purchaseId, line.wineId, line.quantity, line.unitPriceCents ?? null, now],
+    ).lastInsertRowid
+    const positionId = db.run(
+      `INSERT INTO stock_positions (user_id, purchase_line_id, wine_id, location_id, quantity_on_hand, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [userId, lineId, line.wineId, line.locationId, line.quantity, now, now],
+    ).lastInsertRowid
+    db.run(
+      `INSERT INTO stock_movements (user_id, wine_id, stock_position_id, movement_type, quantity_delta, created_at)
+       VALUES (?, ?, ?, 'receipt', ?, ?)`,
+      [userId, line.wineId, positionId, line.quantity, now],
+    )
+  }
+  return purchaseId
+}
+
+function getPurchase(db: Database, userId: number, purchaseId: number) {
+  const header = db.get(
+    "SELECT id, purchased_on AS purchasedOn, supplier, notes, created_at AS createdAt FROM purchases WHERE id = ? AND user_id = ?",
+    [purchaseId, userId],
+  )
+  if (!header) throw new ApiError(404, "Achat introuvable.", "not_found")
+  const lines = db.all(
+    `SELECT pl.id, pl.wine_id AS wineId, w.name AS wineName, w.vintage_year AS vintageYear,
+            pl.quantity_received AS quantityReceived, pl.unit_price_cents AS unitPriceCents,
+            pl.currency_code AS currencyCode, sp.location_id AS locationId, sp.quantity_on_hand AS quantityAvailable
+     FROM purchase_lines pl JOIN wines w ON w.id = pl.wine_id AND w.user_id = pl.user_id
+     JOIN stock_positions sp ON sp.purchase_line_id = pl.id AND sp.user_id = pl.user_id
+     WHERE pl.purchase_id = ? AND pl.user_id = ? ORDER BY pl.id, sp.id`,
+    [purchaseId, userId],
+  )
+  return { ...header, lines }
+}
+
+async function getBottle(db: Database, userId: number, id: number) {
+  const bottle = db.get(
+    `SELECT w.id, w.name, w.domaine, w.producer, w.appellation, w.region, w.country, w.color,
+            w.wine_type AS wineType, w.vintage_year AS vintageYear, w.barcode_ean AS barcodeEan,
+            w.drink_from_year AS drinkFromYear, w.drink_to_year AS drinkToYear,
+            w.personal_notes AS personalNotes, w.label_asset_id AS labelAssetId,
+            w.created_at AS createdAt, w.updated_at AS updatedAt,
+            COALESCE((SELECT sum(sp.quantity_on_hand) FROM stock_positions sp WHERE sp.wine_id = w.id AND sp.user_id = w.user_id), 0) AS quantityAvailable
+     FROM wines w WHERE w.id = ? AND w.user_id = ? AND w.archived_at IS NULL`,
+    [id, userId],
+  ) as Record<string, unknown> | undefined
+  if (!bottle) throw new ApiError(404, "Bouteille introuvable.", "not_found")
+  const settings = db.get("SELECT warning_years FROM user_settings WHERE user_id = ?", [userId]) as { warning_years: number } | undefined
+  const grapes = db.all("SELECT grape_name AS name FROM wine_grapes WHERE wine_id = ? AND user_id = ? ORDER BY grape_name COLLATE NOCASE", [id, userId])
+  const positions = db.all(
+    `SELECT sp.id, sp.location_id AS locationId, l.name AS locationName, sp.quantity_on_hand AS quantityAvailable,
+            pl.purchase_id AS purchaseId, p.purchased_on AS purchasedOn, pl.unit_price_cents AS unitPriceCents
+     FROM stock_positions sp JOIN locations l ON l.id = sp.location_id AND l.user_id = sp.user_id
+     JOIN purchase_lines pl ON pl.id = sp.purchase_line_id AND pl.user_id = sp.user_id
+     JOIN purchases p ON p.id = pl.purchase_id AND p.user_id = pl.user_id
+     WHERE sp.wine_id = ? AND sp.user_id = ? ORDER BY p.purchased_on DESC, sp.id`,
+    [id, userId],
+  )
+  const purchaseHistory = db.all(
+    `SELECT pl.id, p.id AS purchaseId, p.purchased_on AS purchasedOn, p.supplier,
+            pl.quantity_received AS quantityReceived, pl.unit_price_cents AS unitPriceCents,
+            pl.currency_code AS currencyCode,
+            COALESCE((SELECT sum(sp.quantity_on_hand) FROM stock_positions sp WHERE sp.purchase_line_id = pl.id AND sp.user_id = pl.user_id), 0) AS quantityAvailable
+     FROM purchase_lines pl JOIN purchases p ON p.id = pl.purchase_id AND p.user_id = pl.user_id
+     WHERE pl.wine_id = ? AND pl.user_id = ? ORDER BY p.purchased_on DESC, pl.id DESC`,
+    [id, userId],
+  )
+  const tastingHistory = db.all(
+    `SELECT id, tasted_at AS tastedAt, vintage_snapshot AS vintageYear,
+            quantity_consumed AS quantityConsumed, rating_tenths AS ratingTenths, comment, pairing
+     FROM tastings WHERE wine_id = ? AND user_id = ? ORDER BY tasted_at DESC, id DESC LIMIT 50`,
+    [id, userId],
+  )
+  const movements = db.all(
+    `SELECT m.id, m.movement_type AS type, m.quantity_delta AS quantityDelta,
+            m.reason, m.created_at AS createdAt, l.name AS locationName
+     FROM stock_movements m JOIN stock_positions sp ON sp.id = m.stock_position_id AND sp.user_id = m.user_id
+     JOIN locations l ON l.id = sp.location_id AND l.user_id = sp.user_id
+     WHERE m.wine_id = ? AND m.user_id = ? ORDER BY m.created_at DESC, m.id DESC LIMIT 50`,
+    [id, userId],
+  )
+  return {
+    ...bottle,
+    grapes,
+    positions,
+    purchaseHistory,
+    tastingHistory,
+    movements,
+    drinkStatus: classifyDrinkStatus(currentYearForUser(db, userId), Number(bottle.drinkFromYear), Number(bottle.drinkToYear), settings?.warning_years ?? 2),
+  }
+}
+
+function bottlesByStatus(db: Database, userId: number, status: string, currentYear: number, warningYears: number, limit: number) {
+  const filter = drinkStatusCondition(status, currentYear, warningYears)
+  const rows = db.all(
+    `SELECT w.id, w.name, w.domaine, w.appellation, w.vintage_year AS vintageYear,
+            w.color, w.drink_from_year AS drinkFromYear, w.drink_to_year AS drinkToYear,
+            sum(sp.quantity_on_hand) AS quantityAvailable
+     FROM wines w JOIN stock_positions sp ON sp.wine_id = w.id AND sp.user_id = w.user_id
+     WHERE w.user_id = ? AND w.archived_at IS NULL AND sp.quantity_on_hand > 0 AND ${filter.sql}
+     GROUP BY w.id HAVING quantityAvailable > 0
+     ORDER BY w.drink_to_year, w.name COLLATE NOCASE LIMIT ?`,
+    [userId, ...filter.params, limit],
+  ) as Record<string, unknown>[]
+  return rows.map((row) => ({ ...row, drinkStatus: status }))
+}
+
+function decodeBottleCursor(value: string | undefined, sort: string) {
+  if (!value) return null
+  try {
+    const decoded = JSON.parse(Buffer.from(value, "base64url").toString("utf8")) as { sort?: unknown; value?: unknown; id?: unknown }
+    if (decoded.sort !== sort || typeof decoded.value !== "string" && typeof decoded.value !== "number" || !Number.isSafeInteger(decoded.id) || Number(decoded.id) <= 0) {
+      throw new Error("invalid cursor")
+    }
+    return { value: decoded.value as string | number, id: Number(decoded.id) }
+  } catch {
+    throw new ApiError(400, "Curseur invalide.", "invalid_cursor")
+  }
+}
+
+function encodeBottleCursor(sort: string, last: Record<string, unknown>) {
+  const value = sort === "name" ? String(last.name) : sort === "vintage" ? Number(last.vintageYear ?? 0) : String(last.createdAt)
+  return Buffer.from(JSON.stringify({ sort, value, id: Number(last.id) })).toString("base64url")
+}
+
+function classifyDrinkStatus(currentYear: number, from: number, to: number, warningYears: number) {
+  if (currentYear < from) return "too_young"
+  if (currentYear > to) return "overdue"
+  if (currentYear >= to - warningYears) return "soon"
+  return "mature"
+}
+
+function currentYearForUser(db: Database, userId: number) {
+  const row = db.get("SELECT timezone FROM user_settings WHERE user_id = ?", [userId]) as { timezone: string } | undefined
+  const timezone = row?.timezone ?? "Europe/Paris"
+  try {
+    return Number(new Intl.DateTimeFormat("en", { timeZone: timezone, year: "numeric" }).format(new Date()))
+  } catch {
+    return Number(new Intl.DateTimeFormat("en", { timeZone: "Europe/Paris", year: "numeric" }).format(new Date()))
+  }
+}
+
+const STOP_WORDS = new Set(["avec", "pour", "dans", "fromage", "plateau", "soir", "boire", "vin", "bouteille", "fromages"])
+
+function normalizeSearchText(value: string) {
+  return value.toLocaleLowerCase("fr-FR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/g, "oe").replace(/æ/g, "ae")
+}
+
+function scoreRecommendation(
+  wine: RecommendationCandidate,
+  occasion: string,
+  currentYear: number,
+  warningYears: number,
+) {
+  const context = normalizeSearchText(occasion)
+  const status = classifyDrinkStatus(currentYear, wine.drinkFromYear, wine.drinkToYear, warningYears)
+  const reasons: string[] = []
+  let score = status === "mature" ? 5 : status === "soon" ? 4 : -20
+  if (status === "mature") reasons.push("Sa fenêtre de dégustation est ouverte.")
+  if (status === "soon") reasons.push("Sa fenêtre est ouverte et approche de sa fin.")
+
+  if (/fromage|cheese/.test(context)) {
+    if (["white", "rose"].includes(wine.color) || wine.wineType === "sparkling") {
+      score += 3
+      reasons.push("Son profil blanc, rosé ou effervescent accompagne bien un plateau de fromages.")
+    } else if (wine.color === "red") {
+      score += 2
+      reasons.push("Un rouge disponible peut accompagner les fromages affinés.")
+    }
+  }
+  if (/poisson|fruits de mer|huitre|crustace|fish|seafood/.test(context)) {
+    if (["white", "rose"].includes(wine.color) || wine.wineType === "sparkling") {
+      score += 4
+      reasons.push("Sa couleur et son style conviennent aux produits de la mer.")
+    }
+  }
+  if (/boeuf|agneau|gibier|grillade|viande rouge|red meat/.test(context) && wine.color === "red") {
+    score += 4
+    reasons.push("Ce rouge s’accorde naturellement avec une viande rouge ou grillée.")
+  }
+  if (/dessert|chocolat|patisserie/.test(context) && ["sweet", "fortified"].includes(wine.wineType)) {
+    score += 4
+    reasons.push("Son style doux ou muté peut accompagner un dessert.")
+  }
+
+  const tokens = context.split(/[^a-z0-9]+/).filter((token) => token.length >= 4 && !STOP_WORDS.has(token))
+  const searchable = normalizeSearchText([
+    wine.region,
+    wine.appellation,
+    wine.domaine,
+    wine.grapes,
+    wine.personalNotes,
+  ].filter(Boolean).join(" "))
+  const matched = [...new Set(tokens.filter((token) => searchable.includes(token)))]
+  if (matched.length > 0) {
+    score += Math.min(4, matched.length * 2)
+    reasons.push("Ta recherche correspond à ses notes, cépages ou à son origine.")
+  }
+  if (wine.ratingTenths != null && wine.ratingTenths >= 80) {
+    score += 2
+    reasons.push(`Tes dégustations précédentes lui donnent une moyenne de ${(wine.ratingTenths / 10).toFixed(1)}/10.`)
+  }
+  if (reasons.length === 0) reasons.push("Disponible et dans sa fenêtre de dégustation.")
+
+  return {
+    score,
+    id: wine.id,
+    name: wine.name,
+    domaine: wine.domaine,
+    appellation: wine.appellation,
+    region: wine.region,
+    color: wine.color,
+    wineType: wine.wineType,
+    vintageYear: wine.vintageYear,
+    quantityAvailable: wine.quantityAvailable,
+    drinkStatus: status,
+    reasons: reasons.slice(0, 3),
+  }
+}
+
+function isValidEan(value: string | null | undefined) {
+  if (value == null) return true
+  const digits = [...value].map(Number)
+  const checkDigit = digits.pop()
+  let sum = 0
+  let weight = 3
+  for (let index = digits.length - 1; index >= 0; index -= 1) {
+    sum += digits[index]! * weight
+    weight = weight === 3 ? 1 : 3
+  }
+  return (10 - (sum % 10)) % 10 === checkDigit
+}
+
+function drinkStatusCondition(status: string, currentYear: number, warningYears: number) {
+  if (status === "too_young") return { sql: "? < w.drink_from_year", params: [currentYear] }
+  if (status === "overdue") return { sql: "? > w.drink_to_year", params: [currentYear] }
+  if (status === "soon") {
+    return {
+      sql: "? >= w.drink_from_year AND ? <= w.drink_to_year AND ? >= w.drink_to_year - ?",
+      params: [currentYear, currentYear, currentYear, warningYears],
+    }
+  }
+  return {
+    sql: "? >= w.drink_from_year AND ? <= w.drink_to_year AND ? < w.drink_to_year - ?",
+    params: [currentYear, currentYear, currentYear, warningYears],
+  }
+}

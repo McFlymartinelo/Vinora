@@ -1,0 +1,223 @@
+import assert from "node:assert/strict"
+import {
+  appendFileSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import test from "node:test"
+import { createSqliteDb } from "../../../src/aura/auth/server/adapters/sqlite.mjs"
+import { openDatabase, runMigrations } from "../migrations.js"
+
+const AUTH_SCHEMA = readFileSync(resolve("src/aura/auth/server/schema.sql"), "utf8")
+const NOTIFY_SCHEMA = readFileSync(resolve("src/aura/notify/server/schema.sql"), "utf8")
+const MIGRATIONS = resolve("server/db/migrations")
+
+function temporaryDirectory() {
+  return mkdtempSync(join(tmpdir(), "vinora-db-test-"))
+}
+
+function seedUser(db: ReturnType<typeof createSqliteDb>, email = "owner@example.test") {
+  const result = db.run(
+    `INSERT INTO aura_users (email, password_hash, created_at, updated_at)
+     VALUES (?, ?, ?, ?)`,
+    [email, "scrypt$test-hash-long-enough", new Date().toISOString(), new Date().toISOString()],
+  )
+  return result.lastInsertRowid
+}
+
+test("applique les migrations une fois et garde les données à la réouverture", () => {
+  const directory = temporaryDirectory()
+  const file = join(directory, "vinora.sqlite")
+  try {
+    const first = openDatabase({ file, migrationsDirectory: MIGRATIONS })
+    assert.deepEqual(first.migrations, { applied: 3, total: 3 })
+    const ownerId = seedUser(first.db)
+    first.db.run(
+      `INSERT INTO wines
+         (user_id, name, color, wine_type, drink_from_year, drink_to_year, created_at, updated_at)
+       VALUES (?, ?, 'red', 'still', 2025, 2032, ?, ?)`,
+      [ownerId, "Cuvée de test", new Date().toISOString(), new Date().toISOString()],
+    )
+    first.db.close()
+
+    const second = openDatabase({ file, migrationsDirectory: MIGRATIONS })
+    assert.deepEqual(second.migrations, { applied: 0, total: 3 })
+    assert.equal(second.db.get("SELECT count(*) AS count FROM aura_users")?.count, 1)
+    assert.equal(second.db.get("SELECT name FROM wines WHERE user_id = ?", [ownerId])?.name, "Cuvée de test")
+    assert.equal(second.db.all("SELECT version FROM schema_migrations ORDER BY version").length, 3)
+    second.db.close()
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test("importe sans perte un fichier créé par le bootstrap Aura précédent", () => {
+  const directory = temporaryDirectory()
+  const file = join(directory, "legacy.sqlite")
+  const legacy = createSqliteDb({ file, migrate: false })
+  try {
+    legacy.exec(AUTH_SCHEMA)
+    legacy.exec(NOTIFY_SCHEMA)
+    const ownerId = seedUser(legacy, "legacy@example.test")
+    legacy.run(
+      `INSERT INTO aura_notification_schedule
+         (user_id, key, at, title, body, attempts, created_at)
+       VALUES (?, ?, ?, ?, ?, 0, ?)`,
+      [ownerId, "legacy-reminder", new Date().toISOString(), "Rappel", "À voir", new Date().toISOString()],
+    )
+  } finally {
+    legacy.close()
+  }
+
+  try {
+    const migrated = openDatabase({ file, migrationsDirectory: MIGRATIONS })
+    assert.equal(migrated.db.get("SELECT email FROM aura_users WHERE id = 1")?.email, "legacy@example.test")
+    assert.equal(migrated.db.get("SELECT key FROM aura_notification_schedule WHERE user_id = 1")?.key, "legacy-reminder")
+    assert.equal(migrated.db.get("SELECT count(*) AS count FROM wines")?.count, 0)
+    migrated.db.close()
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test("contraintes métier refusent les propriétaires croisés et les stocks négatifs", () => {
+  const { db } = openDatabase({ file: ":memory:", migrationsDirectory: MIGRATIONS })
+  try {
+    const ownerId = seedUser(db)
+    const otherOwnerId = seedUser(db, "other@example.test")
+    const now = new Date().toISOString()
+    const wineId = db.run(
+      `INSERT INTO wines
+         (user_id, name, color, wine_type, drink_from_year, drink_to_year, created_at, updated_at)
+       VALUES (?, 'Vin rouge', 'red', 'still', 2024, 2030, ?, ?)`,
+      [ownerId, now, now],
+    ).lastInsertRowid
+    const purchaseId = db.run(
+      "INSERT INTO purchases (user_id, purchased_on, created_at) VALUES (?, '2026-01-01', ?)",
+      [ownerId, now],
+    ).lastInsertRowid
+    const lineId = db.run(
+      `INSERT INTO purchase_lines (user_id, purchase_id, wine_id, quantity_received, unit_price_cents, created_at)
+       VALUES (?, ?, ?, 2, 1200, ?)`,
+      [ownerId, purchaseId, wineId, now],
+    ).lastInsertRowid
+    const locationId = db.run(
+      "INSERT INTO locations (user_id, name, kind, created_at, updated_at) VALUES (?, 'Casier A', 'rack', ?, ?)",
+      [ownerId, now, now],
+    ).lastInsertRowid
+
+    assert.throws(() => db.run(
+      `INSERT INTO stock_positions (user_id, purchase_line_id, wine_id, location_id, quantity_on_hand, created_at, updated_at)
+       VALUES (?, ?, ?, ?, -1, ?, ?)`,
+      [ownerId, lineId, wineId, locationId, now, now],
+    ), /CHECK constraint failed/)
+
+    const foreignLocationId = db.run(
+      "INSERT INTO locations (user_id, name, kind, created_at, updated_at) VALUES (?, 'Casier B', 'rack', ?, ?)",
+      [otherOwnerId, now, now],
+    ).lastInsertRowid
+    assert.throws(() => db.run(
+      `INSERT INTO stock_positions (user_id, purchase_line_id, wine_id, location_id, quantity_on_hand, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 1, ?, ?)`,
+      [ownerId, lineId, wineId, foreignLocationId, now, now],
+    ), /FOREIGN KEY constraint failed/)
+  } finally {
+    db.close()
+  }
+})
+
+test("le journal de mouvements est append-only", () => {
+  const { db } = openDatabase({ file: ":memory:", migrationsDirectory: MIGRATIONS })
+  try {
+    const ownerId = seedUser(db)
+    const now = new Date().toISOString()
+    const wineId = db.run(
+      `INSERT INTO wines (user_id, name, color, wine_type, drink_from_year, drink_to_year, created_at, updated_at)
+       VALUES (?, 'Vin témoin', 'white', 'still', 2024, 2030, ?, ?)`,
+      [ownerId, now, now],
+    ).lastInsertRowid
+    const purchaseId = db.run(
+      "INSERT INTO purchases (user_id, purchased_on, created_at) VALUES (?, '2026-02-01', ?)",
+      [ownerId, now],
+    ).lastInsertRowid
+    const lineId = db.run(
+      `INSERT INTO purchase_lines (user_id, purchase_id, wine_id, quantity_received, created_at)
+       VALUES (?, ?, ?, 1, ?)`,
+      [ownerId, purchaseId, wineId, now],
+    ).lastInsertRowid
+    const locationId = db.run(
+      "INSERT INTO locations (user_id, name, kind, created_at, updated_at) VALUES (?, 'Étagère', 'shelf', ?, ?)",
+      [ownerId, now, now],
+    ).lastInsertRowid
+    const positionId = db.run(
+      `INSERT INTO stock_positions (user_id, purchase_line_id, wine_id, location_id, quantity_on_hand, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 1, ?, ?)`,
+      [ownerId, lineId, wineId, locationId, now, now],
+    ).lastInsertRowid
+    const movementId = db.run(
+      `INSERT INTO stock_movements (user_id, wine_id, stock_position_id, movement_type, quantity_delta, created_at)
+       VALUES (?, ?, ?, 'receipt', 1, ?)`,
+      [ownerId, wineId, positionId, now],
+    ).lastInsertRowid
+
+    assert.throws(
+      () => db.run("UPDATE stock_movements SET quantity_delta = 0 WHERE id = ?", [movementId]),
+      /append-only/,
+    )
+    assert.throws(
+      () => db.run("DELETE FROM stock_movements WHERE id = ?", [movementId]),
+      /append-only/,
+    )
+  } finally {
+    db.close()
+  }
+})
+
+test("annule intégralement une migration qui échoue", () => {
+  const directory = temporaryDirectory()
+  const migrationsDirectory = join(directory, "migrations")
+  mkdirSync(migrationsDirectory)
+  writeFileSync(
+    join(migrationsDirectory, "0001_broken.sql"),
+    "CREATE TABLE should_rollback (id INTEGER PRIMARY KEY);\nINVALID SQL;\n",
+  )
+  const db = createSqliteDb({ file: ":memory:", migrate: false })
+  try {
+    assert.throws(() => runMigrations(db, { directory: migrationsDirectory }), /transaction annulée/)
+    assert.equal(
+      db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'should_rollback'"),
+      undefined,
+    )
+    assert.equal(db.get("SELECT count(*) AS count FROM schema_migrations")?.count, 0)
+  } finally {
+    db.close()
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test("refuse de réécrire un fichier de migration déjà appliqué", () => {
+  const directory = temporaryDirectory()
+  const migrationsDirectory = join(directory, "migrations")
+  mkdirSync(migrationsDirectory)
+  for (const file of readdirSync(MIGRATIONS)) {
+    copyFileSync(join(MIGRATIONS, file), join(migrationsDirectory, file))
+  }
+  const { db } = openDatabase({ file: ":memory:", migrationsDirectory })
+  try {
+    appendFileSync(join(migrationsDirectory, "0001_aura_auth.sql"), "\n-- changed after application\n")
+    assert.throws(
+      () => runMigrations(db, { directory: migrationsDirectory }),
+      /Migration déjà appliquée puis modifiée/,
+    )
+  } finally {
+    db.close()
+    rmSync(directory, { recursive: true, force: true })
+  }
+})

@@ -1,0 +1,51 @@
+# VINORA
+
+Application personnelle de gestion de cave à vin, fondée sur Aura 0.5.0.
+
+## Démarrage local
+
+Prérequis : Node.js 22.5 ou supérieur.
+
+```bash
+npm install
+cp .env.example .env
+```
+
+Renseigner dans `.env` un `AUTH_SECRET` aléatoire d’au moins 32 caractères et un `AUTH_REGISTRATION_CODE` privé d’au moins 16 caractères. L’inscription HTTP est toujours fermée. Le premier compte se crée depuis un terminal avec `npm run auth:bootstrap`; l’écran Aura standard ne reçoit jamais le code d’inscription. En développement, les OTP sont envoyés dans la console du serveur.
+
+```bash
+npm run dev
+```
+
+L’application et l’API sont servies sur `http://localhost:3000`.
+
+## Base de données et vérifications
+
+Les migrations SQL versionnées de `server/db/migrations/` sont appliquées au démarrage. Une migration déjà appliquée est immuable : toute évolution du schéma doit être ajoutée dans un nouveau fichier numéroté.
+
+```bash
+npm run typecheck
+npm test
+npm run build
+npm run smoke:server
+```
+
+## Sauvegarde et restauration
+
+`npm run backup` crée un snapshot cohérent de SQLite avec `node:sqlite backup()`, copie les photos et écrit un manifeste avec empreinte SHA-256. `BACKUP_RETENTION` limite le nombre de générations conservées (14 par défaut).
+
+Pour restaurer, arrêter le serveur puis :
+
+```bash
+npm run restore -- 2026-03-01T10-00-00-000Z
+```
+
+Le nom doit correspondre exactement à un répertoire de `BACKUP_DIR`. La restauration vérifie l’empreinte avant d’écraser la base et les images. Relancer le serveur ensuite pour reprendre les migrations.
+
+## Déploiement ORION
+
+`Dockerfile` et `docker-compose.yml` construisent une image Node 22 non-root qui sert l’application et l’API sur le port 3000. Les volumes persistants séparent la base, les photos et les sauvegardes. Le réseau externe du reverse proxy est configurable via `PROXY_NETWORK` (par défaut `proxy`). Ne pas modifier les autres conteneurs d’ORION.
+
+Variables à fournir dans `.env` en production : `AUTH_SECRET`, `AUTH_REGISTRATION_CODE`, `RESEND_API_KEY`, `MAIL_FROM`, `APP_ORIGIN=https://cave.martylab.fr`, et les trois variables VAPID pour activer les push. Le domaine `cave.martylab.fr` doit être configuré dans le reverse proxy existant ; ce dépôt ne le modifie pas.
+
+La direction artistique et les décisions d’architecture sont décrites dans `DESIGN.md` et `ARCHITECTURE.md`.
