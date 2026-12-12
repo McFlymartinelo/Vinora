@@ -18,6 +18,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build --chown=vinora:vinora /app/dist ./dist
 COPY --from=build --chown=vinora:vinora /app/src/aura ./src/aura
+# Les migrations sont lues depuis le répertoire de travail (/app), pas depuis dist.
+COPY --from=build --chown=vinora:vinora /app/server/db/migrations ./server/db/migrations
 USER vinora
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
