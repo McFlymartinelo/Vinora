@@ -3,7 +3,7 @@ import { isIP } from "node:net"
 import { resolve } from "node:path"
 import express, { type NextFunction, type Request, type Response } from "express"
 import helmet from "helmet"
-import { createServer as createViteServer, type ViteDevServer } from "vite"
+import type { ViteDevServer } from "vite"
 import { createAuthService, createConsoleMailer, createResendMailer, readCookie } from "../src/aura/auth/server/index.mjs"
 import { createExpressAuthRouter } from "../src/aura/auth/server/adapters/express.mjs"
 import { createPushService, createWebPushSender } from "../src/aura/notify/server/index.mjs"
@@ -232,6 +232,9 @@ if (isProduction) {
   app.use(express.static(clientDir, { setHeaders: setPwaCacheHeaders }))
   app.get(/.*/, noCache, (_req, res) => res.sendFile(resolve(clientDir, "index.html")))
 } else {
+  // Import dynamique : `vite` est une devDependency, absente de l'image de
+  // production. Un import statique ferait échouer le démarrage en production.
+  const { createServer: createViteServer } = await import("vite")
   vite = await createViteServer({
     configFile: resolve("vite.config.ts"),
     server: { middlewareMode: true },
