@@ -4,7 +4,7 @@ import { resolve } from "node:path"
 import express, { type NextFunction, type Request, type Response } from "express"
 import helmet from "helmet"
 import type { ViteDevServer } from "vite"
-import { createAuthService, createConsoleMailer, createResendMailer, readCookie } from "../src/aura/auth/server/index.mjs"
+import { createAuthService, createConsoleMailer, createResendMailer, createBrevoMailer, readCookie } from "../src/aura/auth/server/index.mjs"
 import { createExpressAuthRouter } from "../src/aura/auth/server/adapters/express.mjs"
 import { createPushService, createWebPushSender } from "../src/aura/notify/server/index.mjs"
 import { noCache, setPwaCacheHeaders } from "../src/aura/pwa/cache-headers.snippet.mjs"
@@ -43,21 +43,40 @@ if (migrations.applied > 0) {
   console.log(`Migrations SQLite appliquées : ${migrations.applied}`)
 }
 
-const mailer = process.env.RESEND_API_KEY
-  ? (createResendMailer as unknown as (options: {
+type Mailer = ReturnType<typeof createConsoleMailer>
+
+const brevoApiKey = process.env.BREVO_API_KEY
+const resendApiKey = process.env.RESEND_API_KEY
+
+const mailer: Mailer | undefined = brevoApiKey
+  ? (createBrevoMailer as unknown as (options: {
       apiKey: string
-      from: string | undefined
+      senderEmail: string | undefined
+      senderName: string | undefined
       appName: string
       accent: string
-    }) => ReturnType<typeof createConsoleMailer>)({
-      apiKey: process.env.RESEND_API_KEY,
-      from: process.env.MAIL_FROM,
+    }) => Mailer)({
+      apiKey: brevoApiKey,
+      senderEmail: process.env.BREVO_SENDER_EMAIL,
+      senderName: process.env.BREVO_SENDER_NAME ?? "VINORA",
       appName: "VINORA",
       accent: "#6E2337",
     })
-  : isProduction
-    ? undefined
-    : createConsoleMailer({ appName: "VINORA" })
+  : resendApiKey
+    ? (createResendMailer as unknown as (options: {
+        apiKey: string
+        from: string | undefined
+        appName: string
+        accent: string
+      }) => Mailer)({
+        apiKey: resendApiKey,
+        from: process.env.MAIL_FROM,
+        appName: "VINORA",
+        accent: "#6E2337",
+      })
+    : isProduction
+      ? undefined
+      : createConsoleMailer({ appName: "VINORA" })
 
 const auth = createAuthService({
   db,

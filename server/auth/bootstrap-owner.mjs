@@ -14,6 +14,7 @@
 import { resolve } from "node:path"
 import {
   createAuthService,
+  createBrevoMailer,
   createResendMailer,
   normalizeEmail,
   signJwt,
@@ -42,23 +43,37 @@ if (!registrationCode || registrationCode.length < 16) {
 
 const email = normalizeEmail(emailInput)
 
-if (!process.env.RESEND_API_KEY || !process.env.MAIL_FROM) {
+const brevoApiKey = process.env.BREVO_API_KEY
+const resendApiKey = process.env.RESEND_API_KEY
+
+if (!brevoApiKey && !resendApiKey) {
   throw new Error(
-    "RESEND_API_KEY et MAIL_FROM sont requis en production pour envoyer l'OTP de connexion.",
+    "Configurer BREVO_API_KEY + BREVO_SENDER_EMAIL ou RESEND_API_KEY + MAIL_FROM " +
+      "pour envoyer l'OTP de connexion.",
   )
 }
+
+const mailer = brevoApiKey
+  ? createBrevoMailer({
+      apiKey: brevoApiKey,
+      senderEmail: process.env.BREVO_SENDER_EMAIL,
+      senderName: process.env.BREVO_SENDER_NAME ?? "VINORA",
+      appName: "VINORA",
+      accent: "#6E2337",
+    })
+  : createResendMailer({
+      apiKey: resendApiKey,
+      from: process.env.MAIL_FROM,
+      appName: "VINORA",
+      accent: "#6E2337",
+    })
 
 const file = resolve(process.env.DATABASE_PATH ?? "./data/vinora.sqlite")
 const { db } = openDatabase({ file })
 
 const auth = createAuthService({
   db,
-  mailer: createResendMailer({
-    apiKey: process.env.RESEND_API_KEY,
-    from: process.env.MAIL_FROM,
-    appName: "VINORA",
-    accent: "#6E2337",
-  }),
+  mailer,
   config: {
     appName: "VINORA",
     secret,

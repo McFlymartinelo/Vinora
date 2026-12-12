@@ -46,7 +46,7 @@ Le nom doit correspondre exactement à un répertoire de `BACKUP_DIR`. La restau
 
 `Dockerfile` et `docker-compose.yml` construisent une image Node 22 non-root qui sert l’application et l’API sur le port 3000. Les volumes persistants séparent la base, les photos et les sauvegardes. Le réseau externe du reverse proxy est configurable via `PROXY_NETWORK` (par défaut `proxy`). Ne pas modifier les autres conteneurs d’ORION.
 
-Variables à fournir dans `.env` en production : `AUTH_SECRET`, `AUTH_REGISTRATION_CODE`, `RESEND_API_KEY`, `MAIL_FROM`, `APP_ORIGIN=https://cave.martylab.fr`, et les trois variables VAPID pour activer les push. Le domaine `cave.martylab.fr` doit être configuré dans le reverse proxy existant ; ce dépôt ne le modifie pas.
+Variables à fournir dans `.env` en production : `AUTH_SECRET`, `AUTH_REGISTRATION_CODE`, `APP_ORIGIN=https://cave.martylab.fr`, un mailer OTP (`BREVO_API_KEY` + `BREVO_SENDER_EMAIL`, ou `RESEND_API_KEY` + `MAIL_FROM`) et les trois variables VAPID pour activer les push. Le domaine `cave.martylab.fr` doit être configuré dans le reverse proxy existant ; ce dépôt ne le modifie pas.
 
 ## Déploiement Cloudflare Tunnel
 

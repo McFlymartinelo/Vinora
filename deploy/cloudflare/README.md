@@ -80,9 +80,10 @@ AUTH_SECRET=...
 # Au moins 16 caractères, privé, jamais envoyé au client :
 AUTH_REGISTRATION_CODE=...
 
-# OTP de connexion (expéditeur vérifié dans Resend) :
-RESEND_API_KEY=re_...
-MAIL_FROM=VINORA <noreply@martylab.fr>
+# OTP de connexion : Brevo (expéditeur vérifié), prioritaire sur Resend :
+BREVO_API_KEY=...
+BREVO_SENDER_EMAIL=noreply@martylab.fr
+BREVO_SENDER_NAME=VINORA
 
 # Push (les trois ensemble) :
 VAPID_PUBLIC_KEY=...
@@ -179,7 +180,7 @@ docker compose -f deploy/cloudflare/compose.yaml logs -f vinora
 | `502` via Cloudflare | route du tunnel : la destination doit être `http://vinora-app-1:3000`, et le conteneur doit être sur le même réseau que `cloudflared` |
 | `403 origin_forbidden` sur une action | `APP_ORIGIN` ne correspond pas à `https://vinora.martylab.fr` |
 | Page blanche / CSP | même cause, ou cache PWA : vider les données du site puis recharger |
-| OTP jamais reçu | expéditeur Resend non vérifié ou `MAIL_FROM` invalide |
+| OTP jamais reçu | expéditeur Brevo/Resend non vérifié ou clé API invalide |
 | Push inactif | une des trois variables VAPID manquante ; l'app doit être installée (PWA) sur iOS |
 | `network proxy: not found` au démarrage | modifier `networks.proxy.name` dans le compose avec le vrai nom du réseau partagé |
 

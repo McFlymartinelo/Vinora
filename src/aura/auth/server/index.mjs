@@ -17,6 +17,7 @@ export { dummyHash, hashPassword, verifyPassword } from "./password.mjs"
 export {
   createConsoleMailer,
   createResendMailer,
+  createBrevoMailer,
   renderOtpEmail,
 } from "./mailer.mjs"
 export { createRateLimiter } from "./rate-limit.mjs"

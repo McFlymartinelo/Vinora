@@ -167,6 +167,59 @@ export function createResendMailer({
   }
 }
 
+/** Mailer Brevo (API SMTP v3), sans dépendance. */
+export function createBrevoMailer({
+  apiKey,
+  senderEmail,
+  senderName = "Aura",
+  appName = "Aura",
+  accent = ACCENT,
+  fetch: fetchImpl = globalThis.fetch,
+} = {}) {
+  if (!apiKey) throw new Error("createBrevoMailer : apiKey requis")
+  const email = headerSafe(senderEmail)
+  if (!email || !email.includes("@")) {
+    throw new Error("createBrevoMailer : expéditeur invalide")
+  }
+  if (typeof fetchImpl !== "function") {
+    throw new Error("createBrevoMailer : fetch indisponible (Node 18+ requis)")
+  }
+  const name = headerSafe(senderName, appName)
+
+  return {
+    async sendOtp({ to, code, purpose }) {
+      const safeTo = headerSafe(to)
+      if (!safeTo || !safeTo.includes("@")) {
+        throw new Error("createBrevoMailer : destinataire invalide")
+      }
+      const { subject, html, text } = renderOtpEmail({ code, purpose, appName, accent })
+      const signal =
+        typeof globalThis.AbortSignal?.timeout === "function"
+          ? globalThis.AbortSignal.timeout(15_000)
+          : undefined
+
+      const response = await fetchImpl("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: { "api-key": apiKey, "content-type": "application/json" },
+        body: JSON.stringify({
+          sender: { name, email },
+          to: [{ email: safeTo }],
+          subject,
+          htmlContent: html,
+          textContent: text,
+        }),
+        signal,
+      })
+
+      if (!response.ok) {
+        // Le corps de la réponse peut contenir des détails de compte : on ne
+        // le renvoie pas au client.
+        throw new Error(`Brevo ${response.status} : envoi refusé`)
+      }
+    },
+  }
+}
+
 /**
  * Normalise un mailer (objet ou fonction) en une fonction `sendOtp`.
  */
@@ -177,7 +230,7 @@ export function normalizeMailer(mailer, config) {
     if (typeof process !== "undefined" && process.env?.NODE_ENV === "production") {
       throw new Error(
         "Aura Auth : aucun mailer configuré en production. " +
-          "Utilise createResendMailer() ou une fonction sendOtp.",
+          "Utilise createResendMailer(), createBrevoMailer() ou une fonction sendOtp.",
       )
     }
     resolved = createConsoleMailer({ appName: config.appName })
