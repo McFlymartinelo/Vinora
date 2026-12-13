@@ -1,0 +1,10 @@
+/* Shell mobile : Aura ne contraint la hauteur du cadre qu’à partir de 640 px.
+   Sans hauteur fixe sur mobile, Screen ne défile pas intérieurement et la
+   barre d’onglets se retrouve en bas d’une page très longue, hors de l’écran.
+   On ancre donc le cadre au viewport : seul le contenu défile. */
+@media (max-width: 639px) {
+  .aura-app > .aura-frame {
+    height: 100dvh;
+    min-height: 0;
+  }
+}
