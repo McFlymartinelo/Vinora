@@ -51,7 +51,7 @@ export const openapiDocument = {
     },
     "/bottles/{id}": {
       get: { summary: "Fiche détaillée", responses: { "200": { description: "Fiche" }, "404": { description: "Introuvable" } } },
-      put: { summary: "Modifier les informations éditables", responses: { "200": { description: "Fiche mise à jour" } } },
+      put: { summary: "Modifier les informations éditables et le prix du dernier achat", responses: { "200": { description: "Fiche mise à jour" }, "409": { description: "Prix sans achat enregistré" } } },
       delete: { summary: "Archiver si stock nul", responses: { "204": { description: "Archivé" }, "409": { description: "Stock restant" } } },
     },
     "/purchases": {

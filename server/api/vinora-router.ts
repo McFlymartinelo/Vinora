@@ -94,7 +94,10 @@ const bottleSchema = z.object({
 })
 
 const bottlePatchSchema = z.object(bottleFields).partial().strict()
-  .extend({ grapes: z.array(z.string().trim().min(1).max(100)).max(20).optional() })
+  .extend({
+    grapes: z.array(z.string().trim().min(1).max(100)).max(20).optional(),
+    unitPriceCents: priceCents,
+  })
   .refine((value) => value.drinkFromYear == null || value.drinkToYear == null || value.drinkFromYear <= value.drinkToYear, {
     message: "La fin de garde doit être postérieure ou égale au début.",
     path: ["drinkToYear"],
@@ -500,7 +503,7 @@ export function createVinoraRouter({
     const user = await requireUser(req, auth)
     const id = parseId(req.params.id)
     const input = parse(bottlePatchSchema, req.body)
-    const { grapes, ...fields } = input
+    const { grapes, unitPriceCents, ...fields } = input
     const columnMap: Record<string, string> = {
       name: "name", domaine: "domaine", producer: "producer", appellation: "appellation",
       region: "region", country: "country", color: "color", wineType: "wine_type",
@@ -523,6 +526,21 @@ export function createVinoraRouter({
       if (grapes !== undefined) {
         db.run("DELETE FROM wine_grapes WHERE wine_id = ? AND user_id = ?", [id, user.id])
         for (const grape of [...new Set(grapes)]) db.run("INSERT INTO wine_grapes (wine_id, user_id, grape_name) VALUES (?, ?, ?)", [id, user.id, grape])
+      }
+      if (unitPriceCents !== undefined) {
+        const latestLine = db.get(
+          `SELECT pl.id
+           FROM purchase_lines pl
+           JOIN purchases p ON p.id = pl.purchase_id AND p.user_id = pl.user_id
+           WHERE pl.wine_id = ? AND pl.user_id = ?
+           ORDER BY p.purchased_on DESC, pl.id DESC LIMIT 1`,
+          [id, user.id],
+        ) as { id: number } | undefined
+        if (!latestLine) {
+          if (unitPriceCents != null) throw new ApiError(409, "Ajoute d’abord un achat pour renseigner un prix.", "no_purchase")
+        } else {
+          db.run("UPDATE purchase_lines SET unit_price_cents = ? WHERE id = ? AND user_id = ?", [unitPriceCents, latestLine.id, user.id])
+        }
       }
     })
     res.json(await getBottle(db, user.id, id))

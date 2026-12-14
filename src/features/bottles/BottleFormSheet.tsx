@@ -28,6 +28,7 @@ export interface BottleFormValue {
   labelAssetId: number | null
   labelPhotoUrl?: string | null
   grapes: Array<{ name: string }>
+  purchaseHistory?: Array<{ id: number; unitPriceCents: number | null }>
 }
 
 interface LocationOption {
@@ -128,6 +129,10 @@ export function BottleFormSheet({
       grapes: String(form.get("grapes") ?? "").split(",").map((grape) => grape.trim()).filter(Boolean),
     }
 
+    if (initial && form.has("unitPrice")) {
+      payload.unitPriceCents = unitPriceCents
+    }
+
     if (!initial && quantity > 0) {
       const locationId = optionalInteger(form, "locationId")
       const purchasedOn = text(form, "purchasedOn")
@@ -172,7 +177,7 @@ export function BottleFormSheet({
       open={open}
       onClose={onClose}
       title={initial ? "Modifier la référence" : "Ajouter un vin"}
-      description={initial ? "Les achats et dégustations restent inchangés." : "Les informations pourront être complétées ensuite."}
+      description={initial ? "Les quantités et les dégustations restent inchangées." : "Les informations pourront être complétées ensuite."}
       className="vinora-form-sheet"
       footer={(
         <>
@@ -222,6 +227,26 @@ export function BottleFormSheet({
           <Input name="drinkToYear" label="À boire jusqu’à" type="number" min={1800} max={2200} defaultValue={initial?.drinkToYear ?? draft?.drinkToYear ?? ""} required />
         </div>
         <Textarea name="personalNotes" label="Notes personnelles" defaultValue={initial?.personalNotes ?? draft?.personalNotes ?? ""} maxLength={4000} rows={3} />
+
+        {initial ? (
+          <fieldset className="vinora-form__fieldset">
+            <legend>Prix d’achat</legend>
+            {initial.purchaseHistory?.length ? (
+              <>
+                <Input
+                  name="unitPrice"
+                  label="Prix unitaire du dernier achat (€)"
+                  inputMode="decimal"
+                  placeholder="Ex. 18,50"
+                  defaultValue={centsToInput(initial.purchaseHistory[0]?.unitPriceCents ?? null)}
+                />
+                <p className="aura-hint">Corrige le prix du dernier achat de cette référence. Les quantités et les dégustations restent inchangées.</p>
+              </>
+            ) : (
+              <p className="aura-hint">Aucun achat enregistré pour cette référence. Ajoute un achat depuis sa fiche pour renseigner un prix.</p>
+            )}
+          </fieldset>
+        ) : null}
 
         <fieldset className="vinora-form__fieldset">
           <legend>Photo de l’étiquette (facultatif)</legend>
@@ -293,6 +318,10 @@ function optionalInteger(form: FormData, key: string) {
   if (!raw) return null
   const parsed = Number(raw)
   return Number.isSafeInteger(parsed) ? parsed : Number.NaN
+}
+
+function centsToInput(cents: number | null) {
+  return cents == null ? "" : (cents / 100).toFixed(2).replace(".", ",")
 }
 
 function euroToCents(value: string) {

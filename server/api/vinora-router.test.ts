@@ -392,6 +392,74 @@ test("modifie une fiche sans réécrire les achats et refuse d’archiver du sto
   }
 })
 
+test("corrige le prix du dernier achat lors de la modification d’une référence", async () => {
+  const app = await setup()
+  try {
+    const owner = await app.tokenFor("price-edit-owner@example.test")
+    const other = await app.tokenFor("price-edit-other@example.test")
+    const locationResponse = await request(app.baseUrl, owner, "/locations", {
+      method: "POST",
+      body: JSON.stringify({ name: "Casier prix", kind: "rack" }),
+    })
+    const { location } = await locationResponse.json() as { location: { id: number } }
+    const created = await request(app.baseUrl, owner, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Prix à corriger",
+        color: "red",
+        wineType: "still",
+        drinkFromYear: 2025,
+        drinkToYear: 2030,
+        openingPurchase: { purchasedOn: "2026-01-01", quantity: 2, unitPriceCents: 1500, locationId: location.id },
+      }),
+    })
+    const bottle = await created.json() as { id: number }
+
+    const secondPurchase = await request(app.baseUrl, owner, "/purchases", {
+      method: "POST",
+      headers: { "Idempotency-Key": "price-edit-second-purchase" },
+      body: JSON.stringify({
+        purchasedOn: "2026-05-01",
+        lines: [{ wineId: bottle.id, quantity: 1, unitPriceCents: 2200, locationId: location.id }],
+      }),
+    })
+    assert.equal(secondPurchase.status, 201)
+
+    const update = await request(app.baseUrl, owner, `/bottles/${bottle.id}`, {
+      method: "PUT",
+      body: JSON.stringify({ unitPriceCents: 1875 }),
+    })
+    assert.equal(update.status, 200)
+    const updated = await update.json() as { purchaseHistory: Array<{ unitPriceCents: number | null; quantityReceived: number }> }
+    assert.equal(updated.purchaseHistory[0]?.unitPriceCents, 1875)
+    assert.equal(updated.purchaseHistory[0]?.quantityReceived, 1)
+    assert.equal(updated.purchaseHistory[1]?.unitPriceCents, 1500)
+
+    const invalid = await request(app.baseUrl, owner, `/bottles/${bottle.id}`, {
+      method: "PUT",
+      body: JSON.stringify({ unitPriceCents: -1 }),
+    })
+    assert.equal(invalid.status, 400)
+
+    const forbidden = await request(app.baseUrl, other, `/bottles/${bottle.id}`, {
+      method: "PUT",
+      body: JSON.stringify({ unitPriceCents: 1 }),
+    })
+    assert.equal(forbidden.status, 404)
+
+    const cleared = await request(app.baseUrl, owner, `/bottles/${bottle.id}`, {
+      method: "PUT",
+      body: JSON.stringify({ unitPriceCents: null }),
+    })
+    assert.equal(cleared.status, 200)
+    const clearedBody = await cleared.json() as { purchaseHistory: Array<{ unitPriceCents: number | null }> }
+    assert.equal(clearedBody.purchaseHistory[0]?.unitPriceCents, null)
+    assert.equal(clearedBody.purchaseHistory[1]?.unitPriceCents, 1500)
+  } finally {
+    await app.close()
+  }
+})
+
 test("archive logiquement une référence sans stock et garde sa ligne en base", async () => {
   const app = await setup()
   try {
