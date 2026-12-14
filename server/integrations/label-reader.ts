@@ -18,6 +18,16 @@ export interface LabelReading {
 
 const TIMEOUT_MS = 60_000
 
+// Mots génériques inutiles pour une recherche de producteur/cuvée.
+const STOP_WORDS = new Set([
+  "APPELLATION", "BOURGOGNE", "CONTROLEE", "PRODUIT", "FRANCE",
+  "MOULIN", "VENT", "CHARDONNAY", "ALIGOTE", "CUVEE", "VIN", "DE",
+])
+
+function fold(value: string): string {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase()
+}
+
 export async function readLabelImage(image: Buffer): Promise<LabelReading> {
   const langPath = resolve(process.env.TESSDATA_PATH ?? "./public/tesseract")
   const worker = await createWorker("fra", 1, { langPath, cacheMethod: "none" })
@@ -64,7 +74,15 @@ export async function readLabelImage(image: Buffer): Promise<LabelReading> {
     const longest = cleanedLines.reduce<string | null>((best, line) => best == null || line.length > best.length ? line : best, null)
     const name = appellation || producer || longest || null
 
-    const suggestions = [appellation, producer, longest, ...cleanedLines]
+    // Les noms de producteurs sont souvent la meilleure clé de recherche,
+    // même quand l'OCR les a amputés (USTIN FLORENT, LES pe MICHAUDS).
+    const words = cleanedLines
+      .flatMap((line) => line.split(/[^A-Za-zÀ-ÿ]+/))
+      .map((word) => word.trim())
+      .filter((word) => word.length >= 5 && !STOP_WORDS.has(fold(word)))
+    const uniqueWords = [...new Set(words)].slice(0, 3)
+
+    const suggestions = [appellation, ...uniqueWords, producer, longest, ...cleanedLines]
       .filter((value): value is string => Boolean(value && value.trim().length >= 3))
       .map((value) => value.slice(0, 120))
     const unique = [...new Set(suggestions)].slice(0, 4)

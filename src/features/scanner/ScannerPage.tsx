@@ -92,16 +92,19 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
     }
   }, [])
 
-  // Après une lecture d'étiquette, plusieurs requêtes sont essayées dans
-  // l'ordre ; la première qui ramène des vins est retenue.
+  // Après une lecture d'étiquette, plusieurs requêtes (appellation, producteur,
+  // mots-clés) sont essayées et leurs résultats fusionnés.
   const searchQueries = useCallback(async (queries: string[]) => {
     const clean = queries.map((query) => query.trim()).filter((query) => query.length >= 3).slice(0, 4)
     if (clean.length === 0) return
     setCandidates([])
     setWineError(null)
     setSearchingWine(true)
-    try {
-      for (const query of clean) {
+    const collected: WineCandidate[] = []
+    let firstMatch = clean[0] ?? ""
+    let lastError: string | null = null
+    for (const query of clean) {
+      try {
         const response = await fetch("/api/catalog/wine-search", {
           method: "POST",
           credentials: "same-origin",
@@ -109,19 +112,24 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
           body: JSON.stringify({ query }),
         })
         const payload = await response.json().catch(() => ({}))
-        if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "La recherche de vins a échoué.")
-        const found = Array.isArray(payload.candidates) ? payload.candidates as WineCandidate[] : []
-        setWineQuery(query)
-        if (found.length > 0) {
-          setCandidates(found)
-          return
+        if (!response.ok) {
+          lastError = typeof payload.error === "string" ? payload.error : "La recherche de vins a échoué."
+          continue
         }
+        const found = Array.isArray(payload.candidates) ? payload.candidates as WineCandidate[] : []
+        if (found.length > 0) {
+          if (collected.length === 0) firstMatch = query
+          collected.push(...found)
+        }
+      } catch (caught) {
+        lastError = messageFrom(caught, "La recherche de vins a échoué.")
       }
-    } catch (caught) {
-      setWineError(messageFrom(caught, "La recherche de vins a échoué."))
-    } finally {
-      setSearchingWine(false)
     }
+    const unique = [...new Map(collected.map((candidate) => [candidate.id, candidate])).values()].slice(0, 12)
+    setWineQuery(firstMatch)
+    setCandidates(unique)
+    if (unique.length === 0 && lastError) setWineError(lastError)
+    setSearchingWine(false)
   }, [])
 
   const chooseWine = useCallback(async (candidate: WineCandidate) => {
