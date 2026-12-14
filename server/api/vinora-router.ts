@@ -127,6 +127,20 @@ const tastingSchema = z.object({
   pairing: optionalText(500),
 }).strict()
 
+const bottleExitReasons = {
+  drunk: "Bue",
+  gifted: "Offerte",
+  sold: "Vendue",
+  broken: "Cassée",
+  other: "Autre sortie",
+} as const
+
+const bottleExitSchema = z.object({
+  quantity: z.number().int().min(1).max(10000),
+  reason: z.enum(["drunk", "gifted", "sold", "broken", "other"]),
+  note: optionalText(400),
+}).strict()
+
 const stockAdjustmentSchema = z.object({
   stockPositionId: z.number().int().positive(),
   delta: z.number().int().min(-10000).max(10000).refine((value) => value !== 0),
@@ -252,17 +266,25 @@ export function createVinoraRouter({
     if (!metadata.format || !["jpeg", "png", "webp"].includes(metadata.format) || !metadata.width || !metadata.height || metadata.width > 12000 || metadata.height > 12000) {
       throw new ApiError(400, "Format ou dimensions d’image non pris en charge.", "invalid_image")
     }
-    const converted = await sharp(original, { failOn: "error", limitInputPixels: 40_000_000 })
-      .rotate()
-      .resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: false })
-      .grayscale()
-      .normalise()
-      .sharpen({ sigma: 1 })
-      .webp({ quality: 90 })
-      .toBuffer()
+    let converted: Buffer
+    try {
+      converted = await sharp(original, { failOn: "error", limitInputPixels: 40_000_000 })
+        .rotate()
+        .flatten({ background: "#ffffff" })
+        .resize({ width: 2200, height: 2200, fit: "inside", withoutEnlargement: false })
+        .grayscale()
+        .normalise()
+        .sharpen({ sigma: 1 })
+        // PNG plutôt que WebP : pas d'artefacts de compression pour l'OCR.
+        .png({ compressionLevel: 6 })
+        .toBuffer()
+    } catch {
+      throw new ApiError(400, "Impossible de traiter cette image.", "invalid_image")
+    }
     try {
       res.json(await readLabel(converted))
-    } catch {
+    } catch (error) {
+      console.error("Échec de la lecture d’étiquette", error)
       throw new ApiError(504, "La lecture d’étiquette a échoué. Tu peux saisir le nom du vin manuellement.", "label_reading_failed")
     }
   }))
@@ -584,15 +606,75 @@ export function createVinoraRouter({
     res.json(await getBottle(db, user.id, id))
   }))
 
+  router.post("/bottles/:id/exit", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const id = parseId(req.params.id)
+    const input = parse(bottleExitSchema, req.body)
+    const key = requireIdempotencyKey(req.get("idempotency-key"))
+    const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex")
+    const previous = readIdempotencyResponse(db, user.id, key, requestHash)
+    if (previous) return res.status(200).json(previous)
+
+    const result = withTransaction(db, () => {
+      if (!db.get("SELECT id FROM wines WHERE id = ? AND user_id = ? AND archived_at IS NULL", [id, user.id])) {
+        throw new ApiError(404, "Bouteille introuvable.", "not_found")
+      }
+      const positions = db.all(
+        `SELECT id, quantity_on_hand FROM stock_positions
+         WHERE wine_id = ? AND user_id = ? AND quantity_on_hand > 0 ORDER BY id`,
+        [id, user.id],
+      ) as Array<{ id: number; quantity_on_hand: number }>
+      const available = positions.reduce((total, position) => total + position.quantity_on_hand, 0)
+      if (available < input.quantity) {
+        throw new ApiError(409, `Il ne reste que ${available} bouteille${available === 1 ? "" : "s"} en cave.`, "insufficient_stock")
+      }
+
+      const now = new Date().toISOString()
+      const reason = `Sortie de cave · ${bottleExitReasons[input.reason]}${input.note ? ` — ${input.note}` : ""}`.slice(0, 500)
+      let remaining = input.quantity
+      for (const position of positions) {
+        if (remaining === 0) break
+        const taken = Math.min(remaining, position.quantity_on_hand)
+        const updated = db.run(
+          `UPDATE stock_positions SET quantity_on_hand = quantity_on_hand - ?, updated_at = ?
+           WHERE id = ? AND user_id = ? AND quantity_on_hand >= ?`,
+          [taken, now, position.id, user.id, taken],
+        )
+        if (updated.changes !== 1) throw new ApiError(409, "Le stock a changé ; rechargez la fiche.", "stock_conflict")
+        db.run(
+          `INSERT INTO stock_movements (user_id, wine_id, stock_position_id, movement_type, quantity_delta, reason, created_at)
+           VALUES (?, ?, ?, 'adjustment', ?, ?, ?)`,
+          [user.id, id, position.id, -taken, reason, now],
+        )
+        remaining -= taken
+      }
+      const body = { quantityRemoved: input.quantity, quantityAvailable: available - input.quantity }
+      storeIdempotencyResponse(db, user.id, key, requestHash, body, now)
+      return body
+    })
+    res.status(201).json(result)
+  }))
+
   router.delete("/bottles/:id", asyncRoute(async (req, res) => {
     const user = await requireUser(req, auth)
     const id = parseId(req.params.id)
     withTransaction(db, () => {
       const bottle = db.get("SELECT id FROM wines WHERE id = ? AND user_id = ? AND archived_at IS NULL", [id, user.id])
       if (!bottle) throw new ApiError(404, "Bouteille introuvable.", "not_found")
-      const stock = db.get("SELECT COALESCE(sum(quantity_on_hand), 0) AS quantity FROM stock_positions WHERE user_id = ? AND wine_id = ?", [user.id, id]) as { quantity: number }
-      if (stock.quantity > 0) throw new ApiError(409, "Le stock doit être résolu avant archivage.", "stock_remaining")
-      db.run("UPDATE wines SET archived_at = ?, updated_at = ? WHERE id = ? AND user_id = ?", [new Date().toISOString(), new Date().toISOString(), id, user.id])
+      const now = new Date().toISOString()
+      const positions = db.all(
+        "SELECT id, quantity_on_hand FROM stock_positions WHERE wine_id = ? AND user_id = ? AND quantity_on_hand > 0",
+        [id, user.id],
+      ) as Array<{ id: number; quantity_on_hand: number }>
+      for (const position of positions) {
+        db.run("UPDATE stock_positions SET quantity_on_hand = 0, updated_at = ? WHERE id = ? AND user_id = ?", [now, position.id, user.id])
+        db.run(
+          `INSERT INTO stock_movements (user_id, wine_id, stock_position_id, movement_type, quantity_delta, reason, created_at)
+           VALUES (?, ?, ?, 'adjustment', ?, ?, ?)`,
+          [user.id, id, position.id, -position.quantity_on_hand, "Archivage de la référence", now],
+        )
+      }
+      db.run("UPDATE wines SET archived_at = ?, updated_at = ? WHERE id = ? AND user_id = ?", [now, now, id, user.id])
     })
     res.status(204).end()
   }))

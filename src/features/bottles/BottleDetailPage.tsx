@@ -135,7 +135,7 @@ export function BottleDetailPage({
       const payload = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "Impossible d’archiver cette référence.")
       announceInventoryChanged()
-      notify({ message: "Référence archivée. Son historique est conservé.", tone: "success" })
+      notify({ message: "Référence retirée de la cave. Son historique est conservé.", tone: "success" })
       setArchiveOpen(false)
       onArchived()
     } catch (caught) {
@@ -151,8 +151,8 @@ export function BottleDetailPage({
         <Button variant="ghost" onClick={onBack}>← Ma cave</Button>
         <div className="vinora-bottle-detail__action-group">
           <Button variant="outline" onClick={() => setPurchaseOpen(true)}>Ajouter un achat</Button>
-          {bottle.quantityAvailable === 0 ? <Button variant="danger" onClick={() => setArchiveOpen(true)}>Archiver</Button> : null}
           <Button variant="outline" onClick={() => onEdit(bottle)}>Modifier</Button>
+          <Button variant="danger" onClick={() => setArchiveOpen(true)}>Supprimer</Button>
         </div>
       </div>
       <header className="vinora-bottle-detail__heading">
@@ -286,12 +286,12 @@ export function BottleDetailPage({
       <Sheet
         open={archiveOpen}
         onClose={() => setArchiveOpen(false)}
-        title="Archiver cette référence ?"
-        description="La fiche et l’historique des achats et dégustations seront conservés."
+        title="Supprimer cette référence ?"
+        description="La référence disparaîtra de ta cave. Ses achats, dégustations et mouvements seront conservés ; le stock restant sera retiré et tracé."
         footer={(
           <>
             <Button variant="ghost" onClick={() => setArchiveOpen(false)} disabled={archiving}>Annuler</Button>
-            <Button variant="danger" loading={archiving} onClick={() => void archiveBottle()}>Archiver</Button>
+            <Button variant="danger" loading={archiving} onClick={() => void archiveBottle()}>Supprimer la référence</Button>
           </>
         )}
       >

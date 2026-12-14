@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Badge, Button, EmptyState, Input, ListRow, Select, Skeleton } from "../../aura/react"
+import { useNotify } from "../../aura/notify/react"
+import { Badge, Button, EmptyState, Input, ListRow, Select, Sheet, Skeleton } from "../../aura/react"
+import { announceInventoryChanged } from "../../shared/app-events"
 import { BottleDetailPage } from "./BottleDetailPage"
+import { BottleExitSheet } from "./BottleExitSheet"
 import { BottleFormSheet, type BottleFormValue } from "./BottleFormSheet"
 import { LocationManagerPage } from "../locations/LocationManagerPage"
 
@@ -75,7 +78,12 @@ export function InventoryPage({
   const [selectedId, setSelectedId] = useState<number | null>(initialSelectedId)
   const [detailRevision, setDetailRevision] = useState(0)
   const [reloadRevision, setReloadRevision] = useState(0)
+  const [exitBottle, setExitBottle] = useState<BottleRow | null>(null)
+  const [deletingBottle, setDeletingBottle] = useState<BottleRow | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const requestNumber = useRef(0)
+  const { notify } = useNotify()
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSearch(searchInput.trim()), 220)
@@ -144,6 +152,28 @@ export function InventoryPage({
     setReloadRevision((value) => value + 1)
     if (selectedId != null) setDetailRevision((value) => value + 1)
     else setSelectedId(id)
+  }
+
+  async function deleteBottle() {
+    if (!deletingBottle || deleting) return
+    setDeleting(true)
+    setDeleteError(null)
+    try {
+      const response = await fetch(`/api/bottles/${deletingBottle.id}`, {
+        method: "DELETE",
+        credentials: "same-origin",
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "Impossible de supprimer cette référence.")
+      announceInventoryChanged()
+      notify({ message: "Référence retirée de la cave. Son historique est conservé.", tone: "success" })
+      setDeletingBottle(null)
+      setReloadRevision((value) => value + 1)
+    } catch (caught) {
+      setDeleteError(caught instanceof Error ? caught.message : "Impossible de supprimer cette référence.")
+    } finally {
+      setDeleting(false)
+    }
   }
 
   if (selectedId != null) {
@@ -243,14 +273,32 @@ export function InventoryPage({
       ) : (
         <div className="aura-stack vinora-inventory__list">
           {bottles.map((bottle) => (
-            <ListRow
-              key={bottle.id}
-              title={bottle.name}
-              subtitle={[bottle.domaine, bottle.vintageYear ?? "Sans millésime", COLOR_LABELS[bottle.color]].filter(Boolean).join(" · ")}
-              meta={<Badge tone={statusTone(bottle.drinkStatus)}>{STATUS_LABELS[bottle.drinkStatus]}</Badge>}
-              trailing={<span className="aura-num">{bottle.quantityAvailable} bt.</span>}
-              onClick={() => setSelectedId(bottle.id)}
-            />
+            <div className="vinora-bottle-card" key={bottle.id}>
+              <ListRow
+                title={bottle.name}
+                subtitle={[bottle.domaine, bottle.vintageYear ?? "Sans millésime", COLOR_LABELS[bottle.color]].filter(Boolean).join(" · ")}
+                meta={<Badge tone={statusTone(bottle.drinkStatus)}>{STATUS_LABELS[bottle.drinkStatus]}</Badge>}
+                trailing={<span className="aura-num">{bottle.quantityAvailable} bt.</span>}
+                onClick={() => setSelectedId(bottle.id)}
+              />
+              <div className="vinora-bottle-card__actions">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={bottle.quantityAvailable === 0}
+                  onClick={() => setExitBottle(bottle)}
+                >
+                  Sortir de la cave
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => { setDeleteError(null); setDeletingBottle(bottle) }}
+                >
+                  Supprimer
+                </Button>
+              </div>
+            </div>
           ))}
         </div>
       )}
@@ -270,6 +318,28 @@ export function InventoryPage({
         initial={editing}
         onSaved={handleBottleSaved}
       />
+      {exitBottle ? (
+        <BottleExitSheet
+          open
+          bottle={exitBottle}
+          onClose={() => setExitBottle(null)}
+          onSaved={() => setReloadRevision((value) => value + 1)}
+        />
+      ) : null}
+      <Sheet
+        open={deletingBottle != null}
+        onClose={() => { setDeletingBottle(null); setDeleteError(null) }}
+        title="Supprimer cette référence ?"
+        description={deletingBottle ? `${deletingBottle.name} disparaîtra de ta cave. Ses achats, dégustations et mouvements resteront conservés ; le stock restant sera retiré et tracé.` : undefined}
+        footer={(
+          <>
+            <Button variant="ghost" onClick={() => { setDeletingBottle(null); setDeleteError(null) }} disabled={deleting}>Annuler</Button>
+            <Button variant="danger" loading={deleting} onClick={() => void deleteBottle()}>Supprimer la référence</Button>
+          </>
+        )}
+      >
+        {deleteError ? <p className="aura-error-text" role="alert">{deleteError}</p> : null}
+      </Sheet>
     </div>
   )
 }

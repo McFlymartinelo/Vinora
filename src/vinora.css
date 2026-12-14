@@ -526,7 +526,28 @@
 }
 
 .vinora-inventory__list {
-  gap: 2px;
+  gap: var(--aura-space-2);
+}
+
+.vinora-bottle-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-r-md);
+  background: var(--aura-surface);
+}
+
+.vinora-bottle-card .aura-row {
+  min-height: 60px;
+  padding-inline: var(--aura-space-3);
+}
+
+.vinora-bottle-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aura-space-2);
+  padding: 0 var(--aura-space-3) var(--aura-space-2);
+  border-top: 1px solid var(--aura-line);
 }
 
 .vinora-inventory__more {

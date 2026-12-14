@@ -52,7 +52,10 @@ export const openapiDocument = {
     "/bottles/{id}": {
       get: { summary: "Fiche détaillée", responses: { "200": { description: "Fiche" }, "404": { description: "Introuvable" } } },
       put: { summary: "Modifier les informations éditables et le prix du dernier achat", responses: { "200": { description: "Fiche mise à jour" }, "409": { description: "Prix sans achat enregistré" } } },
-      delete: { summary: "Archiver si stock nul", responses: { "204": { description: "Archivé" }, "409": { description: "Stock restant" } } },
+      delete: { summary: "Archiver la référence et solder le stock restant (historique conservé)", responses: { "204": { description: "Archivé" }, "404": { description: "Introuvable" } } },
+    },
+    "/bottles/{id}/exit": {
+      post: { summary: "Sortir des bouteilles de la cave (Idempotency-Key requis)", parameters: [{ name: "Idempotency-Key", in: "header", required: true, schema: { type: "string" } }], responses: { "201": { description: "Sortie enregistrée" }, "409": { description: "Stock insuffisant" } } },
     },
     "/purchases": {
       get: { summary: "Historique des achats", responses: { "200": { description: "Achats" } } },

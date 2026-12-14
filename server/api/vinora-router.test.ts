@@ -351,7 +351,7 @@ test("dashboard agrège le stock et sépare les fenêtres de garde depuis SQLite
   }
 })
 
-test("modifie une fiche sans réécrire les achats et refuse d’archiver du stock restant", async () => {
+test("modifie une fiche sans réécrire les achats et archive même avec du stock", async () => {
   const app = await setup()
   try {
     const token = await app.tokenFor("edit-bottle@example.test")
@@ -384,9 +384,80 @@ test("modifie une fiche sans réécrire les achats et refuse d’archiver du sto
     assert.equal(updated.purchaseHistory[0]?.unitPriceCents, 2500)
 
     const archive = await request(app.baseUrl, token, `/bottles/${bottle.id}`, { method: "DELETE" })
-    assert.equal(archive.status, 409)
-    assert.equal((await archive.json() as { code: string }).code, "stock_remaining")
-    assert.equal(app.db.get("SELECT archived_at FROM wines WHERE id = ?", [bottle.id])?.archived_at, null)
+    assert.equal(archive.status, 204)
+    assert.ok(app.db.get("SELECT archived_at FROM wines WHERE id = ?", [bottle.id])?.archived_at)
+    const remaining = app.db.get("SELECT COALESCE(sum(quantity_on_hand), 0) AS quantity FROM stock_positions WHERE wine_id = ?", [bottle.id]) as { quantity: number }
+    assert.equal(remaining.quantity, 0)
+    const archivedMovements = app.db.get("SELECT count(*) AS count FROM stock_movements WHERE wine_id = ? AND reason = ?", [bottle.id, "Archivage de la référence"]) as { count: number }
+    assert.equal(archivedMovements.count, 1)
+  } finally {
+    await app.close()
+  }
+})
+
+test("sort une quantité de la cave en tracant le mouvement sans supprimer la référence", async () => {
+  const app = await setup()
+  try {
+    const owner = await app.tokenFor("exit-owner@example.test")
+    const other = await app.tokenFor("exit-other@example.test")
+    const locationResponse = await request(app.baseUrl, owner, "/locations", {
+      method: "POST",
+      body: JSON.stringify({ name: "Casier sortie", kind: "rack" }),
+    })
+    const { location } = await locationResponse.json() as { location: { id: number } }
+    const created = await request(app.baseUrl, owner, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Sortie de test",
+        color: "red",
+        wineType: "still",
+        drinkFromYear: 2025,
+        drinkToYear: 2030,
+        openingPurchase: { purchasedOn: "2026-02-01", quantity: 3, unitPriceCents: 1200, locationId: location.id },
+      }),
+    })
+    const bottle = await created.json() as { id: number }
+
+    const exit = await request(app.baseUrl, owner, `/bottles/${bottle.id}/exit`, {
+      method: "POST",
+      headers: { "Idempotency-Key": "bottle-exit-test-0001" },
+      body: JSON.stringify({ quantity: 2, reason: "gifted", note: "Cadeau" }),
+    })
+    assert.equal(exit.status, 201)
+    const body = await exit.json() as { quantityRemoved: number; quantityAvailable: number }
+    assert.equal(body.quantityRemoved, 2)
+    assert.equal(body.quantityAvailable, 1)
+
+    const detailResponse = await request(app.baseUrl, owner, `/bottles/${bottle.id}`)
+    const detail = await detailResponse.json() as { quantityAvailable: number; movements: Array<{ type: string; quantityDelta: number; reason: string | null }> }
+    assert.equal(detail.quantityAvailable, 1)
+    assert.equal(detail.movements[0]?.type, "adjustment")
+    assert.equal(detail.movements[0]?.quantityDelta, -2)
+    assert.ok(detail.movements[0]?.reason?.includes("Offerte"))
+    assert.ok(detail.movements[0]?.reason?.includes("Cadeau"))
+
+    const replay = await request(app.baseUrl, owner, `/bottles/${bottle.id}/exit`, {
+      method: "POST",
+      headers: { "Idempotency-Key": "bottle-exit-test-0001" },
+      body: JSON.stringify({ quantity: 2, reason: "gifted", note: "Cadeau" }),
+    })
+    assert.equal(replay.status, 200)
+    const afterReplay = await request(app.baseUrl, owner, `/bottles/${bottle.id}`)
+    assert.equal((await afterReplay.json() as { quantityAvailable: number }).quantityAvailable, 1)
+
+    const tooMany = await request(app.baseUrl, owner, `/bottles/${bottle.id}/exit`, {
+      method: "POST",
+      headers: { "Idempotency-Key": "bottle-exit-test-0002" },
+      body: JSON.stringify({ quantity: 2, reason: "drunk" }),
+    })
+    assert.equal(tooMany.status, 409)
+
+    const forbidden = await request(app.baseUrl, other, `/bottles/${bottle.id}/exit`, {
+      method: "POST",
+      headers: { "Idempotency-Key": "bottle-exit-test-0003" },
+      body: JSON.stringify({ quantity: 1, reason: "drunk" }),
+    })
+    assert.equal(forbidden.status, 404)
   } finally {
     await app.close()
   }
