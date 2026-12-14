@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { Badge, Button, Card, EmptyState, Input, ListRow, Skeleton } from "../../aura/react"
 import { BottleFormSheet, type BottleDraft } from "../bottles/BottleFormSheet"
+import { PurchaseFormSheet } from "../purchases/PurchaseFormSheet"
 import { readWineLabel } from "./read-label"
 import { LabelCropSheet } from "./LabelCropSheet"
+import { confirmVisualMatch, searchWineByPhoto, type VisualCandidate } from "./visual-search"
 import "./scanner-wine.css"
 
 interface LookupResult {
@@ -71,6 +73,9 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
   const [readingLabel, setReadingLabel] = useState(false)
   const [scanningPhoto, setScanningPhoto] = useState(false)
   const [labelPhotoFile, setLabelPhotoFile] = useState<File | null>(null)
+  const [formLabelFile, setFormLabelFile] = useState<File | null>(null)
+  const [visualMatch, setVisualMatch] = useState<VisualCandidate | null>(null)
+  const [purchaseMatch, setPurchaseMatch] = useState<VisualCandidate | null>(null)
   const labelInputRef = useRef<HTMLInputElement>(null)
   const barcodePhotoInputRef = useRef<HTMLInputElement>(null)
 
@@ -219,7 +224,8 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
     }
   }, [acceptBarcode])
 
-  const handleLabel = useCallback(async (file: File) => {
+  const runOcrFallback = useCallback(async (file: File) => {
+    setFormLabelFile(file)
     setReadingLabel(true)
     setOcrText(null)
     setOcrHint("Lecture de l’étiquette…")
@@ -239,6 +245,44 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
       setReadingLabel(false)
     }
   }, [searchQueries])
+
+  const handleLabel = useCallback(async (file: File) => {
+    setFormLabelFile(file)
+    setVisualMatch(null)
+    setOcrText(null)
+    setCandidates([])
+    setWineError(null)
+    setReadingLabel(true)
+    setOcrHint("Analyse de l’étiquette…")
+    try {
+      const visual = await searchWineByPhoto(file)
+      if (visual.matched && visual.candidates[0]) {
+        setVisualMatch(visual.candidates[0])
+        setOcrHint(null)
+        setReadingLabel(false)
+        return
+      }
+    } catch {
+      // La recherche visuelle est un accélérateur : en cas d'échec ou
+      // d'indisponibilité, on reprend le parcours OCR + catalogue existant.
+    }
+    await runOcrFallback(file)
+  }, [runOcrFallback])
+
+  const acceptVisualMatch = useCallback((candidate: VisualCandidate, action: "open" | "purchase") => {
+    if (formLabelFile) void confirmVisualMatch(formLabelFile, candidate.wineId).catch(() => {})
+    if (action === "open") {
+      onCreated(candidate.wineId)
+    } else {
+      setPurchaseMatch(candidate)
+    }
+  }, [formLabelFile, onCreated])
+
+  const rejectVisualMatch = useCallback(() => {
+    const file = formLabelFile
+    setVisualMatch(null)
+    if (file) void runOcrFallback(file)
+  }, [formLabelFile, runOcrFallback])
 
   useEffect(() => {
     if (!cameraActive) return
@@ -324,11 +368,15 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
   }
 
   function openManualForm() {
+    setFormLabelFile(null)
+    setVisualMatch(null)
     setDraft({ name: wineQuery.trim() || undefined, barcodeEan: ean || null })
     setFormOpen(true)
   }
 
   function createFromSuggestion() {
+    setFormLabelFile(null)
+    setVisualMatch(null)
     const suggestions = lookup?.suggestions
     setDraft({
       name: suggestions?.name ?? "",
@@ -345,6 +393,56 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
         <h1 className="aura-h1">Scanner un vin</h1>
         <p className="aura-muted">Scanne l’EAN ou photographie l’étiquette. Les informations proposées restent modifiables.</p>
       </header>
+
+      {visualMatch ? (
+        <Card variant="flat" className="vinora-visual-match">
+          <div className="vinora-scanner__result-heading">
+            <h2 className="aura-h3">Bouteille reconnue</h2>
+            <Badge tone="success">{Math.round(visualMatch.score * 100)} % de similarité</Badge>
+          </div>
+          <div className="vinora-visual-match__body">
+            {visualMatch.labelAssetId ? (
+              <img
+                className="vinora-visual-match__photo"
+                src={`/api/media/${visualMatch.labelAssetId}`}
+                alt={`Étiquette de ${visualMatch.name}`}
+                loading="lazy"
+              />
+            ) : null}
+            <div className="aura-stack">
+              <ListRow title="Vin" subtitle={visualMatch.name} />
+              {visualMatch.producer || visualMatch.domaine ? (
+                <ListRow title="Producteur" subtitle={visualMatch.producer ?? visualMatch.domaine ?? ""} />
+              ) : null}
+              {visualMatch.appellation || visualMatch.region ? (
+                <ListRow
+                  title="Appellation"
+                  subtitle={[visualMatch.appellation, visualMatch.region].filter(Boolean).join(" · ")}
+                />
+              ) : null}
+              <ListRow
+                title="Millésime et garde"
+                subtitle={[
+                  visualMatch.vintageYear ? String(visualMatch.vintageYear) : "Sans millésime",
+                  `${visualMatch.drinkFromYear}–${visualMatch.drinkToYear}`,
+                ].join(" · ")}
+              />
+              <ListRow
+                title="Stock"
+                subtitle={`${visualMatch.quantityAvailable} bouteille${visualMatch.quantityAvailable === 1 ? "" : "s"} en cave`}
+              />
+            </div>
+          </div>
+          <p className="aura-hint">
+            Reconnue parmi les étiquettes de ta cave, sans OCR ni catalogue externe. Vérifie avant d’ajouter du stock.
+          </p>
+          <div className="vinora-wine-search__actions">
+            <Button onClick={() => acceptVisualMatch(visualMatch, "purchase")}>Ajouter un lot</Button>
+            <Button variant="outline" onClick={() => acceptVisualMatch(visualMatch, "open")}>Ouvrir la fiche</Button>
+            <Button variant="ghost" onClick={rejectVisualMatch} disabled={readingLabel}>Ce n’est pas ce vin</Button>
+          </div>
+        </Card>
+      ) : null}
 
       <Card variant="soft" className="vinora-scanner__camera-card">
         {cameraActive ? (
@@ -544,11 +642,27 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
 
       <BottleFormSheet
         open={formOpen}
-        onClose={() => setFormOpen(false)}
-        onSaved={(id) => { setFormOpen(false); onCreated(id) }}
+        onClose={() => { setFormOpen(false); setFormLabelFile(null) }}
+        onSaved={(id) => { setFormOpen(false); setFormLabelFile(null); onCreated(id) }}
         locations={locations}
         draft={draft}
+        draftLabelFile={formLabelFile}
       />
+
+      {purchaseMatch ? (
+        <PurchaseFormSheet
+          open
+          onClose={() => setPurchaseMatch(null)}
+          onSaved={() => {
+            const wineId = purchaseMatch.wineId
+            setPurchaseMatch(null)
+            onCreated(wineId)
+          }}
+          wineId={purchaseMatch.wineId}
+          wineName={purchaseMatch.name}
+          locations={locations}
+        />
+      ) : null}
     </div>
   )
 }

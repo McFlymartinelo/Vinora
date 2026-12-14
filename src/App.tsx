@@ -63,7 +63,7 @@ export function App() {
             <Suspense fallback={<div className="aura-content vinora-statistics"><Skeleton height={36} /><Skeleton height={220} /><span className="aura-sr-only">Chargement des statistiques</span></div>}>
               <StatisticsPage onBack={() => setTab("home")} />
             </Suspense>
-          ) : <ScannerPage onCreated={() => setTab("cellar")} />}
+          ) : <ScannerPage onCreated={(id) => { setFocusedBottleId(id); setTab("cellar") }} />}
         </Screen>
         <BottomTabs
           value={tab === "stats" || tab === "advisor" ? "home" : tab}

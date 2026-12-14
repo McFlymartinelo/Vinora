@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import { useNotify } from "../../aura/notify/react"
 import { Button, Input, Select, Sheet, Textarea } from "../../aura/react"
 import { announceInventoryChanged } from "../../shared/app-events"
@@ -48,6 +48,7 @@ export function BottleFormSheet({
   locations,
   initial,
   draft,
+  draftLabelFile,
 }: {
   open: boolean
   onClose: () => void
@@ -55,11 +56,13 @@ export function BottleFormSheet({
   locations: LocationOption[]
   initial?: BottleFormValue | null
   draft?: BottleDraft
+  draftLabelFile?: File | null
 }) {
   const [saving, setSaving] = useState(false)
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
   const [photoAsset, setPhotoAsset] = useState<PhotoAsset | null>(initial?.labelAssetId ? { id: initial.labelAssetId, mimeType: "image/webp", width: 0, height: 0 } : null)
   const [error, setError] = useState<string | null>(null)
+  const autoUploadedFileRef = useRef<File | null>(null)
   const { notify } = useNotify()
 
   async function uploadPhoto(file: File) {
@@ -79,6 +82,17 @@ export function BottleFormSheet({
       setUploadingPhoto(false)
     }
   }
+
+  // La photo recadrée par le scanner est rattachée automatiquement à la
+  // nouvelle référence : elle est uploadée puis indexée pour la recherche
+  // visuelle dès l'enregistrement.
+  useEffect(() => {
+    if (!open || initial || !draftLabelFile) return
+    if (autoUploadedFileRef.current === draftLabelFile) return
+    autoUploadedFileRef.current = draftLabelFile
+    void uploadPhoto(draftLabelFile)
+  }, [open, initial, draftLabelFile])
+
   const date = new Date()
   const today = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
 

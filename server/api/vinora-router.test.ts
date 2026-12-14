@@ -11,6 +11,7 @@ import { createAuthService } from "../../src/aura/auth/server/index.mjs"
 import { openDatabase } from "../db/migrations.js"
 import type { WineCatalogDetails, WineCandidate } from "../integrations/grapeminds.js"
 import type { OpenFoodFactsSuggestion } from "../integrations/open-food-facts.js"
+import { VisualModelUnavailableError, type ImageEmbedder } from "../integrations/visual-embedder.js"
 import { createVinoraRouter } from "./vinora-router.js"
 
 async function setup(
@@ -20,6 +21,7 @@ async function setup(
     searchWineCatalog?: (query: string) => Promise<WineCandidate[]>
     getWineCatalogDetails?: (wineId: number, vintageYear: number | null) => Promise<WineCatalogDetails>
   },
+  visualEmbedder?: ImageEmbedder,
 ) {
   const { db } = openDatabase({ file: ":memory:" })
   const registrationCode = randomBytes(18).toString("base64url")
@@ -44,6 +46,7 @@ async function setup(
     mediaDirectory,
     searchWineCatalog: catalog?.searchWineCatalog,
     getWineCatalogDetails: catalog?.getWineCatalogDetails,
+    visualEmbedder,
   }))
   app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     const details = error && typeof error === "object" ? error as { status?: number; code?: string; message?: string } : {}
@@ -963,5 +966,173 @@ test("recherche de vins et fenêtre de garde exigent une session et renvoient le
     assert.equal(invalid.status, 400)
   } finally {
     await app.close()
+  }
+})
+
+function visualPhotoForm(buffer: Buffer, type = "image/png") {
+  const form = new FormData()
+  form.set("photo", new Blob([Uint8Array.from(buffer)], { type }), "etiquette.png")
+  return form
+}
+
+test("recherche visuelle : indexe les photos, reconnaît une bouteille et isole les caves", async () => {
+  const mediaDirectory = mkdtempSync(join(tmpdir(), "vinora-visual-test-"))
+  const embedder: ImageEmbedder = {
+    modelId: "test-visual",
+    dimensions: 4,
+    async embed(buffer) {
+      const metadata = await sharp(buffer).metadata()
+      return metadata.width === 32
+        ? Float32Array.from([1, 0, 0, 0])
+        : Float32Array.from([0, 1, 0, 0])
+    },
+  }
+  const app = await setup(undefined, mediaDirectory, undefined, embedder)
+  try {
+    const token = await app.tokenFor("visual@example.test")
+    const otherToken = await app.tokenFor("other-visual@example.test")
+    const imageA = await sharp({ create: { width: 32, height: 32, channels: 3, background: { r: 110, g: 35, b: 55 } } }).png().toBuffer()
+    const imageB = await sharp({ create: { width: 64, height: 64, channels: 3, background: { r: 230, g: 220, b: 200 } } }).png().toBuffer()
+
+    const upload = await fetch(`${app.baseUrl}/media`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: visualPhotoForm(imageA),
+    })
+    assert.equal(upload.status, 201)
+    const uploaded = await upload.json() as { asset: { id: number }; visualIndexed: boolean }
+    assert.equal(uploaded.visualIndexed, true)
+    const embeddingRow = app.db.get(
+      "SELECT user_id, media_asset_id, wine_id, dimensions, model FROM visual_embeddings WHERE media_asset_id = ?",
+      [uploaded.asset.id],
+    )
+    assert.equal(embeddingRow?.dimensions, 4)
+    assert.equal(embeddingRow?.model, "test-visual")
+    assert.equal(embeddingRow?.wine_id, null)
+
+    const created = await request(app.baseUrl, token, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Cuvée visuelle",
+        color: "red",
+        wineType: "still",
+        vintageYear: 2020,
+        drinkFromYear: 2024,
+        drinkToYear: 2030,
+        labelAssetId: uploaded.asset.id,
+      }),
+    })
+    assert.equal(created.status, 201)
+    const bottle = await created.json() as { id: number }
+
+    const search = await fetch(`${app.baseUrl}/catalog/visual-search`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: visualPhotoForm(imageA),
+    })
+    assert.equal(search.status, 200)
+    const matched = await search.json() as {
+      available: boolean; matched: boolean; threshold: number;
+      candidates: Array<{ wineId: number; name: string; labelAssetId: number | null; score: number }>
+    }
+    assert.equal(matched.available, true)
+    assert.equal(matched.matched, true)
+    assert.equal(matched.candidates[0]?.wineId, bottle.id)
+    assert.equal(matched.candidates[0]?.name, "Cuvée visuelle")
+    assert.equal(matched.candidates[0]?.labelAssetId, uploaded.asset.id)
+    assert.ok(matched.candidates[0]!.score > 0.99)
+
+    const unknown = await fetch(`${app.baseUrl}/catalog/visual-search`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: visualPhotoForm(imageB),
+    })
+    const unknownBody = await unknown.json() as { matched: boolean; candidates: Array<{ score: number }> }
+    assert.equal(unknownBody.matched, false)
+    assert.ok(unknownBody.candidates[0]!.score < 0.88)
+
+    const otherSearch = await fetch(`${app.baseUrl}/catalog/visual-search`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${otherToken}` },
+      body: visualPhotoForm(imageA),
+    })
+    const otherBody = await otherSearch.json() as { matched: boolean; candidates: unknown[] }
+    assert.equal(otherBody.matched, false)
+    assert.equal(otherBody.candidates.length, 0)
+
+    const crossConfirm = await fetch(`${app.baseUrl}/catalog/visual-search/confirm?wineId=${bottle.id}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${otherToken}` },
+      body: visualPhotoForm(imageB),
+    })
+    assert.equal(crossConfirm.status, 404)
+
+    const confirm = await fetch(`${app.baseUrl}/catalog/visual-search/confirm?wineId=${bottle.id}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: visualPhotoForm(imageB),
+    })
+    assert.equal(confirm.status, 201)
+    assert.equal(app.db.get("SELECT count(*) AS count FROM visual_embeddings WHERE wine_id = ?", [bottle.id])?.count, 1)
+
+    const searchAfterConfirm = await fetch(`${app.baseUrl}/catalog/visual-search`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: visualPhotoForm(imageB),
+    })
+    const afterConfirm = await searchAfterConfirm.json() as { matched: boolean; candidates: Array<{ wineId: number; score: number }> }
+    assert.equal(afterConfirm.matched, true)
+    assert.equal(afterConfirm.candidates[0]?.wineId, bottle.id)
+    assert.ok(afterConfirm.candidates[0]!.score > 0.99)
+  } finally {
+    await app.close()
+    rmSync(mediaDirectory, { recursive: true, force: true })
+  }
+})
+
+test("recherche visuelle : décrit un repli propre quand le modèle est indisponible", async () => {
+  const mediaDirectory = mkdtempSync(join(tmpdir(), "vinora-visual-off-test-"))
+  const embedder: ImageEmbedder = {
+    modelId: "test-visual",
+    dimensions: 4,
+    async embed() {
+      throw new VisualModelUnavailableError()
+    },
+  }
+  const app = await setup(undefined, mediaDirectory, undefined, embedder)
+  try {
+    const token = await app.tokenFor("visual-off@example.test")
+    const image = await sharp({ create: { width: 48, height: 48, channels: 3, background: { r: 10, g: 20, b: 30 } } }).png().toBuffer()
+    const upload = await fetch(`${app.baseUrl}/media`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: visualPhotoForm(image),
+    })
+    assert.equal(upload.status, 201)
+    const uploaded = await upload.json() as { asset: { id: number }; visualIndexed: boolean }
+    assert.equal(uploaded.visualIndexed, false)
+
+    const search = await fetch(`${app.baseUrl}/catalog/visual-search`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: visualPhotoForm(image),
+    })
+    assert.equal(search.status, 200)
+    assert.deepEqual(await search.json(), { available: false, matched: false, threshold: 0.88, candidates: [] })
+
+    const bottle = await request(app.baseUrl, token, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({ name: "Sans modèle", color: "white", wineType: "still", drinkFromYear: 2025, drinkToYear: 2030 }),
+    })
+    const { id } = await bottle.json() as { id: number }
+    const confirm = await fetch(`${app.baseUrl}/catalog/visual-search/confirm?wineId=${id}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: visualPhotoForm(image),
+    })
+    assert.equal(confirm.status, 503)
+  } finally {
+    await app.close()
+    rmSync(mediaDirectory, { recursive: true, force: true })
   }
 })

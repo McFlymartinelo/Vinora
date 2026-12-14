@@ -10,6 +10,7 @@ import { createPushService, createWebPushSender } from "../src/aura/notify/serve
 import { noCache, setPwaCacheHeaders } from "../src/aura/pwa/cache-headers.snippet.mjs"
 import { openDatabase } from "./db/migrations.js"
 import { createVinoraRouter } from "./api/vinora-router.js"
+import { backfillVisualEmbeddings } from "./integrations/visual-backfill.js"
 
 if (existsSync(resolve(process.cwd(), ".env"))) process.loadEnvFile(resolve(process.cwd(), ".env"))
 
@@ -20,6 +21,7 @@ const trustCfConnectingIp = process.env.AUTH_TRUST_CF_IP === "1"
 const port = Number(process.env.PORT ?? 3000)
 const appOrigin = new URL(process.env.APP_ORIGIN ?? `http://localhost:${port}`).origin
 const databasePath = resolve(process.env.DATABASE_PATH ?? "./data/vinora.sqlite")
+const mediaDirectory = resolve(process.env.MEDIA_DIR ?? "./uploads")
 const authSecret = process.env.AUTH_SECRET
 const registrationCode = process.env.AUTH_REGISTRATION_CODE
 
@@ -215,7 +217,7 @@ app.get("/api/notifications/schedule", asyncRoute(async (req, res) => {
 app.use("/api", createVinoraRouter({
   db,
   auth,
-  mediaDirectory: resolve(process.env.MEDIA_DIR ?? "./uploads"),
+  mediaDirectory,
 }))
 app.use("/api", (_req, res) => res.status(404).json({ error: "Route API inconnue.", code: "not_found" }))
 app.use("/api", (error: unknown, _req: Request, res: Response, next: NextFunction) => {
@@ -265,6 +267,12 @@ if (isProduction) {
 
 const server = app.listen(port, "0.0.0.0", () => {
   console.log(`VINORA disponible sur http://localhost:${port}`)
+  // Indexation silencieuse des photos déjà présentes avant la recherche visuelle.
+  void backfillVisualEmbeddings({ db, mediaDirectory })
+    .then((indexed) => {
+      if (indexed > 0) console.log(`Recherche visuelle : ${indexed} photo${indexed === 1 ? "" : "s"} indexée${indexed === 1 ? "" : "s"}.`)
+    })
+    .catch(() => {})
 })
 
 if (sender) {

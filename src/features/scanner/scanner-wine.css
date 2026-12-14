@@ -148,6 +148,43 @@
   margin: 0;
 }
 
+.vinora-visual-match {
+  display: grid;
+  gap: var(--aura-space-3);
+}
+
+.vinora-visual-match__body {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--aura-space-3);
+}
+
+.vinora-visual-match__photo {
+  width: 78px;
+  height: 104px;
+  flex: none;
+  object-fit: cover;
+  border-radius: var(--aura-r-sm);
+  border: 1px solid var(--aura-line);
+  background: var(--aura-surface-2);
+}
+
+.vinora-visual-match__body .aura-stack {
+  flex: 1;
+  min-width: 0;
+}
+
+.vinora-visual-match .aura-hint {
+  margin: 0;
+}
+
+@media (max-width: 480px) {
+  .vinora-visual-match__photo {
+    width: 64px;
+    height: 86px;
+  }
+}
+
 .vinora-wine-search {
   display: grid;
   gap: var(--aura-space-3);

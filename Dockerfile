@@ -1,4 +1,4 @@
-FROM node:22-alpine AS build
+FROM node:22-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -9,17 +9,20 @@ COPY server ./server
 COPY public ./public
 RUN npm run build
 
-FROM node:22-alpine AS runtime
+FROM node:22-bookworm-slim AS runtime
 ENV NODE_ENV=production
 ENV TESSDATA_PATH=/app/tesseract
+ENV VISION_MODEL_PATH=/app/vision-assets/clip-vit-base-patch32-vision-quantized.onnx
 WORKDIR /app
-RUN addgroup -S vinora && adduser -S -G vinora vinora \
+# onnxruntime-node (recherche visuelle) nécessite une base glibc, d'où Debian slim.
+RUN groupadd --system vinora && useradd --system --gid vinora --home-dir /home/vinora --create-home --shell /usr/sbin/nologin vinora \
   && mkdir -p /data /uploads /backups \
   && chown -R vinora:vinora /data /uploads /backups
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build --chown=vinora:vinora /app/dist ./dist
 COPY --from=build --chown=vinora:vinora /app/public/tesseract ./tesseract
+COPY --from=build --chown=vinora:vinora /app/vision-assets ./vision-assets
 COPY --from=build --chown=vinora:vinora /app/src/aura ./src/aura
 # Les migrations sont lues depuis le répertoire de travail (/app), pas depuis dist.
 COPY --from=build --chown=vinora:vinora /app/server/db/migrations ./server/db/migrations

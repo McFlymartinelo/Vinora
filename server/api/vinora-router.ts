@@ -12,6 +12,8 @@ import { openDatabase } from "../db/migrations.js"
 import { getWineDetails, GrapeMindsError, searchWine } from "../integrations/grapeminds.js"
 import { readLabelImage } from "../integrations/label-reader.js"
 import { lookupOpenFoodFacts } from "../integrations/open-food-facts.js"
+import { defaultVisualEmbedder, VisualModelUnavailableError, type ImageEmbedder } from "../integrations/visual-embedder.js"
+import { normalizeVector, rankVisualEmbeddings, readVisualThreshold, vectorToBuffer } from "../integrations/visual-index.js"
 import { registerOpenApi } from "./openapi.js"
 
 type Database = ReturnType<typeof openDatabase>["db"]
@@ -174,6 +176,7 @@ export function createVinoraRouter({
   getWineCatalogDetails = getWineDetails,
   readLabel = readLabelImage,
   mediaDirectory = resolve(process.env.MEDIA_DIR ?? "./uploads"),
+  visualEmbedder = defaultVisualEmbedder,
 }: {
   db: Database
   auth: AuthGateway
@@ -182,6 +185,7 @@ export function createVinoraRouter({
   getWineCatalogDetails?: WineDetailsLookup
   readLabel?: LabelReader
   mediaDirectory?: string
+  visualEmbedder?: ImageEmbedder
 }) {
   const router = Router()
   registerOpenApi(router, { allowDocsUi: !isProductionEnv() })
@@ -289,6 +293,118 @@ export function createVinoraRouter({
     }
   }))
 
+  const visualSearchLimit = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 30,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    handler: (_req, res) => res.status(429).json({ error: "Trop de recherches visuelles.", code: "rate_limited" }),
+  })
+
+  function ensureValidImage(original: Buffer): Promise<Metadata> {
+    return sharp(original, { failOn: "error", limitInputPixels: 40_000_000 }).metadata().then((metadata) => {
+      if (!metadata.format || !["jpeg", "png", "webp"].includes(metadata.format) || !metadata.width || !metadata.height || metadata.width > 12000 || metadata.height > 12000) {
+        throw new ApiError(400, "Format ou dimensions d’image non pris en charge.", "invalid_image")
+      }
+      return metadata
+    }, () => {
+      throw new ApiError(400, "Le fichier envoyé n’est pas une image valide.", "invalid_image")
+    })
+  }
+
+  router.post("/catalog/visual-search", visualSearchLimit, asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const original = await readSingleImage(req)
+    await ensureValidImage(original)
+    const threshold = readVisualThreshold()
+    const startedAt = performance.now()
+    let queryVector: Float32Array
+    try {
+      queryVector = normalizeVector(await visualEmbedder.embed(original))
+    } catch (error) {
+      if (error instanceof VisualModelUnavailableError) {
+        res.json({ available: false, matched: false, threshold, candidates: [] })
+        return
+      }
+      console.error("Échec de l’empreinte visuelle", error)
+      throw new ApiError(400, "Impossible d’analyser cette image.", "invalid_image")
+    }
+    const rows = db.all(
+      `SELECT ve.wine_id AS linkWineId, ve.media_asset_id AS linkMediaAssetId,
+              ve.embedding, ve.dimensions,
+              w.id AS wineId, w.name, w.domaine, w.producer, w.appellation, w.region, w.country,
+              w.color, w.wine_type AS wineType, w.vintage_year AS vintageYear, w.barcode_ean AS barcodeEan,
+              w.drink_from_year AS drinkFromYear, w.drink_to_year AS drinkToYear,
+              w.label_asset_id AS labelAssetId,
+              COALESCE((SELECT sum(sp.quantity_on_hand) FROM stock_positions sp WHERE sp.wine_id = w.id AND sp.user_id = w.user_id), 0) AS quantityAvailable
+       FROM visual_embeddings ve
+       JOIN wines w ON w.user_id = ve.user_id AND w.archived_at IS NULL
+         AND (w.id = ve.wine_id OR (ve.wine_id IS NULL AND w.label_asset_id = ve.media_asset_id))
+       WHERE ve.user_id = ? AND ve.model = ? AND ve.dimensions = ?`,
+      [user.id, visualEmbedder.modelId, queryVector.length],
+    ) as Array<{
+      linkWineId: number | null; linkMediaAssetId: number | null; embedding: Uint8Array; dimensions: number;
+      wineId: number; name: string; domaine: string | null; producer: string | null; appellation: string | null;
+      region: string | null; country: string | null; color: string; wineType: string; vintageYear: number | null;
+      barcodeEan: string | null; drinkFromYear: number; drinkToYear: number; labelAssetId: number | null;
+      quantityAvailable: number;
+    }>
+    const ranked = rankVisualEmbeddings(queryVector, rows).slice(0, 3)
+    const candidates = ranked.map(({ row, score }) => ({
+      wineId: row.wineId,
+      name: row.name,
+      domaine: row.domaine,
+      producer: row.producer,
+      appellation: row.appellation,
+      region: row.region,
+      country: row.country,
+      color: row.color,
+      wineType: row.wineType,
+      vintageYear: row.vintageYear,
+      barcodeEan: row.barcodeEan,
+      drinkFromYear: row.drinkFromYear,
+      drinkToYear: row.drinkToYear,
+      labelAssetId: row.labelAssetId,
+      quantityAvailable: row.quantityAvailable,
+      score: Math.round(score * 10_000) / 10_000,
+    }))
+    res.json({
+      available: true,
+      matched: Boolean(candidates[0] && candidates[0].score >= threshold),
+      threshold,
+      candidates,
+      elapsedMs: Math.round(performance.now() - startedAt),
+    })
+  }))
+
+  router.post("/catalog/visual-search/confirm", visualSearchLimit, asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const query = parse(z.object({ wineId: z.coerce.number().int().positive() }).strict(), req.query)
+    if (!db.get("SELECT id FROM wines WHERE id = ? AND user_id = ? AND archived_at IS NULL", [query.wineId, user.id])) {
+      throw new ApiError(404, "Bouteille introuvable.", "not_found")
+    }
+    const original = await readSingleImage(req)
+    await ensureValidImage(original)
+    let vector: Float32Array
+    try {
+      vector = normalizeVector(await visualEmbedder.embed(original))
+    } catch (error) {
+      if (error instanceof VisualModelUnavailableError) {
+        throw new ApiError(503, "La recherche visuelle n’est pas disponible sur ce serveur.", "visual_search_unavailable")
+      }
+      throw new ApiError(400, "Impossible d’analyser cette image.", "invalid_image")
+    }
+    if (vector.length !== visualEmbedder.dimensions) {
+      throw new ApiError(500, "Empreinte visuelle invalide.", "visual_embedding_invalid")
+    }
+    db.run(
+      `INSERT INTO visual_embeddings (user_id, wine_id, embedding, dimensions, model, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [user.id, query.wineId, vectorToBuffer(vector), vector.length, visualEmbedder.modelId, new Date().toISOString()],
+    )
+    res.status(201).json({ indexed: true, wineId: query.wineId })
+  }))
+
   const mediaUploadLimit = rateLimit({
     windowMs: 15 * 60_000,
     limit: 10,
@@ -338,7 +454,22 @@ export function createVinoraRouter({
         [user.id, storageKey, converted.data.length, converted.info.width, converted.info.height,
           createHash("sha256").update(converted.data).digest("hex"), now],
       ).lastInsertRowid)
-      res.status(201).json({ asset: { id, mimeType: "image/webp", sizeBytes: converted.data.length, width: converted.info.width, height: converted.info.height } })
+      let visualIndexed = false
+      try {
+        const vector = normalizeVector(await visualEmbedder.embed(converted.data))
+        if (vector.length === visualEmbedder.dimensions) {
+          db.run(
+            `INSERT INTO visual_embeddings (user_id, media_asset_id, embedding, dimensions, model, created_at)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [user.id, id, vectorToBuffer(vector), vector.length, visualEmbedder.modelId, now],
+          )
+          visualIndexed = true
+        }
+      } catch (error) {
+        // L'upload de la photo reste valide même si le modèle visuel est absent.
+        if (!(error instanceof VisualModelUnavailableError)) console.error("Indexation visuelle de la photo impossible", error)
+      }
+      res.status(201).json({ asset: { id, mimeType: "image/webp", sizeBytes: converted.data.length, width: converted.info.width, height: converted.info.height }, visualIndexed })
     } catch (error) {
       await unlink(temporaryPath).catch(() => {})
       if (finalStored) await unlink(finalPath).catch(() => {})

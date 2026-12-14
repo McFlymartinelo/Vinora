@@ -37,7 +37,7 @@ test("applique les migrations une fois et garde les données à la réouverture"
   const file = join(directory, "vinora.sqlite")
   try {
     const first = openDatabase({ file, migrationsDirectory: MIGRATIONS })
-    assert.deepEqual(first.migrations, { applied: 3, total: 3 })
+    assert.deepEqual(first.migrations, { applied: 4, total: 4 })
     const ownerId = seedUser(first.db)
     first.db.run(
       `INSERT INTO wines
@@ -48,10 +48,10 @@ test("applique les migrations une fois et garde les données à la réouverture"
     first.db.close()
 
     const second = openDatabase({ file, migrationsDirectory: MIGRATIONS })
-    assert.deepEqual(second.migrations, { applied: 0, total: 3 })
+    assert.deepEqual(second.migrations, { applied: 0, total: 4 })
     assert.equal(second.db.get("SELECT count(*) AS count FROM aura_users")?.count, 1)
     assert.equal(second.db.get("SELECT name FROM wines WHERE user_id = ?", [ownerId])?.name, "Cuvée de test")
-    assert.equal(second.db.all("SELECT version FROM schema_migrations ORDER BY version").length, 3)
+    assert.equal(second.db.all("SELECT version FROM schema_migrations ORDER BY version").length, 4)
     second.db.close()
   } finally {
     rmSync(directory, { recursive: true, force: true })
