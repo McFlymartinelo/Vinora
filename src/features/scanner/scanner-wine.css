@@ -1,3 +1,153 @@
+.vinora-crop-sheet .aura-sheet__footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--aura-space-2);
+}
+
+.vinora-crop {
+  display: grid;
+  gap: var(--aura-space-3);
+}
+
+.vinora-crop__stage {
+  display: flex;
+  justify-content: center;
+  padding: var(--aura-space-2);
+  overflow: hidden;
+  border-radius: var(--aura-r-md);
+  background: var(--aura-canvas);
+}
+
+.vinora-crop__frame {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+  overflow: hidden;
+  border-radius: var(--aura-r-xs);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.vinora-crop__frame img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: min(50dvh, 460px);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.vinora-crop__box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--aura-surface);
+  border-radius: var(--aura-r-xs);
+  box-shadow: 0 0 0 9999px color-mix(in srgb, var(--aura-ink) 58%, transparent);
+  cursor: grab;
+  touch-action: none;
+}
+
+.vinora-crop__box:active {
+  cursor: grabbing;
+}
+
+.vinora-crop__box:focus-visible {
+  outline: none;
+  border-color: var(--aura-accent-solid);
+  box-shadow:
+    0 0 0 9999px color-mix(in srgb, var(--aura-ink) 58%, transparent),
+    0 0 0 3px var(--aura-accent-soft);
+}
+
+.vinora-crop__grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, transparent 33%, color-mix(in srgb, var(--aura-surface) 45%, transparent) 33%, color-mix(in srgb, var(--aura-surface) 45%, transparent) calc(33% + 1px), transparent calc(33% + 1px)),
+    linear-gradient(to right, transparent 66%, color-mix(in srgb, var(--aura-surface) 45%, transparent) 66%, color-mix(in srgb, var(--aura-surface) 45%, transparent) calc(66% + 1px), transparent calc(66% + 1px)),
+    linear-gradient(to bottom, transparent 33%, color-mix(in srgb, var(--aura-surface) 45%, transparent) 33%, color-mix(in srgb, var(--aura-surface) 45%, transparent) calc(33% + 1px), transparent calc(33% + 1px)),
+    linear-gradient(to bottom, transparent 66%, color-mix(in srgb, var(--aura-surface) 45%, transparent) 66%, color-mix(in srgb, var(--aura-surface) 45%, transparent) calc(66% + 1px), transparent calc(66% + 1px));
+}
+
+.vinora-crop__handle {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  touch-action: none;
+}
+
+.vinora-crop__handle::after {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--aura-accent-solid);
+  border-radius: 50%;
+  background: var(--aura-surface);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--aura-ink) 45%, transparent);
+}
+
+.vinora-crop__handle--nw {
+  top: -6px;
+  left: -6px;
+  cursor: nwse-resize;
+}
+
+.vinora-crop__handle--nw::after {
+  top: 4px;
+  left: 4px;
+}
+
+.vinora-crop__handle--ne {
+  top: -6px;
+  right: -6px;
+  cursor: nesw-resize;
+}
+
+.vinora-crop__handle--ne::after {
+  top: 4px;
+  right: 4px;
+}
+
+.vinora-crop__handle--sw {
+  bottom: -6px;
+  left: -6px;
+  cursor: nesw-resize;
+}
+
+.vinora-crop__handle--sw::after {
+  bottom: 4px;
+  left: 4px;
+}
+
+.vinora-crop__handle--se {
+  right: -6px;
+  bottom: -6px;
+  cursor: nwse-resize;
+}
+
+.vinora-crop__handle--se::after {
+  right: 4px;
+  bottom: 4px;
+}
+
+.vinora-crop__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--aura-space-2);
+}
+
+.vinora-crop__toolbar .aura-hint {
+  margin: 0;
+}
+
 .vinora-wine-search {
   display: grid;
   gap: var(--aura-space-3);

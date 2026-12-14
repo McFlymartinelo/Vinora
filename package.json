@@ -18,7 +18,7 @@
     "start": "node dist/server/index.js",
     "test:aura": "node --test src/aura/auth/server/test/auth.test.mjs src/aura/auth/server/test/node.test.mjs src/aura/auth/server/test/security.test.mjs src/aura/auth/server/test/express.test.mjs src/aura/auth/server/test/brevo-mailer.test.mjs src/aura/notify/server/test/security.test.mjs src/aura/notify/server/test/schedule.test.mjs src/aura/notify/server/test/webpush-options.test.mjs",
     "test:database": "node --import tsx --test server/db/test/migrations.test.ts",
-    "test:catalog": "node --import tsx --test server/integrations/open-food-facts.test.ts server/integrations/grapeminds.test.ts",
+    "test:catalog": "node --import tsx --test server/integrations/open-food-facts.test.ts server/integrations/grapeminds.test.ts server/integrations/label-reader.test.ts",
     "test:alerts": "node --import tsx --test src/features/alerts/build-alert-schedule.test.ts",
     "test:backup": "node --import tsx --test server/backup/backup-service.test.ts",
     "test:api": "node --import tsx --test server/api/vinora-router.test.ts",

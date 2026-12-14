@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { Badge, Button, Card, EmptyState, Input, ListRow, Skeleton } from "../../aura/react"
 import { BottleFormSheet, type BottleDraft } from "../bottles/BottleFormSheet"
 import { readWineLabel } from "./read-label"
+import { LabelCropSheet } from "./LabelCropSheet"
 import "./scanner-wine.css"
 
 interface LookupResult {
@@ -68,7 +69,10 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
   const [ocrHint, setOcrHint] = useState<string | null>(null)
   const [ocrText, setOcrText] = useState<string | null>(null)
   const [readingLabel, setReadingLabel] = useState(false)
+  const [scanningPhoto, setScanningPhoto] = useState(false)
+  const [labelPhotoFile, setLabelPhotoFile] = useState<File | null>(null)
   const labelInputRef = useRef<HTMLInputElement>(null)
+  const barcodePhotoInputRef = useRef<HTMLInputElement>(null)
 
   const searchEan = useCallback(async (value: string) => {
     setEan(value)
@@ -171,6 +175,50 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
     }
   }, [ean, wineVintage])
 
+  const acceptBarcode = useCallback((raw: string) => {
+    const normalized = normalizeGtin(raw)
+    if (!normalized) return false
+    handledScan.current = true
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate?.(40)
+    setCameraActive(false)
+    setCameraError(null)
+    setEan(normalized)
+    void searchEan(normalized)
+    return true
+  }, [searchEan])
+
+  const handleBarcodePhoto = useCallback(async (file: File) => {
+    setCameraError(null)
+    setScanningPhoto(true)
+    const host = document.createElement("div")
+    host.id = `vinora-barcode-photo-${Date.now()}`
+    host.setAttribute("aria-hidden", "true")
+    Object.assign(host.style, { position: "fixed", left: "-10000px", top: "0", width: "640px", height: "480px" })
+    document.body.appendChild(host)
+    let scanner: import("html5-qrcode").Html5Qrcode | null = null
+    try {
+      const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import("html5-qrcode")
+      scanner = new Html5Qrcode(host.id, {
+        verbose: false,
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
+        ],
+        useBarCodeDetectorIfSupported: true,
+      })
+      const decoded = await scanner.scanFile(file, false)
+      if (!acceptBarcode(decoded)) throw new Error("Code-barres non reconnu.")
+    } catch {
+      setCameraError("Aucun code-barres EAN lisible sur cette photo. Rapproche-toi, évite les reflets ou saisis le code manuellement.")
+    } finally {
+      try { scanner?.clear() } catch { /* ignore */ }
+      host.remove()
+      setScanningPhoto(false)
+    }
+  }, [acceptBarcode])
+
   const handleLabel = useCallback(async (file: File) => {
     setReadingLabel(true)
     setOcrText(null)
@@ -203,7 +251,8 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
         formatsToSupport: [
           Html5QrcodeSupportedFormats.EAN_13,
           Html5QrcodeSupportedFormats.EAN_8,
-          Html5QrcodeSupportedFormats.ITF,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
         ],
         useBarCodeDetectorIfSupported: true,
       })
@@ -213,13 +262,24 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
       }
       try {
         await scanner.start(
-          { facingMode: "environment" },
-          { fps: 10, qrbox: { width: 260, height: 130 }, aspectRatio: 1.777 },
+          { facingMode: { ideal: "environment" } },
+          {
+            fps: 15,
+            qrbox: (width, height) => ({
+              width: Math.max(120, Math.min(420, Math.floor(width * 0.9))),
+              height: Math.max(70, Math.min(220, Math.floor(height * 0.6))),
+            }),
+            aspectRatio: 1.777,
+            disableFlip: true,
+            videoConstraints: {
+              facingMode: { ideal: "environment" },
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+            },
+          },
           (decoded) => {
             if (handledScan.current) return
-            handledScan.current = true
-            setCameraActive(false)
-            void searchEan(decoded.trim())
+            acceptBarcode(decoded)
           },
           () => {},
         )
@@ -227,9 +287,9 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
       } catch {
         if (!disposed) {
           setCameraActive(false)
-          setCameraError("La caméra n’est pas accessible. Vérifie la permission ou saisis le code EAN manuellement.")
+          setCameraError("La caméra n’est pas accessible. Vérifie la permission, essaie avec une photo du code-barres ou saisis l’EAN manuellement.")
         }
-        scanner.clear()
+        try { scanner.clear() } catch { /* ignore */ }
       }
     }).catch(() => {
       if (!disposed) {
@@ -243,10 +303,10 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
       if (scanner?.isScanning) {
         void scanner.stop().then(() => scanner?.clear()).catch(() => scanner?.clear())
       } else {
-        scanner?.clear()
+        try { scanner?.clear() } catch { /* ignore */ }
       }
     }
-  }, [cameraActive, hostId, searchEan])
+  }, [acceptBarcode, cameraActive, hostId])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -296,8 +356,22 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
           <div className="vinora-scanner__camera-prompt">
             <span className="vinora-scanner__mark" aria-hidden="true"><ScannerGlyph /></span>
             <p className="aura-h3">Place le code-barres dans le cadre</p>
-            <p className="aura-muted">La caméra ne s’ouvre qu’après ton accord.</p>
+            <p className="aura-muted">Tiens le téléphone à 15–20 cm, bien parallèle à l’étiquette. La caméra ne s’ouvre qu’après ton accord.</p>
             <Button block onClick={startCamera}>Ouvrir la caméra</Button>
+            <Button block variant="outline" loading={scanningPhoto} onClick={() => barcodePhotoInputRef.current?.click()}>
+              Lire une photo de code-barres
+            </Button>
+            <input
+              ref={barcodePhotoInputRef}
+              className="aura-sr-only"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ""
+                if (file) void handleBarcodePhoto(file)
+              }}
+            />
           </div>
         )}
         {cameraError ? <p className="aura-error-text" role="alert">{cameraError}</p> : null}
@@ -370,7 +444,7 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
           <div className="aura-stack">
             <h2 className="aura-h3">Rechercher par nom du vin</h2>
             <p className="aura-muted vinora-wine-search__intro">
-              La lecture d’étiquette et le catalogue de vins peuvent proposer un nom et les années de garde. Vérifie toujours avant d’ajouter.
+              Pour la lecture d’étiquette, cadre l’étiquette seule, droite et sans reflets. Le catalogue de vins peut proposer un nom et les années de garde : vérifie toujours avant d’ajouter.
             </p>
             <div className="vinora-wine-search__row">
               <Input
@@ -404,7 +478,7 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
                 onChange={(event) => {
                   const file = event.target.files?.[0]
                   event.target.value = ""
-                  if (file) void handleLabel(file)
+                  if (file) setLabelPhotoFile(file)
                 }}
               />
             </div>
@@ -458,6 +532,16 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
         ) : null}
       </form>
 
+      <LabelCropSheet
+        file={labelPhotoFile}
+        open={labelPhotoFile != null}
+        onCancel={() => setLabelPhotoFile(null)}
+        onConfirm={(cropped) => {
+          setLabelPhotoFile(null)
+          void handleLabel(cropped)
+        }}
+      />
+
       <BottleFormSheet
         open={formOpen}
         onClose={() => setFormOpen(false)}
@@ -467,6 +551,14 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
       />
     </div>
   )
+}
+
+function normalizeGtin(raw: string): string | null {
+  const digits = raw.replace(/\D/g, "")
+  // UPC-A (12 chiffres) et GTIN-14 à préfixe 0 sont des EAN-13.
+  if (digits.length === 12) return `0${digits}`
+  if (digits.length === 14 && digits.startsWith("0")) return digits.slice(1)
+  return /^(?:\d{8}|\d{13}|\d{14})$/.test(digits) ? digits : null
 }
 
 function messageFrom(caught: unknown, fallback: string): string {
