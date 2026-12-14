@@ -167,7 +167,7 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
         ? "Nom et millésime proposés : vérifie-les puis lance la recherche."
         : "Aucun nom lisible. Saisis le nom du vin manuellement.")
     } catch (caught) {
-      setOcrHint(caught instanceof Error ? caught.message : "Lecture de l’étiquette impossible.")
+      setOcrHint(messageFrom(caught, "Lecture de l’étiquette impossible."))
     } finally {
       setReadingLabel(false)
     }
@@ -329,6 +329,7 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
             {lookup.suggestions.originHint ? <ListRow title="Origine indiquée" subtitle={lookup.suggestions.originHint} /> : null}
             {lookup.suggestions.packagingHint ? <ListRow title="Contenance indiquée" subtitle={lookup.suggestions.packagingHint} /> : null}
           </div>
+          <p className="aura-hint">Source : Open Food Facts (catalogue alimentaire). Le code-barres peut correspondre à un autre produit : vérifie le nom avant d’ajouter.</p>
           <p className="aura-hint">La couleur, le millésime et l’appellation sont à confirmer manuellement.</p>
           <Button onClick={createFromSuggestion}>Corriger et continuer</Button>
         </Card>
@@ -419,7 +420,7 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
                   />
                 ))}
               </div>
-              <p className="aura-hint">Les années de garde proposées restent corrigeables dans le formulaire.</p>
+              <p className="aura-hint">Source : grapeminds (catalogue de vins). Les années de garde proposées restent corrigeables dans le formulaire.</p>
             </div>
           </Card>
         ) : null}
@@ -441,6 +442,16 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
       />
     </div>
   )
+}
+
+function messageFrom(caught: unknown, fallback: string): string {
+  if (caught instanceof Error && caught.message) return caught.message.slice(0, 300)
+  if (typeof caught === "string" && caught.trim()) return caught.slice(0, 300)
+  if (caught && typeof caught === "object" && "message" in caught) {
+    const message = (caught as { message?: unknown }).message
+    if (typeof message === "string" && message.trim()) return message.slice(0, 300)
+  }
+  return fallback
 }
 
 function ScannerGlyph() {

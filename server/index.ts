@@ -153,6 +153,7 @@ app.use(
             scriptSrc: ["'self'"],
             styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
             upgradeInsecureRequests: [],
+            workerSrc: ["'self'"],
           },
         }
       : false,

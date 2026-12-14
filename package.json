@@ -8,6 +8,9 @@
   },
   "scripts": {
     "dev": "tsx watch server/index.ts",
+    "predev": "npm run ocr:assets",
+    "ocr:assets": "node scripts/sync-ocr-assets.mjs",
+    "prebuild:client": "npm run ocr:assets",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "build:server": "tsc -p tsconfig.build.json",
     "build:client": "vite build",

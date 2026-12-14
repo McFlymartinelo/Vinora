@@ -19,7 +19,12 @@ export async function readWineLabel(
   if (file.size > 12_000_000) throw new Error("Image trop volumineuse (12 Mo maximum).")
 
   const { createWorker } = await import("tesseract.js")
+  // Tout est servi depuis le même origine : le CSP production reste strict.
   const worker = await createWorker(["fra", "eng"], 1, {
+    workerPath: "/tesseract/worker.min.js",
+    corePath: "/tesseract",
+    langPath: "/tesseract",
+    workerBlobURL: false,
     logger: (message) => {
       if (message.status === "recognizing text") {
         onProgress?.(`Lecture de l’étiquette : ${Math.round(message.progress * 100)} %`)
