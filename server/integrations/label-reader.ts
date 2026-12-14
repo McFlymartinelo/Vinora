@@ -35,7 +35,8 @@ export async function readLabelImage(image: Buffer): Promise<LabelReading> {
     const lines = result.data.text
       .split(/\r?\n/)
       .map((line) => line.replace(/\s+/g, " ").trim())
-      .filter((line) => line.length >= 3 && line.length <= 160)
+      // Une ligne sans au moins 3 lettres est du bruit (code-barres, tirets, ponctuation).
+      .filter((line) => line.length >= 3 && line.length <= 160 && (/[A-Za-zÀ-ÿ]{3}/.test(line) || /^\d{4}$/.test(line)))
       .slice(0, 20)
 
     const currentYear = new Date().getFullYear()
@@ -45,9 +46,10 @@ export async function readLabelImage(image: Buffer): Promise<LabelReading> {
     const usable = lines.filter((line) => !/^\d+$/.test(line))
     const hinted = usable.find((line) => WINE_HINT.test(line) && line.length >= 5)
     const longest = usable.reduce<string | null>((best, line) => best == null || line.length > best.length ? line : best, null)
-    const name = (hinted ?? longest ?? null)
+    const cleaned = (hinted ?? longest ?? null)
       ?.replace(/^[^A-Za-zÀ-ÿ0-9]+|[^A-Za-zÀ-ÿ0-9]+$/g, "")
-      .slice(0, 120) ?? null
+      .slice(0, 120)
+    const name = cleaned && /[A-Za-zÀ-ÿ]{3}/.test(cleaned) ? cleaned : null
 
     return { name, vintageYear, text: lines.slice(0, 6).join(" / ") }
   } finally {

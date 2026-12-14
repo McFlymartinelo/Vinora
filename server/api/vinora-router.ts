@@ -254,8 +254,11 @@ export function createVinoraRouter({
     }
     const converted = await sharp(original, { failOn: "error", limitInputPixels: 40_000_000 })
       .rotate()
-      .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
-      .webp({ quality: 82 })
+      .resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: false })
+      .grayscale()
+      .normalise()
+      .sharpen({ sigma: 1 })
+      .webp({ quality: 90 })
       .toBuffer()
     try {
       res.json(await readLabel(converted))
