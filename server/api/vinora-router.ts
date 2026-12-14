@@ -10,6 +10,7 @@ import { z } from "zod"
 import { readCookie } from "../../src/aura/auth/server/index.mjs"
 import { openDatabase } from "../db/migrations.js"
 import { getWineDetails, GrapeMindsError, searchWine } from "../integrations/grapeminds.js"
+import { readLabelImage } from "../integrations/label-reader.js"
 import { lookupOpenFoodFacts } from "../integrations/open-food-facts.js"
 import { registerOpenApi } from "./openapi.js"
 
@@ -23,6 +24,7 @@ interface AuthGateway {
 type BarcodeLookup = (ean: string) => ReturnType<typeof lookupOpenFoodFacts>
 type WineSearchLookup = (query: string) => ReturnType<typeof searchWine>
 type WineDetailsLookup = (wineId: number, vintageYear: number | null) => ReturnType<typeof getWineDetails>
+type LabelReader = (image: Buffer) => ReturnType<typeof readLabelImage>
 
 interface RecommendationCandidate {
   id: number
@@ -156,6 +158,7 @@ export function createVinoraRouter({
   lookupBarcode = lookupOpenFoodFacts,
   searchWineCatalog = searchWine,
   getWineCatalogDetails = getWineDetails,
+  readLabel = readLabelImage,
   mediaDirectory = resolve(process.env.MEDIA_DIR ?? "./uploads"),
 }: {
   db: Database
@@ -163,6 +166,7 @@ export function createVinoraRouter({
   lookupBarcode?: BarcodeLookup
   searchWineCatalog?: WineSearchLookup
   getWineCatalogDetails?: WineDetailsLookup
+  readLabel?: LabelReader
   mediaDirectory?: string
 }) {
   const router = Router()
@@ -226,6 +230,37 @@ export function createVinoraRouter({
       res.json(await getWineCatalogDetails(input.wineId, input.vintageYear ?? null))
     } catch (caught) {
       throw wineCatalogError(caught)
+    }
+  }))
+
+  const labelReadingLimit = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 12,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    handler: (_req, res) => res.status(429).json({ error: "Trop de lectures d’étiquette.", code: "rate_limited" }),
+  })
+  router.post("/catalog/label-reading", labelReadingLimit, asyncRoute(async (req, res) => {
+    await requireUser(req, auth)
+    const original = await readSingleImage(req)
+    let metadata: Metadata
+    try {
+      metadata = await sharp(original, { failOn: "error", limitInputPixels: 40_000_000 }).metadata()
+    } catch {
+      throw new ApiError(400, "Le fichier envoyé n’est pas une image valide.", "invalid_image")
+    }
+    if (!metadata.format || !["jpeg", "png", "webp"].includes(metadata.format) || !metadata.width || !metadata.height || metadata.width > 12000 || metadata.height > 12000) {
+      throw new ApiError(400, "Format ou dimensions d’image non pris en charge.", "invalid_image")
+    }
+    const converted = await sharp(original, { failOn: "error", limitInputPixels: 40_000_000 })
+      .rotate()
+      .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 82 })
+      .toBuffer()
+    try {
+      res.json(await readLabel(converted))
+    } catch {
+      throw new ApiError(504, "La lecture d’étiquette a échoué. Tu peux saisir le nom du vin manuellement.", "label_reading_failed")
     }
   }))
 

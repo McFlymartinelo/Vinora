@@ -15,3 +15,4 @@ backups/
 *.db-wal
 npm-debug.log*
 public/tesseract/
+*.traineddata

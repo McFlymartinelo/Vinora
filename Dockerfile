@@ -11,6 +11,7 @@ RUN npm run build
 
 FROM node:22-alpine AS runtime
 ENV NODE_ENV=production
+ENV TESSDATA_PATH=/app/tesseract
 WORKDIR /app
 RUN addgroup -S vinora && adduser -S -G vinora vinora \
   && mkdir -p /data /uploads /backups \
@@ -18,6 +19,7 @@ RUN addgroup -S vinora && adduser -S -G vinora vinora \
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build --chown=vinora:vinora /app/dist ./dist
+COPY --from=build --chown=vinora:vinora /app/public/tesseract ./tesseract
 COPY --from=build --chown=vinora:vinora /app/src/aura ./src/aura
 # Les migrations sont lues depuis le répertoire de travail (/app), pas depuis dist.
 COPY --from=build --chown=vinora:vinora /app/server/db/migrations ./server/db/migrations

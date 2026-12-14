@@ -78,6 +78,7 @@ export const openapiDocument = {
     "/catalog/barcode-lookup": { post: { summary: "Recherche EAN via Open Food Facts (suggestion non enregistrée)", responses: { "200": { description: "Suggestion" } } } },
     "/catalog/wine-search": { post: { summary: "Recherche d’un vin par nom via grapeminds (suggestions non enregistrées)", responses: { "200": { description: "Candidats" }, "503": { description: "Catalogue non configuré" } } } },
     "/catalog/wine-details": { post: { summary: "Fiche vin et fenêtre de garde via grapeminds (suggestion non enregistrée)", responses: { "200": { description: "Fiche et années de garde" }, "503": { description: "Catalogue non configuré" } } } },
+    "/catalog/label-reading": { post: { summary: "Lecture d’étiquette côté serveur (suggestion non enregistrée)", responses: { "200": { description: "Texte et millésime proposés" }, "504": { description: "Lecture impossible" } } } },
     "/media": { post: { summary: "Upload d’étiquette (image réelle, ré-encodée, privée)", responses: { "201": { description: "Ressource créée" } } } },
     "/media/{id}": { get: { summary: "Lire une étiquette privée", responses: { "200": { description: "image/webp" }, "404": { description: "Introuvable" } } } },
     "/notifications/schedule": {

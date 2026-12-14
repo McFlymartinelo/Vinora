@@ -355,6 +355,7 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
             </p>
             <div className="vinora-wine-search__row">
               <Input
+                id="wine-name-input"
                 label="Nom du vin"
                 value={wineQuery}
                 onChange={(event) => setWineQuery(event.target.value)}
@@ -388,7 +389,12 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
                 }}
               />
             </div>
-            {ocrHint ? <p className="aura-hint vinora-wine-search__ocr" role="status">{ocrHint}</p> : null}
+            {ocrHint ? (
+              <div className="vinora-wine-search__actions">
+                <p className="aura-hint vinora-wine-search__ocr" role="status">{ocrHint}</p>
+                <Button type="button" size="sm" variant="ghost" onClick={() => document.getElementById("wine-name-input")?.focus()}>Saisir le nom</Button>
+              </div>
+            ) : null}
             {ocrText ? <p className="aura-muted vinora-wine-search__ocr">Texte reconnu : {ocrText}</p> : null}
           </div>
         </Card>
