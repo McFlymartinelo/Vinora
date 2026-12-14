@@ -11,6 +11,8 @@ export interface LabelReading {
 }
 
 const WINE_HINT = /\b(domaine|château|chateau|clos|cuvée|cuvee|cru|grand vin|weingut|bodega|tenuta|wine|vino|wein)\b/i
+const MAX_SIDE = 1600
+const TIMEOUT_MS = 75_000
 
 export async function readWineLabel(
   file: File,
@@ -18,7 +20,10 @@ export async function readWineLabel(
 ): Promise<LabelReading> {
   if (file.size > 12_000_000) throw new Error("Image trop volumineuse (12 Mo maximum).")
 
-  const { createWorker } = await import("tesseract.js")
+  onProgress?.("Préparation de la photo…")
+  const image = await prepareImage(file)
+
+  const { createWorker, PSM } = await import("tesseract.js")
   // Tout est servi depuis le même origine : le CSP production reste strict.
   const worker = await createWorker(["fra", "eng"], 1, {
     workerPath: "/tesseract/worker.min.js",
@@ -26,14 +31,25 @@ export async function readWineLabel(
     langPath: "/tesseract",
     workerBlobURL: false,
     logger: (message) => {
-      if (message.status === "recognizing text") {
-        onProgress?.(`Lecture de l’étiquette : ${Math.round(message.progress * 100)} %`)
-      }
+      const percent = typeof message.progress === "number" ? ` ${Math.round(message.progress * 100)} %` : ""
+      onProgress?.(`Lecture de l’étiquette : ${message.status}${percent}`)
     },
   })
 
+  let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    const result = await worker.recognize(file, { rotateAuto: true })
+    // Les étiquettes sont du texte épars : PSM 11 évite la segmentation auto,
+    // qui est lente sur les photos haute résolution de téléphone.
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT, preserve_interword_spaces: "1" })
+    const recognition = worker.recognize(image)
+    const result = await Promise.race([
+      recognition,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error("Lecture trop longue. Photographie l’étiquette de plus près et réessaie.")), TIMEOUT_MS)
+      }),
+    ])
+    if (timer) clearTimeout(timer)
+
     const lines = result.data.text
       .split(/\r?\n/)
       .map((line) => line.replace(/\s+/g, " ").trim())
@@ -53,6 +69,29 @@ export async function readWineLabel(
 
     return { name, vintageYear, text: lines.slice(0, 6).join(" / ") }
   } finally {
-    await worker.terminate()
+    if (timer) clearTimeout(timer)
+    await worker.terminate().catch(() => {})
+  }
+}
+
+/** Réduit la photo avant OCR : 12 Mpx prenaient plusieurs minutes sur mobile. */
+async function prepareImage(file: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(file)
+  try {
+    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height))
+    if (scale === 1 && file.type === "image/jpeg") return file
+
+    const canvas = document.createElement("canvas")
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    const context = canvas.getContext("2d")
+    if (!context) return file
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+
+    return await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Image illisible.")), "image/jpeg", 0.85)
+    })
+  } finally {
+    bitmap.close()
   }
 }
