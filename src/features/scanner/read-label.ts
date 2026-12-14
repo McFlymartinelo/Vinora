@@ -12,7 +12,7 @@ export interface LabelReading {
 
 const WINE_HINT = /\b(domaine|château|chateau|clos|cuvée|cuvee|cru|grand vin|weingut|bodega|tenuta|wine|vino|wein)\b/i
 const MAX_SIDE = 1600
-const TIMEOUT_MS = 75_000
+const TIMEOUT_MS = 45_000
 
 export async function readWineLabel(
   file: File,
@@ -24,8 +24,11 @@ export async function readWineLabel(
   const image = await prepareImage(file)
 
   const { createWorker, PSM } = await import("tesseract.js")
+  onProgress?.("Chargement du moteur OCR…")
   // Tout est servi depuis le même origine : le CSP production reste strict.
-  const worker = await createWorker(["fra", "eng"], 1, {
+  // Une seule langue (fr) : le modèle anglais ajoutait 2,8 Mo sans bénéfice
+  // sur des étiquettes françaises.
+  const workerPromise = createWorker("fra", 1, {
     workerPath: "/tesseract/worker.min.js",
     corePath: "/tesseract",
     langPath: "/tesseract",
@@ -35,9 +38,17 @@ export async function readWineLabel(
       onProgress?.(`Lecture de l’étiquette : ${message.status}${percent}`)
     },
   })
-
   let timer: ReturnType<typeof setTimeout> | undefined
+  let worker: Awaited<typeof workerPromise> | undefined
   try {
+    worker = await Promise.race([
+      workerPromise,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error("Le moteur OCR met trop de temps à charger. Vérifie ta connexion et réessaie.")), TIMEOUT_MS)
+      }),
+    ])
+    if (timer) clearTimeout(timer)
+    timer = undefined
     // Les étiquettes sont du texte épars : PSM 11 évite la segmentation auto,
     // qui est lente sur les photos haute résolution de téléphone.
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT, preserve_interword_spaces: "1" })
@@ -70,7 +81,7 @@ export async function readWineLabel(
     return { name, vintageYear, text: lines.slice(0, 6).join(" / ") }
   } finally {
     if (timer) clearTimeout(timer)
-    await worker.terminate().catch(() => {})
+    await worker?.terminate().catch(() => {})
   }
 }
 
