@@ -26,7 +26,12 @@ COPY --from=build --chown=vinora:vinora /app/vision-assets ./vision-assets
 COPY --from=build --chown=vinora:vinora /app/src/aura ./src/aura
 # Les migrations sont lues depuis le répertoire de travail (/app), pas depuis dist.
 COPY --from=build --chown=vinora:vinora /app/server/db/migrations ./server/db/migrations
-USER vinora
+COPY scripts/docker-entrypoint.sh /usr/local/bin/vinora-entrypoint
+RUN sed -i 's/\r$//' /usr/local/bin/vinora-entrypoint && chmod 755 /usr/local/bin/vinora-entrypoint
+# L'entrypoint démarre en root pour corriger la propriété des volumes
+# persistants (changement d'UID entre Alpine et Debian), puis relance le
+# serveur sous l'utilisateur vinora.
+ENTRYPOINT ["/usr/local/bin/vinora-entrypoint"]
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
