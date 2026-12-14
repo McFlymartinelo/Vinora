@@ -8,6 +8,7 @@ export interface LabelReading {
   name: string | null
   vintageYear: number | null
   text: string
+  suggestions: string[]
 }
 
 export async function readWineLabel(

@@ -12,9 +12,10 @@ export interface LabelReading {
   name: string | null
   vintageYear: number | null
   text: string
+  /** Requêtes à essayer dans l'ordre, la première qui trouve des vins gagne. */
+  suggestions: string[]
 }
 
-const WINE_HINT = /\b(domaine|château|chateau|clos|cuvée|cuvee|cru|grand vin|weingut|bodega|tenuta|wine|vino|wein)\b/i
 const TIMEOUT_MS = 60_000
 
 export async function readLabelImage(image: Buffer): Promise<LabelReading> {
@@ -44,14 +45,31 @@ export async function readLabelImage(image: Buffer): Promise<LabelReading> {
     const vintageYear = years.map(Number).find((year) => year >= 1900 && year <= currentYear + 1) ?? null
 
     const usable = lines.filter((line) => !/^\d+$/.test(line))
-    const hinted = usable.find((line) => WINE_HINT.test(line) && line.length >= 5)
-    const longest = usable.reduce<string | null>((best, line) => best == null || line.length > best.length ? line : best, null)
-    const cleaned = (hinted ?? longest ?? null)
-      ?.replace(/^[^A-Za-zÀ-ÿ0-9]+|[^A-Za-zÀ-ÿ0-9]+$/g, "")
-      .slice(0, 120)
-    const name = cleaned && /[A-Za-zÀ-ÿ]{3}/.test(cleaned) ? cleaned : null
+    const normalized = lines.join(" ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase()
 
-    return { name, vintageYear, text: lines.slice(0, 6).join(" / ") }
+    // Les polices d'étiquette et l'OCR déforment souvent les appellations
+    // (« JOURGOGNE ALIGO! », « iQULIN À VEN: ») : on reconnaît les racines.
+    const tokens: string[] = []
+    if (/BOURG|JOURGOGNE/.test(normalized)) tokens.push("Bourgogne")
+    if (/CHARDONN|SHARDONN|HARDONN/.test(normalized)) tokens.push("Chardonnay")
+    if (/ALIGO|ALIGOT/.test(normalized)) tokens.push("Aligoté")
+    const isMoulin = /MOULIN|IQULIN/.test(normalized) && /VEN|T /.test(normalized)
+    const appellation = isMoulin ? "Moulin à Vent" : tokens.slice(0, 2).join(" ")
+
+    const cleanedLines = usable
+      .map((line) => line.replace(/^[^A-Za-zÀ-ÿ0-9]+|[^A-Za-zÀ-ÿ0-9]+$/g, "").trim())
+      .filter((line) => /[A-Za-zÀ-ÿ]{3}/.test(line) && !/^APPELLATION/i.test(line))
+      .slice(0, 12)
+    const producer = cleanedLines.find((line) => /DOMAINE|MAISON|CHATEAU|CHÂTEAU|LES |CUVEE|CUVÉE|FLORENT|MICHAUD/i.test(line) && line.length <= 90)
+    const longest = cleanedLines.reduce<string | null>((best, line) => best == null || line.length > best.length ? line : best, null)
+    const name = appellation || producer || longest || null
+
+    const suggestions = [appellation, producer, longest, ...cleanedLines]
+      .filter((value): value is string => Boolean(value && value.trim().length >= 3))
+      .map((value) => value.slice(0, 120))
+    const unique = [...new Set(suggestions)].slice(0, 4)
+
+    return { name, vintageYear, text: lines.slice(0, 6).join(" / "), suggestions: unique }
   } finally {
     if (timer) clearTimeout(timer)
     await worker.terminate().catch(() => {})

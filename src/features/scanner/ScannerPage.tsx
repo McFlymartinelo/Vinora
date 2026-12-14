@@ -92,24 +92,33 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
     }
   }, [])
 
-  const searchWine = useCallback(async (query: string) => {
-    const clean = query.trim()
-    if (clean.length < 3) return
+  // Après une lecture d'étiquette, plusieurs requêtes sont essayées dans
+  // l'ordre ; la première qui ramène des vins est retenue.
+  const searchQueries = useCallback(async (queries: string[]) => {
+    const clean = queries.map((query) => query.trim()).filter((query) => query.length >= 3).slice(0, 4)
+    if (clean.length === 0) return
     setCandidates([])
     setWineError(null)
     setSearchingWine(true)
     try {
-      const response = await fetch("/api/catalog/wine-search", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { Accept: "application/json", "Content-Type": "application/json" },
-        body: JSON.stringify({ query: clean }),
-      })
-      const payload = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "La recherche de vins a échoué.")
-      setCandidates(Array.isArray(payload.candidates) ? payload.candidates as WineCandidate[] : [])
+      for (const query of clean) {
+        const response = await fetch("/api/catalog/wine-search", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { Accept: "application/json", "Content-Type": "application/json" },
+          body: JSON.stringify({ query }),
+        })
+        const payload = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "La recherche de vins a échoué.")
+        const found = Array.isArray(payload.candidates) ? payload.candidates as WineCandidate[] : []
+        setWineQuery(query)
+        if (found.length > 0) {
+          setCandidates(found)
+          return
+        }
+      }
     } catch (caught) {
-      setWineError(caught instanceof Error ? caught.message : "La recherche de vins a échoué.")
+      setWineError(messageFrom(caught, "La recherche de vins a échoué."))
     } finally {
       setSearchingWine(false)
     }
@@ -163,15 +172,17 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
       if (reading.name) setWineQuery(reading.name)
       if (reading.vintageYear != null) setWineVintage(String(reading.vintageYear))
       setOcrText(reading.text)
-      setOcrHint(reading.name
-        ? "Nom et millésime proposés : vérifie-les puis lance la recherche."
+      const queries = reading.suggestions.length ? reading.suggestions : reading.name ? [reading.name] : []
+      setOcrHint(queries.length
+        ? `Recherche automatique : ${queries[0]}…`
         : "Aucun nom lisible. Saisis le nom du vin manuellement.")
+      if (queries.length) void searchQueries(queries)
     } catch (caught) {
       setOcrHint(messageFrom(caught, "Lecture de l’étiquette impossible."))
     } finally {
       setReadingLabel(false)
     }
-  }, [])
+  }, [searchQueries])
 
   useEffect(() => {
     if (!cameraActive) return
@@ -345,7 +356,7 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
 
       <form
         className="vinora-wine-search"
-        onSubmit={(event) => { event.preventDefault(); void searchWine(wineQuery) }}
+        onSubmit={(event) => { event.preventDefault(); void searchQueries([wineQuery]) }}
       >
         <Card variant="soft">
           <div className="aura-stack">
