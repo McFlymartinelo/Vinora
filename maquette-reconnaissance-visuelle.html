@@ -1,0 +1,1479 @@
+<!doctype html>
+<html lang="fr" data-theme="light" data-accent="bordeaux">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f2ea">
+<title>VINORA — Maquette reconnaissance visuelle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f6f2ea;
+    --surface: #fcfaf6;
+    --surface-2: #ede6d9;
+    --ink: #26201f;
+    --muted: #6a6059;
+    --line: #dcd3c3;
+    --accent: #6e2337;
+    --accent-hover: #561a2b;
+    --on-accent: #fbf7f0;
+    --accent-soft: #f1e4e6;
+    --success: #55662a;
+    --success-soft: #e9eddc;
+    --warn: #8f5a10;
+    --warn-soft: #f4ead8;
+    --danger: #b3261e;
+    --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+    --font-text: "Inter Tight", Inter, system-ui, "Segoe UI", Roboto, sans-serif;
+    --radius: 18px;
+    --shadow-phone: 0 30px 70px -30px rgb(38 32 31 / 0.55), 0 0 0 1px rgb(38 32 31 / 0.08);
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(circle at 12% 0%, #fbf7ef 0, transparent 42%),
+      radial-gradient(circle at 95% 12%, #f0e7d8 0, transparent 36%),
+      var(--bg);
+    color: var(--ink);
+    font: 15px/1.5 var(--font-text);
+    min-height: 100vh;
+  }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  img { display: block; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+
+  .topbar {
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 22px 24px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--accent); font-weight: 700; letter-spacing: 0.16em; font-size: 14px; }
+  .brand svg { width: 28px; height: 28px; flex: none; }
+  .topbar__tag {
+    font-size: 12px;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    background: rgb(252 250 246 / 0.7);
+    border-radius: 999px;
+    padding: 6px 12px;
+    white-space: nowrap;
+  }
+
+  .page {
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 26px 24px 64px;
+  }
+  .hero { margin-bottom: 30px; max-width: 760px; }
+  .eyebrow {
+    margin: 0 0 8px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .hero h1 {
+    margin: 0 0 10px;
+    font-family: var(--font-display);
+    font-size: clamp(30px, 4vw, 44px);
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+    font-weight: 600;
+  }
+  .hero p { margin: 0; color: var(--muted); font-size: 16px; max-width: 620px; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 410px minmax(0, 1fr);
+    gap: 52px;
+    align-items: start;
+  }
+
+  /* ---------- Téléphone ---------- */
+  .stage { display: flex; justify-content: center; position: sticky; top: 20px; }
+  .phone {
+    width: 390px;
+    max-width: 100%;
+    background: #1d1817;
+    border-radius: 48px;
+    padding: 11px;
+    box-shadow: var(--shadow-phone);
+  }
+  .screen {
+    background: var(--bg);
+    border-radius: 38px;
+    height: 748px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+  .appbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 16px 20px 12px;
+    flex: none;
+  }
+  .appbar__title { display: flex; align-items: center; gap: 9px; font-family: var(--font-display); font-weight: 600; font-size: 18px; letter-spacing: -0.01em; }
+  .appbar__title svg { width: 20px; height: 20px; color: var(--accent); }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--surface-2);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .chip--success { background: var(--success-soft); color: var(--success); }
+  .chip--accent { background: var(--accent-soft); color: var(--accent); }
+  .chip--warn { background: var(--warn-soft); color: var(--warn); }
+  .chip svg { width: 11px; height: 11px; }
+
+  .screen__content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 20px 24px;
+    scrollbar-width: thin;
+  }
+  .screen__content::-webkit-scrollbar { width: 4px; }
+  .screen__content::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
+
+  .tabbar {
+    flex: none;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 8px 14px 14px;
+    background: rgb(252 250 246 / 0.92);
+    border-top: 1px solid var(--line);
+    backdrop-filter: blur(10px);
+  }
+  .tab {
+    min-height: 48px;
+    border: 0;
+    background: transparent;
+    border-radius: 14px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+  .tab svg { width: 20px; height: 20px; }
+  .tab[aria-selected="true"] { color: var(--accent); background: var(--accent-soft); }
+
+  /* ---------- Primitives écran ---------- */
+  .section-head { margin: 6px 0 16px; }
+  .section-head h2 { margin: 0 0 4px; font-family: var(--font-display); font-size: 23px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+  .section-head > p { margin: 0; color: var(--muted); font-size: 13px; }
+  .section-head > .eyebrow { margin: 0 0 5px; color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: 0.16em; }
+
+  .btn {
+    min-height: 46px;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    padding: 0 16px;
+    font-weight: 600;
+    font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: transform 120ms ease, background 120ms ease, border-color 120ms ease;
+  }
+  .btn svg { width: 17px; height: 17px; flex: none; }
+  .btn:active { transform: translateY(1px); }
+  .btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn--primary:hover { background: var(--accent-hover); }
+  .btn--ghost { background: transparent; border-color: transparent; color: var(--accent); }
+  .btn--small { min-height: 38px; padding: 0 12px; font-size: 13px; border-radius: 11px; }
+  .btn--block { width: 100%; }
+  .btn:disabled { opacity: 0.55; cursor: default; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+  .note-line { display: flex; align-items: flex-start; gap: 8px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+  .note-line svg { width: 14px; height: 14px; margin-top: 2px; flex: none; color: var(--muted); }
+  .stack { display: grid; gap: 12px; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .row--between { justify-content: space-between; }
+
+  /* ---------- Index ---------- */
+  .index-list { display: grid; gap: 8px; }
+  .index-item {
+    display: grid;
+    grid-template-columns: 50px 1fr auto;
+    gap: 11px;
+    align-items: center;
+    padding: 8px 10px 8px 8px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 15px;
+  }
+  .index-item img { width: 50px; height: 64px; object-fit: cover; border-radius: 9px; border: 1px solid var(--line); background: var(--surface-2); }
+  .index-item__name { font-weight: 600; font-size: 14px; line-height: 1.25; }
+  .index-item__meta { color: var(--muted); font-size: 12px; margin-top: 3px; }
+  .index-item__badge { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 10.5px; font-weight: 600; color: var(--success); background: var(--success-soft); padding: 3px 7px; border-radius: 999px; }
+  .index-item__badge svg { width: 10px; height: 10px; }
+  .index-summary {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .index-summary strong { color: var(--ink); font-weight: 600; }
+
+  /* ---------- Scanner ---------- */
+  .viewfinder {
+    position: relative;
+    aspect-ratio: 4 / 4.4;
+    border-radius: 22px;
+    overflow: hidden;
+    background: #262120;
+    margin-bottom: 14px;
+    display: grid;
+    place-items: center;
+  }
+  .viewfinder img { width: 100%; height: 100%; object-fit: cover; }
+  .viewfinder__placeholder { text-align: center; color: #cfc4b8; padding: 24px; font-size: 12.5px; max-width: 230px; }
+  .viewfinder__placeholder svg { width: 40px; height: 40px; margin: 0 auto 10px; display: block; opacity: 0.8; }
+  .viewfinder__frame {
+    position: absolute;
+    inset: 18% 16%;
+    border: 1.5px solid rgb(255 250 240 / 0.85);
+    border-radius: 16px;
+    box-shadow: 0 0 0 999px rgb(20 16 15 / 0.32);
+    pointer-events: none;
+  }
+  .viewfinder__frame::before, .viewfinder__frame::after {
+    content: "";
+    position: absolute;
+    width: 18px; height: 18px;
+    border-color: #f0d9b5;
+    border-style: solid;
+  }
+  .viewfinder__frame::before { top: -1.5px; left: -1.5px; border-width: 3px 0 0 3px; border-radius: 10px 0 0 0; }
+  .viewfinder__frame::after { bottom: -1.5px; right: -1.5px; border-width: 0 3px 3px 0; border-radius: 0 0 10px 0; }
+  .scanline {
+    position: absolute;
+    left: 16%; right: 16%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, #f3d9ab, transparent);
+    box-shadow: 0 0 14px 2px rgb(243 217 171 / 0.65);
+    animation: scan 1.25s ease-in-out infinite alternate;
+  }
+  @keyframes scan { from { top: 24%; } to { top: 70%; } }
+  .viewfinder__status {
+    position: absolute;
+    left: 12px; right: 12px; bottom: 12px;
+    background: rgb(30 25 24 / 0.78);
+    color: #f5ede1;
+    border-radius: 12px;
+    padding: 9px 12px;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    backdrop-filter: blur(8px);
+  }
+  .spinner {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    border: 2px solid rgb(245 237 225 / 0.3);
+    border-top-color: #f5ede1;
+    animation: spin 0.8s linear infinite;
+    flex: none;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .sample-title { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin: 14px 0 8px; }
+  .samples { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .sample {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: 13px;
+    padding: 4px;
+    text-align: left;
+    transition: border-color 120ms ease, transform 120ms ease;
+  }
+  .sample:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .sample img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 9px; }
+  .sample span { display: block; font-size: 10px; line-height: 1.25; color: var(--muted); padding: 5px 2px 2px; font-weight: 500; }
+  .sample--unknown { border-style: dashed; }
+
+  /* ---------- Résultat ---------- */
+  .result-hero { text-align: center; padding: 4px 0 16px; }
+  .score-ring {
+    width: 104px; height: 104px;
+    margin: 0 auto 12px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: conic-gradient(var(--success) calc(var(--score, 0) * 1%), var(--surface-2) 0);
+    position: relative;
+  }
+  .score-ring::after { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: var(--bg); }
+  .score-ring span { position: relative; z-index: 1; font-family: var(--font-display); font-weight: 600; font-size: 24px; letter-spacing: -0.02em; }
+  .score-ring small { display: block; font-family: var(--font-text); font-size: 9.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); text-align: center; margin-top: -2px; }
+  .score-ring--warn { background: conic-gradient(var(--warn) calc(var(--score, 0) * 1%), var(--surface-2) 0); }
+  .result-hero h2 { margin: 0 0 4px; font-family: var(--font-display); font-size: 23px; font-weight: 600; letter-spacing: -0.02em; }
+  .result-hero p { margin: 0; color: var(--muted); font-size: 13px; }
+
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 12px; }
+  .compare figure { margin: 0; position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: var(--surface); }
+  .compare img { width: 100%; aspect-ratio: 4 / 3.4; object-fit: cover; }
+  .compare figcaption { position: absolute; left: 7px; top: 7px; font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; background: rgb(30 25 24 / 0.72); color: #f8f2e8; border-radius: 999px; padding: 3px 7px; backdrop-filter: blur(6px); }
+  .compare figure:last-child figcaption { background: rgb(252 250 246 / 0.9); color: var(--accent); }
+
+  .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .metric { background: var(--surface); border: 1px solid var(--line); border-radius: 13px; padding: 9px 10px; }
+  .metric strong { display: block; font-family: var(--font-display); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .metric span { font-size: 10.5px; color: var(--muted); }
+
+  .fields { display: grid; gap: 9px; }
+  .field { display: grid; gap: 3px; }
+  .field label { font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+  .field input {
+    width: 100%;
+    min-height: 42px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: var(--bg);
+    padding: 8px 11px;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .stock-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 12px; border-radius: 12px; background: var(--success-soft); color: var(--success); font-size: 12.5px; font-weight: 600; margin: 12px 0; }
+  .stock-line svg { width: 16px; height: 16px; flex: none; }
+  .stock-line span { display: flex; align-items: center; gap: 7px; }
+
+  .candidates { margin-top: 12px; }
+  .candidates summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--accent); list-style: none; display: flex; align-items: center; gap: 6px; min-height: 36px; }
+  .candidates summary::-webkit-details-marker { display: none; }
+  .candidates summary svg { width: 14px; height: 14px; transition: transform 150ms ease; }
+  .candidates[open] summary svg { transform: rotate(90deg); }
+  .candidate { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 12px; }
+  .candidate strong { font-weight: 600; }
+  .candidate small { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .bar { grid-column: 1 / -1; height: 5px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+  .bar i.low { background: var(--muted); opacity: 0.55; }
+
+  .fallback-steps { display: grid; gap: 8px; margin: 12px 0; }
+  .fallback-step { display: flex; align-items: center; gap: 9px; font-size: 12px; color: var(--muted); }
+  .fallback-step svg { width: 15px; height: 15px; flex: none; color: var(--success); }
+  .fallback-step strong { color: var(--ink); font-weight: 600; }
+  .divider { display: flex; align-items: center; gap: 10px; margin: 18px 0 14px; color: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+  .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+  .success-banner { display: grid; place-items: center; text-align: center; gap: 8px; padding: 22px 8px 16px; }
+  .success-banner__icon { width: 58px; height: 58px; border-radius: 50%; background: var(--success-soft); color: var(--success); display: grid; place-items: center; }
+  .success-banner__icon svg { width: 28px; height: 28px; }
+  .success-banner h2 { margin: 4px 0 0; font-family: var(--font-display); font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+  .success-banner p { margin: 0; color: var(--muted); font-size: 13px; max-width: 270px; }
+
+  .learning-card { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 14px; background: var(--accent-soft); margin-top: 12px; }
+  .learning-card svg { width: 17px; height: 17px; color: var(--accent); flex: none; margin-top: 2px; }
+  .learning-card p { margin: 0; font-size: 12px; line-height: 1.45; color: var(--ink); }
+  .learning-card strong { color: var(--accent); }
+
+  /* ---------- Panneau explicatif ---------- */
+  .notes { display: grid; gap: 18px; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 22px 24px; }
+  .panel h2 { margin: 0 0 4px; font-family: var(--font-display); font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+  .panel > p { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+
+  .scenarios { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .scenario {
+    text-align: left;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    border-radius: 15px;
+    padding: 13px 13px 12px;
+    display: grid;
+    gap: 4px;
+    align-content: start;
+    transition: border-color 120ms ease, transform 120ms ease, background 120ms ease;
+  }
+  .scenario:hover { border-color: var(--accent); transform: translateY(-1px); background: #fffdf9; }
+  .scenario__step { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; color: var(--accent); text-transform: uppercase; }
+  .scenario strong { font-size: 13.5px; line-height: 1.3; font-weight: 600; }
+  .scenario span:last-child { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+
+  .pipeline { display: grid; gap: 0; margin-top: 4px; }
+  .pipe-step { display: grid; grid-template-columns: 30px 1fr auto; gap: 12px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); }
+  .pipe-step:first-child { border-top: 0; padding-top: 2px; }
+  .pipe-num { width: 26px; height: 26px; border-radius: 9px; background: var(--surface-2); color: var(--accent); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+  .pipe-step strong { display: block; font-size: 13.5px; font-weight: 600; }
+  .pipe-step p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+  .pipe-tag { font-size: 10.5px; font-weight: 600; color: var(--muted); background: var(--surface-2); border-radius: 999px; padding: 3px 8px; white-space: nowrap; height: fit-content; }
+  .pipe-tag--ok { background: var(--success-soft); color: var(--success); }
+  .pipe-tag--accent { background: var(--accent-soft); color: var(--accent); }
+
+  .truth { display: flex; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); margin-top: 16px; }
+  .truth svg { width: 16px; height: 16px; color: var(--muted); flex: none; margin-top: 2px; }
+  .truth p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+  .truth strong { color: var(--ink); font-weight: 600; }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 26px;
+    transform: translate(-50%, 20px);
+    background: #26201f;
+    color: #fbf7f0;
+    padding: 11px 16px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: 0 12px 30px rgb(38 32 31 / 0.3);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms ease, transform 180ms ease;
+    z-index: 50;
+    max-width: calc(100vw - 32px);
+    text-align: center;
+  }
+  .toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+
+  .footer-note { margin-top: 26px; color: var(--muted); font-size: 11.5px; display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: 1fr; gap: 30px; }
+    .stage { position: static; }
+  }
+  @media (max-width: 720px) {
+    .topbar { padding: 16px 16px 0; }
+    .topbar__tag { display: none; }
+    .page { padding: 20px 14px 48px; }
+    .hero h1 { font-size: 30px; }
+    .phone { width: 100%; background: transparent; padding: 0; border-radius: 0; box-shadow: none; }
+    .screen { height: min(720px, calc(100vh - 70px)); min-height: 560px; border-radius: 24px; border: 1px solid var(--line); box-shadow: 0 14px 34px -22px rgb(38 32 31 / 0.4); }
+    .scenarios { grid-template-columns: 1fr; }
+    .panel { padding: 18px 16px; border-radius: 18px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+    .scanline { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 3h4v5.2c0 .8.3 1.6.9 2.2l1.3 1.4c.5.5.8 1.2.8 2V20a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-6.2c0-.8.3-1.5.8-2l1.3-1.4c.6-.6.9-1.4.9-2.2V3Z"/><path d="M7.5 14.5h9"/></svg>
+    <span>VINORA</span>
+  </div>
+  <span class="topbar__tag">Maquette interactive · recherche visuelle</span>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <p class="eyebrow">Prototype · Index visuel de ta cave</p>
+    <h1>Ta cave reconnaît ses bouteilles.</h1>
+    <p>Chaque photo d’étiquette ajoutée à ta cave devient une empreinte visuelle stockée sur ton serveur. Au scan suivant, Vinora compare la photo à ton index en quelques millisecondes — sans OCR ni appel réseau — et ne bascule sur l’OCR que pour une bouteille inconnue.</p>
+  </section>
+
+  <div class="layout">
+    <section class="stage" aria-label="Aperçu interactif de l’application">
+      <div class="phone">
+        <div class="screen">
+          <header class="appbar">
+            <div class="appbar__title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 3h4v5.2c0 .8.3 1.6.9 2.2l1.3 1.4c.5.5.8 1.2.8 2V20a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-6.2c0-.8.3-1.5.8-2l1.3-1.4c.6-.6.9-1.4.9-2.2V3Z"/><path d="M7.5 14.5h9"/></svg>
+              <span id="appbar-title">Index visuel</span>
+            </div>
+            <span class="chip chip--accent" title="Tout est calculé et stocké sur ton serveur">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 7.8-7 10-4-2.2-7-5.5-7-10V6l7-3Z"/></svg>
+              IA locale
+            </span>
+          </header>
+          <div class="screen__content" id="screen" aria-live="polite"></div>
+          <nav class="tabbar" aria-label="Navigation de la maquette">
+            <button class="tab" id="tab-index" role="tab" aria-selected="true" onclick="showIndex()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/></svg>
+              Index
+            </button>
+            <button class="tab" id="tab-scanner" role="tab" aria-selected="false" onclick="showScanner()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.2"/></svg>
+              Scanner
+            </button>
+          </nav>
+        </div>
+      </div>
+    </section>
+
+    <aside class="notes">
+      <section class="panel">
+        <h2>Dérouler un scénario</h2>
+        <p>Les boutons pilotent directement l’écran à gauche. Tu peux aussi utiliser les onglets et les vignettes dans le téléphone.</p>
+        <div class="scenarios">
+          <button class="scenario" onclick="triggerIndexUpload()">
+            <span class="scenario__step">Étape 1</span>
+            <strong>Ajouter une photo à l’index</strong>
+            <span>Importe une photo depuis ton appareil : l’empreinte est calculée et stockée.</span>
+          </button>
+          <button class="scenario" onclick="playKnownSample()">
+            <span class="scenario__step">Étape 2</span>
+            <strong>Scanner une bouteille connue</strong>
+            <span>Reconnaissance immédiate, score de similarité et fiche préremplie.</span>
+          </button>
+          <button class="scenario" onclick="playUnknownSample()">
+            <span class="scenario__step">Étape 3</span>
+            <strong>Scanner une bouteille inconnue</strong>
+            <span>Score sous le seuil : repli sur OCR + grapeminds, puis mémorisation.</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Ce qui se passera dans l’application</h2>
+        <p>Le même index, branché sur le vrai modèle embarqué côté serveur.</p>
+        <div class="pipeline">
+          <div class="pipe-step">
+            <span class="pipe-num">1</span>
+            <div>
+              <strong>Photo de l’étiquette</strong>
+              <p>Redimensionnée par Sharp, comme aujourd’hui pour l’OCR et l’upload photo.</p>
+            </div>
+            <span class="pipe-tag">Sharp</span>
+          </div>
+          <div class="pipe-step">
+            <span class="pipe-num">2</span>
+            <div>
+              <strong>Empreinte visuelle 512 dimensions</strong>
+              <p>Petit modèle pré-entraîné exécuté en local sur CPU via ONNX Runtime. Aucune photo ne sort du serveur.</p>
+            </div>
+            <span class="pipe-tag pipe-tag--accent">≈ 60–120 ms</span>
+          </div>
+          <div class="pipe-step">
+            <span class="pipe-num">3</span>
+            <div>
+              <strong>Comparaison avec ton index</strong>
+              <p>Similarité cosinus entre la nouvelle empreinte et celles de ta cave, stockées dans SQLite.</p>
+            </div>
+            <span class="pipe-tag pipe-tag--ok">≈ 2 ms</span>
+          </div>
+          <div class="pipe-step">
+            <span class="pipe-num">4</span>
+            <div>
+              <strong>Décision par seuil de confiance</strong>
+              <p>Au-dessus du seuil : fiche préremplie immédiatement. En dessous : parcours actuel OCR + grapeminds, puis la bouteille est indexée à son tour.</p>
+            </div>
+            <span class="pipe-tag">Seuil 88 %</span>
+          </div>
+        </div>
+        <div class="truth">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+          <p><strong>Ce que cette maquette simule :</strong> la similarité est réellement calculée dans ton navigateur, mais avec un descripteur simplifié (grille couleur 10×10, structure + teinte) à la place du modèle neuronal. Les temps affichés sont ceux mesurés pour ce descripteur de démonstration. Les étiquettes sont générées à l’écran.</p>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <footer class="footer-note">
+    <span>VINORA · Maquette de la recherche visuelle — aucune donnée ne quitte cet appareil.</span>
+    <span>Le modèle réel (ONNX) reste à intégrer côté serveur.</span>
+  </footer>
+</main>
+
+<input type="file" id="file-input" accept="image/*" hidden>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var THRESHOLD = 0.88;
+  var EMBED_SIZE = 10;
+
+  var icon = {
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 8.5A2 2 0 0 1 6 6.5h1.6l1-1.6h6.8l1 1.6H18a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8Z"/><circle cx="12" cy="12.5" r="3.4"/></svg>',
+    image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4.5 17l4.8-4.4 3.4 3 2.6-2.3 4.2 3.8"/></svg>',
+    chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
+    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
+    spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="M18.5 16l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z"/></svg>',
+    box: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 8l8-4 8 4v8l-8 4-8-4V8Z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg>'
+  };
+
+  // ---------------------------------------------------------------------------
+  // Données de démonstration
+  // ---------------------------------------------------------------------------
+  var SEED = [
+    {
+      id: "riviere", name: "Château de la Rivière", producer: "Château de la Rivière",
+      appellation: "Fronsac", region: "Bordeaux", color: "Rouge", year: 2018,
+      from: 2022, to: 2028, qty: 3, place: "Cave › Casier A"
+    },
+    {
+      id: "amandiers", name: "Domaine des Amandiers", producer: "Domaine des Amandiers",
+      appellation: "Mâcon-Villages", region: "Bourgogne", color: "Blanc", year: 2022,
+      from: 2024, to: 2029, qty: 6, place: "Cave › Casier B"
+    },
+    {
+      id: "pins", name: "Clos des Pins", producer: "Clos des Pins",
+      appellation: "Sancerre", region: "Loire", color: "Blanc", year: 2020,
+      from: 2022, to: 2026, qty: 3, place: "Cave › Casier C"
+    },
+    {
+      id: "val", name: "Domaine du Val", producer: "Domaine du Val",
+      appellation: "Chinon", region: "Loire", color: "Rouge", year: 2020,
+      from: 2023, to: 2028, qty: 5, place: "Cave › Casier B"
+    }
+  ];
+
+  var UNKNOWN = {
+    id: "tramontane", name: "Mas de la Tramontane", producer: "Mas de la Tramontane",
+    appellation: "Corbières", region: "Languedoc", color: "Rouge", year: 2019,
+    from: 2022, to: 2028, qty: 0, place: "Cave › Casier D"
+  };
+
+  // état de la démo
+  var state = {
+    view: "index",
+    bottles: [],
+    index: [],          // { bottleId, vector, photo }
+    scan: null,         // { sampleId, photo, vector }
+    metrics: null,
+    result: null,       // { kind: 'match' | 'fallback', top: [...], bottle }
+    pendingUpload: null // { photo, vector, embedMs, name }
+  };
+
+  // ---------------------------------------------------------------------------
+  // Génération des visuels d'étiquettes (aucune image externe)
+  // ---------------------------------------------------------------------------
+  function makeCanvas(w, h) {
+    var c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    return c;
+  }
+
+  function fitText(ctx, text, maxWidth, startSize, family, weight, style) {
+    var size = startSize;
+    do {
+      ctx.font = (style ? style + " " : "") + (weight || 600) + " " + size + "px " + family;
+      if (ctx.measureText(text).width <= maxWidth) break;
+      size -= 1;
+    } while (size > 9);
+    return size;
+  }
+
+  function centered(ctx, text, x, y, maxWidth, startSize, family, weight, style, spacing) {
+    var size = fitText(ctx, text, maxWidth, startSize, family, weight, style);
+    ctx.font = (style ? style + " " : "") + (weight || 600) + " " + size + "px " + family;
+    if (spacing && "letterSpacing" in ctx) ctx.letterSpacing = spacing + "px";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, x, y);
+    if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+  }
+
+  function drawLabelArt(ctx, bottle, w, h) {
+    var serif = "Georgia, 'Times New Roman', serif";
+    var sans = "'Inter Tight', 'Segoe UI', system-ui, sans-serif";
+    ctx.save();
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, w, h);
+
+    if (bottle.id === "riviere") {
+      ctx.fillStyle = "#f1e6d2"; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "#8a3b3b"; ctx.lineWidth = 2; ctx.strokeRect(w * 0.07, h * 0.06, w * 0.86, h * 0.88);
+      ctx.strokeStyle = "#b08a4f"; ctx.lineWidth = 1; ctx.strokeRect(w * 0.09, h * 0.08, w * 0.82, h * 0.84);
+      ctx.fillStyle = "#8a3b3b";
+      centered(ctx, "CHÂTEAU", w / 2, h * 0.22, w * 0.68, 16, serif, 600, "", 4);
+      centered(ctx, "DE LA", w / 2, h * 0.28, w * 0.68, 11, serif, 400, "italic", 2);
+      ctx.fillStyle = "#5a1a26";
+      centered(ctx, "RIVIÈRE", w / 2, h * 0.39, w * 0.7, 34, serif, 600, "", 3);
+      ctx.strokeStyle = "#b08a4f"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(w * 0.3, h * 0.48); ctx.lineTo(w * 0.7, h * 0.48); ctx.stroke();
+      ctx.fillStyle = "#5a1a26";
+      centered(ctx, "FRONSAC", w / 2, h * 0.57, w * 0.62, 17, serif, 400, "", 3);
+      centered(ctx, "APPELLATION FRONSAC CONTRÔLÉE", w / 2, h * 0.64, w * 0.74, 7.5, sans, 500, "", 0.5);
+      centered(ctx, "2018", w / 2, h * 0.79, w * 0.4, 26, serif, 400, "", 3);
+    } else if (bottle.id === "amandiers") {
+      ctx.fillStyle = "#e6ecdd"; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#7c9270"; ctx.fillRect(w * 0.1, h * 0.1, w * 0.022, h * 0.8);
+      ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillStyle = "#2f442e";
+      var x0 = w * 0.19;
+      centeredLeft(ctx, "DOMAINE", x0, h * 0.2, w * 0.68, 12, sans, 600, 2);
+      centeredLeft(ctx, "des", x0, h * 0.27, w * 0.68, 13, serif, 400, 0, "italic");
+      centeredLeft(ctx, "AMANDIERS", x0, h * 0.37, w * 0.7, 28, serif, 600, 1.5);
+      ctx.strokeStyle = "#7c9270"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x0, h * 0.47); ctx.lineTo(w * 0.86, h * 0.47); ctx.stroke();
+      centeredLeft(ctx, "MÂCON-VILLAGES", x0, h * 0.56, w * 0.68, 15, sans, 600, 1.5);
+      centeredLeft(ctx, "2022", x0, h * 0.8, w * 0.4, 28, serif, 400, 2);
+      centeredLeft(ctx, "MIS EN BOUTEILLE AU DOMAINE", x0, h * 0.88, w * 0.7, 7, sans, 500, 0.5);
+    } else if (bottle.id === "pins") {
+      ctx.fillStyle = "#f6f3ec"; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "#1e3550"; ctx.lineWidth = 3; ctx.strokeRect(w * 0.08, h * 0.07, w * 0.84, h * 0.86);
+      ctx.lineWidth = 1; ctx.strokeRect(w * 0.11, h * 0.1, w * 0.78, h * 0.8);
+      ctx.fillStyle = "#1e3550";
+      centered(ctx, "CLOS", w / 2, h * 0.2, w * 0.6, 15, serif, 400, "", 3);
+      centered(ctx, "DES PINS", w / 2, h * 0.31, w * 0.7, 34, serif, 600, "", 2);
+      ctx.fillStyle = "#1e3550";
+      centered(ctx, "SANCERRE", w / 2, h * 0.52, w * 0.64, 19, serif, 400, "", 4);
+      ctx.beginPath(); ctx.moveTo(w * 0.35, h * 0.61); ctx.lineTo(w * 0.65, h * 0.61); ctx.stroke();
+      centered(ctx, "2020", w / 2, h * 0.73, w * 0.4, 24, serif, 400, "", 3);
+      centered(ctx, "LOIRE", w / 2, h * 0.83, w * 0.4, 9, sans, 600, "", 2);
+    } else if (bottle.id === "val") {
+      ctx.fillStyle = "#e7d0b0"; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#9b4a2c"; ctx.fillRect(0, h * 0.14, w, h * 0.075);
+      ctx.fillRect(0, h * 0.785, w, h * 0.075);
+      ctx.fillStyle = "#4a2517";
+      centered(ctx, "DOMAINE", w / 2, h * 0.3, w * 0.6, 12, sans, 700, "", 3);
+      centered(ctx, "DU VAL", w / 2, h * 0.41, w * 0.68, 36, serif, 600, "", 2);
+      centered(ctx, "CHINON", w / 2, h * 0.55, w * 0.6, 18, serif, 400, "", 4);
+      ctx.beginPath(); ctx.arc(w / 2, h * 0.665, w * 0.075, 0, Math.PI * 2); ctx.strokeStyle = "#4a2517"; ctx.lineWidth = 1.2; ctx.stroke();
+      centered(ctx, "2020", w / 2, h * 0.665, w * 0.3, 13, serif, 600, "", 1);
+      centered(ctx, "CABERNET FRANC", w / 2, h * 0.915, w * 0.6, 8, sans, 600, "", 1.5);
+    } else {
+      // Mas de la Tramontane — étiquette sombre
+      ctx.fillStyle = "#1d1b1a"; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "#c9a25f"; ctx.lineWidth = 1.5; ctx.strokeRect(w * 0.075, h * 0.065, w * 0.85, h * 0.87);
+      ctx.fillStyle = "#d9b56c";
+      centered(ctx, "MAS DE LA", w / 2, h * 0.22, w * 0.62, 13, serif, 400, "", 4);
+      centered(ctx, "TRAMONTANE", w / 2, h * 0.33, w * 0.76, 27, serif, 600, "", 1.5);
+      centered(ctx, "CORBIÈRES", w / 2, h * 0.54, w * 0.62, 16, serif, 400, "", 4);
+      ctx.strokeStyle = "#c9a25f"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(w * 0.36, h * 0.625); ctx.lineTo(w * 0.64, h * 0.625); ctx.stroke();
+      centered(ctx, "2019", w / 2, h * 0.74, w * 0.36, 24, serif, 400, "", 3);
+      centered(ctx, "VIN ROUGE", w / 2, h * 0.87, w * 0.4, 8, sans, 600, "", 2);
+    }
+    ctx.restore();
+  }
+
+  function centeredLeft(ctx, text, x, y, maxWidth, startSize, family, weight, spacing, style) {
+    var size = fitText(ctx, text, maxWidth, startSize, family, weight, style);
+    ctx.font = (style ? style + " " : "") + (weight || 600) + " " + size + "px " + family;
+    if ("letterSpacing" in ctx) ctx.letterSpacing = (spacing || 0) + "px";
+    ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    ctx.fillText(text, x, y);
+    if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+  }
+
+  function drawLabelArtOn(ctx, bottle, w, h) {
+    // Dessine l'étiquette dans son repère de base 232×340 puis met à l'échelle,
+    // pour que toutes les versions gardent exactement les mêmes proportions.
+    var wrapper = makeCanvas(w, h);
+    var wctx = wrapper.getContext("2d");
+    wctx.scale(w / 232, h / 340);
+    drawLabelArt(wctx, bottle, 232, 340);
+    ctx.drawImage(wrapper, 0, 0);
+  }
+
+  // Photo de bouteille : « clean » pour l'index (de face, lumière douce),
+  // ou « prise au téléphone » (légère rotation, lumière inégale, autre cadrage).
+  function renderPhoto(bottle, variant, clean) {
+    var c = makeCanvas(360, 440);
+    var ctx = c.getContext("2d");
+    var bg = ctx.createLinearGradient(0, 0, 360, 440);
+    if (clean) { bg.addColorStop(0, "#ddd2c3"); bg.addColorStop(1, "#bfb09d"); }
+    else if (variant % 2 === 0) { bg.addColorStop(0, "#5f5045"); bg.addColorStop(1, "#3a312b"); }
+    else { bg.addColorStop(0, "#8a7a65"); bg.addColorStop(1, "#574b3f"); }
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, 360, 440);
+
+    // silhouette de bouteille
+    ctx.save();
+    ctx.fillStyle = clean ? "#3a4436" : (variant % 2 === 0 ? "#2b3a2a" : "#3d2520");
+    roundRect(ctx, 150, 12, 60, 120, 22); ctx.fill();
+    roundRect(ctx, 92, 118, 176, 330, 42); ctx.fill();
+    ctx.restore();
+
+    var angle = clean ? 0 : (variant % 2 === 0 ? -1 : 1) * (0.008 + (variant % 3) * 0.003);
+    var dx = clean ? 0 : (variant % 2 === 0 ? 2 : -2);
+    var dy = clean ? 0 : (variant % 2 === 0 ? -2 : 2);
+    ctx.save();
+    ctx.translate(180 + dx, 252 + dy);
+    ctx.rotate(angle);
+    ctx.scale(clean ? 1 : 1.015 + (variant % 3) * 0.008, clean ? 1 : 1.015);
+    ctx.shadowColor = clean ? "rgba(40, 28, 22, 0.28)" : "rgba(0,0,0,0.35)";
+    ctx.shadowBlur = clean ? 14 : 18; ctx.shadowOffsetY = clean ? 6 : 8;
+    ctx.fillStyle = "#f2ebdf";
+    ctx.fillRect(-84, -110, 168, 220);
+    ctx.shadowColor = "transparent";
+    drawLabelArtOn(ctx, bottle, 168, 220);
+    ctx.restore();
+
+    // éclairage / reflet
+    var glare = ctx.createLinearGradient(0, 0, 360, 440);
+    if (clean) {
+      glare.addColorStop(0, "rgba(255,255,255,0.06)");
+      glare.addColorStop(0.5, "rgba(255,255,255,0)");
+      glare.addColorStop(1, "rgba(40,25,20,0.08)");
+    } else {
+      glare.addColorStop(0, "rgba(255, 245, 225, 0.16)");
+      glare.addColorStop(0.4, "rgba(255, 245, 225, 0)");
+      glare.addColorStop(0.75, "rgba(20, 12, 8, 0.10)");
+      glare.addColorStop(1, "rgba(20, 12, 8, 0.26)");
+    }
+    ctx.fillStyle = glare; ctx.fillRect(0, 0, 360, 440);
+    if (!clean) {
+      ctx.fillStyle = "rgba(255,255,255,0.08)";
+      ctx.beginPath(); ctx.ellipse(80, 120, 90, 30, -0.5, 0, Math.PI * 2); ctx.fill();
+    }
+    return c.toDataURL("image/jpeg", clean ? 0.86 : 0.8);
+  }
+
+  // Photo « propre » utilisée pour l'index
+  function renderIndexPhoto(bottle) {
+    return renderPhoto(bottle, 0, true);
+  }
+
+  // Photo « prise au téléphone »
+  function renderScanPhoto(bottle, variant) {
+    return renderPhoto(bottle, variant, false);
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Descripteur visuel simplifié (démo navigateur)
+  // ---------------------------------------------------------------------------
+  function computeEmbedding(source) {
+    var c = makeCanvas(EMBED_SIZE, EMBED_SIZE);
+    var ctx = c.getContext("2d", { willReadFrequently: true });
+    // recadrage centré sur la zone d'étiquette pour limiter l'effet du fond
+    // et du cadrage entre deux photos
+    var sw = source.width, sh = source.height;
+    var cw = sw * 0.46, ch = sh * 0.5;
+    var sx = (sw - cw) / 2, sy = sh * 0.573 - ch / 2;
+    ctx.drawImage(source, sx, sy, cw, ch, 0, 0, EMBED_SIZE, EMBED_SIZE);
+    var data = ctx.getImageData(0, 0, EMBED_SIZE, EMBED_SIZE).data;
+    var n = EMBED_SIZE * EMBED_SIZE;
+    var vec = new Float32Array(n * 3);   // couleur centrée (structure)
+    var raw = new Float32Array(n * 3);   // couleur absolue (évite de confondre une étiquette sombre et une claire)
+    var sum = [0, 0, 0];
+    var i, p;
+    for (i = 0; i < n; i++) {
+      p = i * 4;
+      var r = data[p] / 255, g = data[p + 1] / 255, b = data[p + 2] / 255;
+      vec[i] = r; vec[n + i] = g; vec[2 * n + i] = b;
+      raw[i * 3] = r; raw[i * 3 + 1] = g; raw[i * 3 + 2] = b;
+      sum[0] += r; sum[1] += g; sum[2] += b;
+    }
+    var mr = sum[0] / n, mg = sum[1] / n, mb = sum[2] / n;
+    var norm = 0, rawNorm = 0;
+    for (i = 0; i < n; i++) {
+      vec[i] -= mr; vec[n + i] -= mg; vec[2 * n + i] -= mb;
+      norm += vec[i] * vec[i] + vec[n + i] * vec[n + i] + vec[2 * n + i] * vec[2 * n + i];
+      rawNorm += raw[i * 3] * raw[i * 3] + raw[i * 3 + 1] * raw[i * 3 + 1] + raw[i * 3 + 2] * raw[i * 3 + 2];
+    }
+    norm = Math.sqrt(norm) || 1;
+    rawNorm = Math.sqrt(rawNorm) || 1;
+    for (i = 0; i < vec.length; i++) vec[i] /= norm;
+    for (i = 0; i < raw.length; i++) raw[i] /= rawNorm;
+    var combined = new Float32Array(vec.length * 2);
+    combined.set(vec, 0);
+    combined.set(raw, vec.length);
+    return combined;
+  }
+
+  function cosine(a, b) {
+    var half = a.length / 2;
+    var structure = 0, color = 0;
+    for (var i = 0; i < half; i++) structure += a[i] * b[i];
+    for (var j = half; j < a.length; j++) color += a[j] * b[j];
+    return structure * Math.max(0, color);
+  }
+
+  function imageFromDataUrl(url) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { reject(new Error("Image illisible")); };
+      img.src = url;
+    });
+  }
+
+  function fileToSquareCanvas(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error("Lecture du fichier impossible")); };
+      reader.onload = function () {
+        imageFromDataUrl(String(reader.result)).then(function (img) {
+          var c = makeCanvas(360, 440);
+          var ctx = c.getContext("2d");
+          ctx.fillStyle = "#2a2320"; ctx.fillRect(0, 0, 360, 440);
+          var scale = Math.max(360 / img.width, 440 / img.height);
+          var sw = 360 / scale, sh = 440 / scale;
+          ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, 360, 440);
+          resolve({ canvas: c, dataUrl: c.toDataURL("image/jpeg", 0.84) });
+        }).catch(reject);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Initialisation
+  // ---------------------------------------------------------------------------
+  function addBottleToIndex(bottle, photo, vector) {
+    state.bottles.push(bottle);
+    state.index.push({ bottleId: bottle.id, vector: vector, photo: photo });
+  }
+
+  function seedDemo() {
+    state.bottles = [];
+    state.index = [];
+    SEED.forEach(function (b, idx) {
+      var bottle = Object.assign({}, b);
+      var url = renderIndexPhoto(bottle);
+      state.pendingInit = state.pendingInit || [];
+      state.bottles.push(bottle);
+      state.pendingInit.push({ bottleId: bottle.id, photo: url, variant: idx });
+    });
+  }
+
+  function finishSeed() {
+    return Promise.all(state.pendingInit.map(function (item) {
+      return imageFromDataUrl(item.photo).then(function (img) {
+        state.index.push({ bottleId: item.bottleId, vector: computeEmbedding(img), photo: item.photo });
+      });
+    })).then(function () {
+      state.pendingInit = [];
+      // photos de scan prêtes pour les vignettes
+      state.scanSamples = {};
+      var variantMap = { riviere: 0, pins: 1, val: 2 };
+      Object.keys(variantMap).forEach(function (id) {
+        var bottle = state.bottles.find(function (b) { return b.id === id; });
+        state.scanSamples[id] = n(id, renderScanPhoto(bottle, variantMap[id]));
+      });
+      state.scanSamples.tramontane = n(UNKNOWN.id, renderScanPhoto(UNKNOWN, 1));
+      BOOTED = true;
+      showIndex();
+    });
+  }
+
+  function n(id, url) { return { sampleId: id, photo: url }; }
+
+  // ---------------------------------------------------------------------------
+  // Utilitaires DOM
+  // ---------------------------------------------------------------------------
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
+  var screenEl, titleEl, toastEl, toastTimer;
+  var BOOTED = false;
+
+  function toast(message) {
+    if (!toastEl) toastEl = document.getElementById("toast");
+    toastEl.textContent = message;
+    toastEl.classList.add("is-visible");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove("is-visible"); }, 2600);
+  }
+
+  function setTabs(active) {
+    document.getElementById("tab-index").setAttribute("aria-selected", active === "index" ? "true" : "false");
+    document.getElementById("tab-scanner").setAttribute("aria-selected", active === "scanner" ? "true" : "false");
+  }
+
+  function setTitle(text) {
+    if (!titleEl) titleEl = document.getElementById("appbar-title");
+    titleEl.textContent = text;
+  }
+
+  function mount(html, title, tab) {
+    if (!screenEl) screenEl = document.getElementById("screen");
+    screenEl.innerHTML = html;
+    screenEl.scrollTop = 0;
+    setTitle(title);
+    setTabs(tab);
+  }
+
+  function bottleById(id) {
+    return state.bottles.find(function (b) { return b.id === id; });
+  }
+
+  function fmtMs(ms) { return (ms < 10 ? ms.toFixed(1) : String(Math.round(ms))) + " ms"; }
+
+  // ---------------------------------------------------------------------------
+  // Écran : Index
+  // ---------------------------------------------------------------------------
+  function showIndex() {
+    state.view = "index";
+    renderIndex();
+  }
+
+  function renderIndex() {
+    if (!BOOTED) return;
+    var photosCount = state.index.length;
+    var items = state.index.map(function (entry) {
+      var b = bottleById(entry.bottleId);
+      if (!b) return "";
+      return '<article class="index-item">' +
+        '<img src="' + entry.photo + '" alt="Étiquette de ' + esc(b.name) + '">' +
+        '<div><div class="index-item__name">' + esc(b.name) + '</div>' +
+        '<div class="index-item__meta">' + esc(b.appellation) + " · " + (b.year || "Sans millésime") + (b.color ? " · " + esc(b.color) : "") + '</div>' +
+        '<span class="index-item__badge">' + icon.check + 'Empreinte indexée</span></div>' +
+        '<span class="chip">512-D</span>' +
+        '</article>';
+    }).join("");
+
+    var html = '<div class="section-head">' +
+      '<p class="eyebrow">Ma cave · index visuel</p>' +
+      '<h2>Les étiquettes de ta cave</h2>' +
+      '<p>Une empreinte par photo, stockée sur ton serveur. Plus l’index grandit, plus le scan est rapide.</p>' +
+      '</div>' +
+      '<div class="index-summary">' +
+        '<span><strong>' + state.bottles.length + '</strong> bouteille' + (state.bottles.length > 1 ? 's' : '') + ' référencée' + (state.bottles.length > 1 ? 's' : '') + '</span>' +
+        '<span><strong>' + photosCount + '</strong> empreinte' + (photosCount > 1 ? 's' : '') + ' · ~2 Ko chacune</span>' +
+      '</div>' +
+      '<div class="index-list">' + items + '</div>' +
+      '<div class="stack" style="margin-top:14px">' +
+        '<button class="btn btn--primary btn--block" onclick="triggerIndexUpload()">' + icon.plus + 'Ajouter une photo à l’index</button>' +
+        '<button class="btn btn--ghost btn--block" onclick="showScanner()">' + icon.camera + 'Passer au scanner</button>' +
+      '</div>' +
+      '<p class="note-line" style="margin-top:14px">' + icon.info + '<span>Dans l’application, l’index se remplit automatiquement à chaque photo d’étiquette jointe à une bouteille — aucune étape séparée.</span></p>';
+
+    mount(html, "Index visuel", "index");
+  }
+
+  function triggerIndexUpload() {
+    state.uploadMode = "index";
+    var input = document.getElementById("file-input");
+    input.value = "";
+    input.click();
+  }
+
+  function handleIndexUpload(file) {
+    fileToSquareCanvas(file).then(function (result) {
+      var started = performance.now();
+      var vector = computeEmbedding(result.canvas);
+      var embedMs = performance.now() - started;
+      state.pendingUpload = {
+        photo: result.dataUrl,
+        vector: vector,
+        embedMs: embedMs,
+        name: "Bouteille importée"
+      };
+      renderNewIndex();
+    }).catch(function () { toast("Impossible de lire cette image."); });
+  }
+
+  function renderNewIndex() {
+    var p = state.pendingUpload;
+    if (!p) { showIndex(); return; }
+    var html = '<div class="section-head">' +
+      '<p class="eyebrow">Nouvelle empreinte</p>' +
+      '<h2>Enregistrer dans l’index</h2>' +
+      '<p>L’empreinte a été calculée en ' + fmtMs(p.embedMs) + ' dans le navigateur.</p>' +
+      '</div>' +
+      '<div class="compare">' +
+        '<figure><img src="' + p.photo + '" alt="Photo importée"><figcaption>Ta photo</figcaption></figure>' +
+        '<figure class="card" style="display:grid;place-items:center;text-align:center;padding:14px"><div><div class="score-ring" style="--score:100;width:84px;height:84px"><span style="font-size:18px">512-D</span></div><p class="note-line" style="justify-content:center;margin-top:6px"><span>Vecteur normalisé prêt</span></p></div></figure>' +
+      '</div>' +
+      '<div class="card stack">' +
+        '<div class="field"><label for="new-name">Nom de la bouteille</label><input id="new-name" value="' + esc(p.name) + '" maxlength="80"></div>' +
+        '<button class="btn btn--primary btn--block" onclick="saveNewIndex()">' + icon.check + 'Enregistrer dans l’index</button>' +
+        '<button class="btn btn--ghost btn--block" onclick="cancelNewIndex()">Annuler</button>' +
+      '</div>' +
+      '<p class="note-line" style="margin-top:12px">' + icon.info + '<span>Tu pourras compléter appellation, millésime et fenêtre de garde sur la fiche, comme aujourd’hui.</span></p>';
+    mount(html, "Index visuel", "index");
+  }
+
+  function saveNewIndex() {
+    var p = state.pendingUpload;
+    if (!p) return;
+    var input = document.getElementById("new-name");
+    var name = (input && input.value.trim()) || "Bouteille importée";
+    var id = "upload-" + Date.now();
+    var bottle = {
+      id: id, name: name, producer: "À compléter", appellation: "À compléter",
+      region: "", color: "", year: null, from: null, to: null, qty: 1, place: "Cave › À placer"
+    };
+    state.bottles.push(bottle);
+    state.index.push({ bottleId: id, vector: p.vector, photo: p.photo });
+    state.pendingUpload = null;
+    showIndex();
+    toast("Empreinte enregistrée (" + fmtMs(p.embedMs) + ") — cette bouteille est maintenant reconnaissable.");
+  }
+
+  function cancelNewIndex() {
+    state.pendingUpload = null;
+    showIndex();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Écran : Scanner
+  // ---------------------------------------------------------------------------
+  function showScanner() {
+    state.view = "scanner";
+    renderScanner();
+  }
+
+  function sampleTiles() {
+    var known = SEED.filter(function (b) { return state.scanSamples && state.scanSamples[b.id]; });
+    var html = known.map(function (b) {
+      return '<button class="sample" onclick="runScan(\'' + b.id + '\')" title="Scanner ' + esc(b.name) + '">' +
+        '<img src="' + state.scanSamples[b.id].photo + '" alt="Photo de scan de ' + esc(b.name) + '">' +
+        '<span>' + esc(b.name.split(" ").slice(0, 2).join(" ")) + '</span></button>';
+    }).join("");
+    if (state.scanSamples && state.scanSamples.tramontane) {
+      html += '<button class="sample sample--unknown" onclick="runScan(\'tramontane\')" title="Scanner une bouteille inconnue">' +
+        '<img src="' + state.scanSamples.tramontane.photo + '" alt="Étiquette inconnue">' +
+        '<span>Inconnue</span></button>';
+    }
+    return html;
+  }
+
+  function renderScanner(status) {
+    var html = '<div class="section-head">' +
+      '<p class="eyebrow">Ajouter à la cave</p>' +
+      '<h2>Scanner une étiquette</h2>' +
+      '<p>Choisis une photo de bouteille pour lancer la reconnaissance visuelle.</p>' +
+      '</div>' +
+      '<div class="viewfinder">' +
+        '<div class="viewfinder__placeholder">' + icon.camera + 'La photo choisie s’affiche ici, comme dans le viseur de l’app.</div>' +
+        '<div class="viewfinder__frame"></div>' +
+      '</div>' +
+      '<div class="sample-title">Photos de démonstration</div>' +
+      '<div class="samples">' + sampleTiles() + '</div>' +
+      '<div class="stack" style="margin-top:14px">' +
+        '<button class="btn btn--block" onclick="triggerScanUpload()">' + icon.image + 'Importer une photo</button>' +
+      '</div>' +
+      '<p class="note-line" style="margin-top:14px">' + icon.info + '<span>3 photos correspondent à des bouteilles de l’index, 1 est une bouteille inconnue. Tu peux aussi importer ta propre photo après l’avoir ajoutée à l’index.</span></p>';
+    mount(html, "Scanner", "scanner");
+  }
+
+  function triggerScanUpload() {
+    state.uploadMode = "scan";
+    var input = document.getElementById("file-input");
+    input.value = "";
+    input.click();
+  }
+
+  function handleScanUpload(file) {
+    fileToSquareCanvas(file).then(function (result) {
+      state.scan = { sampleId: "upload", photo: result.dataUrl };
+      renderScanning("Analyse de ta photo…");
+      setTimeout(finishScan, 850);
+    }).catch(function () { toast("Impossible de lire cette image."); });
+  }
+
+  function runScan(sampleId) {
+    var sample = state.scanSamples && state.scanSamples[sampleId];
+    if (!sample) return;
+    state.scan = { sampleId: sampleId, photo: sample.photo };
+    renderScanning(sampleId === "tramontane" ? "Analyse de l’étiquette…" : "Analyse de l’étiquette…");
+    setTimeout(finishScan, 900);
+  }
+
+  function renderScanning(status) {
+    var html = '<div class="section-head">' +
+      '<p class="eyebrow">Scanner</p>' +
+      '<h2>Reconnaissance en cours</h2>' +
+      '<p>Comparaison de la photo avec ton index visuel…</p>' +
+      '</div>' +
+      '<div class="viewfinder">' +
+        (state.scan ? '<img src="' + state.scan.photo + '" alt="Photo en cours d’analyse">' : '') +
+        '<div class="viewfinder__frame"></div>' +
+        '<div class="scanline"></div>' +
+        '<div class="viewfinder__status"><span class="spinner"></span>' + esc(status) + '</div>' +
+      '</div>';
+    mount(html, "Scanner", "scanner");
+  }
+
+  function finishScan() {
+    var t0 = performance.now();
+    // prépare la source de l'image scannée
+    imageFromDataUrl(state.scan.photo).then(function (img) {
+      var eStart = performance.now();
+      var vector = computeEmbedding(img);
+      var embedMs = performance.now() - eStart;
+      state.scan.vector = vector;
+
+      var sStart = performance.now();
+      var scores = state.index.map(function (entry) {
+        return { entry: entry, score: cosine(vector, entry.vector) };
+      });
+      scores.sort(function (a, b) { return b.score - a.score; });
+      var searchMs = performance.now() - sStart;
+
+      // dédoublonne par bouteille (plusieurs photos peuvent pointer vers le même vin)
+      var bestByBottle = [];
+      var seen = {};
+      scores.forEach(function (s) {
+        if (seen[s.entry.bottleId]) return;
+        seen[s.entry.bottleId] = true;
+        bestByBottle.push(s);
+      });
+      var top = bestByBottle.slice(0, 3);
+      state.metrics = { embedMs: embedMs, searchMs: searchMs, totalMs: performance.now() - t0, count: state.index.length };
+
+      var best = top[0];
+      if (best && best.score >= THRESHOLD) {
+        state.result = { kind: "match", top: top, bottleId: best.entry.bottleId, score: best.score };
+        renderMatch();
+      } else {
+        state.result = { kind: "fallback", top: top, score: best ? best.score : 0 };
+        renderFallback();
+      }
+    }).catch(function () { toast("Analyse impossible."); });
+  }
+
+  function candidateBars(top) {
+    return top.map(function (c) {
+      var b = bottleById(c.entry.bottleId);
+      if (!b) return "";
+      var pct = Math.max(0, Math.min(100, Math.round(c.score * 100)));
+      var low = c.score < THRESHOLD;
+      return '<div class="candidate"><strong>' + esc(b.name) + '</strong><small>' + pct + ' %' + (low ? ' · sous le seuil' : '') + '</small>' +
+        '<div class="bar"><i class="' + (low ? 'low' : '') + '" style="width:' + pct + '%"></i></div></div>';
+    }).join("");
+  }
+
+  // ---------------------------------------------------------------------------
+  // Écran : correspondance trouvée
+  // ---------------------------------------------------------------------------
+  function renderMatch() {
+    var r = state.result;
+    var b = bottleById(r.bottleId);
+    var m = state.metrics;
+    var pct = Math.min(99.9, r.score * 100).toFixed(1).replace(".", ",");
+    var knownSample = state.scan.sampleId !== "upload";
+    var scanPhoto = state.scan.photo;
+    var refPhoto = (state.index.find(function (e) { return e.bottleId === b.id; }) || {}).photo || "";
+
+    var html = '<div class="result-hero">' +
+        '<div class="score-ring" style="--score:' + Math.round(r.score * 100) + '"><span>' + pct + '<small>% similarité</small></span></div>' +
+        '<h2>Bouteille reconnue</h2>' +
+        '<p>' + esc(b.name) + ' est déjà dans ta cave.</p>' +
+      '</div>' +
+      '<div class="compare">' +
+        '<figure><img src="' + scanPhoto + '" alt="Photo scannée"><figcaption>Photo scannée</figcaption></figure>' +
+        '<figure><img src="' + refPhoto + '" alt="Photo de l’index"><figcaption>Ton index</figcaption></figure>' +
+      '</div>' +
+      '<div class="metrics">' +
+        '<div class="metric"><strong>' + fmtMs(m.embedMs) + '</strong><span>Empreinte</span></div>' +
+        '<div class="metric"><strong>' + fmtMs(m.searchMs) + '</strong><span>Recherche</span></div>' +
+        '<div class="metric"><strong>0</strong><span>Appel réseau</span></div>' +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="fields">' +
+          '<div class="field"><label for="m-name">Vin</label><input id="m-name" value="' + esc(b.name) + '"></div>' +
+          '<div class="field-row">' +
+            '<div class="field"><label for="m-app">Appellation</label><input id="m-app" value="' + esc(b.appellation) + '"></div>' +
+            '<div class="field"><label for="m-year">Millésime</label><input id="m-year" value="' + (b.year || "") + '"></div>' +
+          '</div>' +
+          '<div class="field-row">' +
+            '<div class="field"><label for="m-from">À boire dès</label><input id="m-from" value="' + (b.from || "") + '"></div>' +
+            '<div class="field"><label for="m-to">Jusqu’à</label><input id="m-to" value="' + (b.to || "") + '"></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="stock-line" id="match-stock"><span>' + icon.box + '<span id="match-stock-text">' + b.qty + ' bouteille' + (b.qty > 1 ? 's' : '') + ' en stock</span></span><span>' + esc(b.place) + '</span></div>' +
+        '<div class="stack">' +
+          '<button class="btn btn--primary btn--block" onclick="addLot()">' + icon.plus + 'Ajouter un lot (+1)</button>' +
+          '<button class="btn btn--block" onclick="toast(\'Fiche prête à ouvrir — maquette.\')">Ouvrir la fiche</button>' +
+        '</div>' +
+        '<details class="candidates">' +
+          '<summary>' + icon.chevron + 'Voir les 3 meilleurs candidats</summary>' +
+          candidateBars(r.top) +
+        '</details>' +
+      '</div>' +
+      '<div class="learning-card">' + icon.spark +
+        '<p><strong>L’index apprend :</strong> cette nouvelle photo (autre angle, autre lumière) est associée à ' + esc(b.name) + ' pour renforcer la reconnaissance lors des prochains scans.</p>' +
+      '</div>' +
+      '<button class="btn btn--ghost btn--block" style="margin-top:12px" onclick="showScanner()">Scanner une autre bouteille</button>';
+
+    mount(html, "Scanner", "scanner");
+
+    // mémorise la photo de scan comme exemple supplémentaire de la même bouteille
+    if (knownSample && !r.learned) {
+      r.learned = true;
+      state.index.push({ bottleId: b.id, vector: state.scan.vector, photo: scanPhoto });
+    }
+  }
+
+  function addLot() {
+    var r = state.result;
+    var b = bottleById(r.bottleId);
+    if (!b) return;
+    b.qty += 1;
+    var text = document.getElementById("match-stock-text");
+    if (text) text.textContent = b.qty + " bouteilles en stock";
+    toast("Lot ajouté — " + b.qty + " bouteille" + (b.qty > 1 ? "s" : "") + " en stock.");
+  }
+
+  // ---------------------------------------------------------------------------
+  // Écran : bouteille inconnue → repli OCR + mémorisation
+  // ---------------------------------------------------------------------------
+  function renderFallback() {
+    var r = state.result;
+    var m = state.metrics;
+    var bestPct = Math.round((r.score || 0) * 100);
+    var knownSample = state.scan.sampleId !== "upload";
+
+    var html = '<div class="result-hero">' +
+        '<div class="score-ring score-ring--warn" style="--score:' + bestPct + '"><span>' + bestPct + '<small>% max</small></span></div>' +
+        '<h2>Aucune correspondance fiable</h2>' +
+        '<p>Meilleur score : ' + bestPct + ' %, sous le seuil de confiance de 88 %. Aucune bouteille d’autre vin n’est proposée.</p>' +
+      '</div>' +
+      '<div class="card">' +
+        '<details class="candidates" open>' +
+          '<summary>' + icon.chevron + 'Scores face à ton index</summary>' +
+          candidateBars(r.top) +
+        '</details>' +
+      '</div>' +
+      '<div class="divider">Repli automatique</div>' +
+      '<div class="card">' +
+        '<div class="fallback-steps">' +
+          '<div class="fallback-step">' + icon.check + '<span><strong>OCR de l’étiquette</strong> · Tesseract serveur</span></div>' +
+          '<div class="fallback-step">' + icon.check + '<span><strong>Recherche catalogue</strong> · grapeminds · ' + (knownSample ? '« Mas de la Tramontane »' : 'd’après le texte reconnu') + '</span></div>' +
+        '</div>' +
+        '<div class="fields">' +
+          '<div class="field"><label for="f-name">Vin</label><input id="f-name" value="' + esc(UNKNOWN.name) + '"></div>' +
+          '<div class="field-row">' +
+            '<div class="field"><label for="f-app">Appellation</label><input id="f-app" value="' + esc(UNKNOWN.appellation) + '"></div>' +
+            '<div class="field"><label for="f-year">Millésime</label><input id="f-year" value="' + UNKNOWN.year + '"></div>' +
+          '</div>' +
+          '<div class="field-row">' +
+            '<div class="field"><label for="f-from">À boire dès</label><input id="f-from" value="' + UNKNOWN.from + '"></div>' +
+            '<div class="field"><label for="f-to">Jusqu’à</label><input id="f-to" value="' + UNKNOWN.to + '"></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="stack" style="margin-top:14px">' +
+          '<button class="btn btn--primary btn--block" onclick="addUnknownToCellar()">' + icon.plus + 'Ajouter et mémoriser dans l’index</button>' +
+          '<button class="btn btn--ghost btn--block" onclick="showScanner()">Saisie manuelle</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="learning-card">' + icon.spark +
+        '<p><strong>Mémorisée au prochain scan :</strong> une fois ajoutée, cette étiquette rejoint ton index. La prochaine photo de ce vin sera reconnue en quelques millisecondes, sans OCR.</p>' +
+      '</div>';
+
+    mount(html, "Scanner", "scanner");
+  }
+
+  function addUnknownToCellar() {
+    var nameInput = document.getElementById("f-name");
+    var name = (nameInput && nameInput.value.trim()) || UNKNOWN.name;
+    var bottle = Object.assign({}, UNKNOWN, { id: "tramontane-" + Date.now(), name: name, qty: 1 });
+    var cleanPhoto = renderIndexPhoto(bottle);
+    return imageFromDataUrl(cleanPhoto).then(function (img) {
+      var vector = computeEmbedding(img);
+      state.bottles.push(bottle);
+      state.index.push({ bottleId: bottle.id, vector: vector, photo: cleanPhoto });
+      if (state.scan && state.scan.vector) {
+        state.index.push({ bottleId: bottle.id, vector: state.scan.vector, photo: state.scan.photo });
+      }
+      renderAdded(bottle);
+    });
+  }
+
+  function renderAdded(bottle) {
+    var html = '<div class="success-banner">' +
+        '<div class="success-banner__icon">' + icon.check + '</div>' +
+        '<h2>Bouteille ajoutée à ta cave</h2>' +
+        '<p>' + esc(bottle.name) + ' · ' + esc(bottle.appellation) + ' ' + bottle.year + ' est maintenant dans ton index visuel.</p>' +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="compare" style="margin-bottom:0">' +
+          '<figure><img src="' + (state.scan ? state.scan.photo : renderIndexPhoto(bottle)) + '" alt="Étiquette mémorisée"><figcaption>Photo mémorisée</figcaption></figure>' +
+          '<figure><img src="' + renderIndexPhoto(bottle) + '" alt="Fiche de la bouteille"><figcaption>Indexée</figcaption></figure>' +
+        '</div>' +
+      '</div>' +
+      '<div class="learning-card" style="margin-top:14px">' + icon.spark +
+        '<p><strong>Prochaine photo de ' + esc(bottle.name) + ' :</strong> reconnaissance en quelques millisecondes, sans OCR ni appel réseau. L’index contient désormais ' + state.index.length + ' empreintes pour ' + state.bottles.length + ' bouteilles.</p>' +
+      '</div>' +
+      '<div class="stack" style="margin-top:14px">' +
+        '<button class="btn btn--primary btn--block" onclick="showIndex()">Voir l’index visuel</button>' +
+        '<button class="btn btn--block" onclick="showScanner()">Scanner une autre bouteille</button>' +
+      '</div>';
+    mount(html, "Scanner", "scanner");
+  }
+
+  // ---------------------------------------------------------------------------
+  // Scénarios pilotés depuis le panneau de droite
+  // ---------------------------------------------------------------------------
+  function playKnownSample() {
+    if (!BOOTED) return;
+    showScanner();
+    setTimeout(function () { runScan("riviere"); }, 120);
+  }
+
+  function playUnknownSample() {
+    if (!BOOTED) return;
+    showScanner();
+    setTimeout(function () { runScan("tramontane"); }, 120);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Démarrage
+  // ---------------------------------------------------------------------------
+  // Les gestionnaires onclick du HTML appellent ces fonctions globales.
+  Object.assign(window, {
+    showIndex: showIndex,
+    showScanner: showScanner,
+    triggerIndexUpload: triggerIndexUpload,
+    triggerScanUpload: triggerScanUpload,
+    saveNewIndex: saveNewIndex,
+    cancelNewIndex: cancelNewIndex,
+    runScan: runScan,
+    addLot: addLot,
+    addUnknownToCellar: addUnknownToCellar,
+    playKnownSample: playKnownSample,
+    playUnknownSample: playUnknownSample,
+    toast: toast
+  });
+
+  document.getElementById("file-input").addEventListener("change", function (event) {
+    var file = event.target.files && event.target.files[0];
+    if (!file) return;
+    if (state.uploadMode === "index") handleIndexUpload(file);
+    else handleScanUpload(file);
+  });
+
+  seedDemo();
+  finishSeed().catch(function () {
+    // secours si le rendu canvas échoue
+    BOOTED = true;
+    showIndex();
+  });
+})();
+</script>
+</body>
+</html>
