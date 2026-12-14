@@ -199,7 +199,7 @@ La navigation mobile reste à cinq onglets maximum : **Accueil**, **Ma cave**, *
 |---|---|---|
 | Accueil | 3 indicateurs maximum, priorité de dégustation et sections maturité, à surveiller, trop jeune, derniers ajouts/dégustations. | Voir/choisir une bouteille. |
 | Ma cave | Recherche, filtres, tri, liste avec quantité, emplacement et statut de garde. | Ajouter une référence. |
-| Scanner | Caméra, résultat EAN, préremplissage corrigeable et saisie manuelle de secours. | Confirmer l’ajout ou la recherche. |
+| Scanner | Caméra EAN (Open Food Facts), lecture d’étiquette (OCR navigateur), recherche par nom (grapeminds, années de garde préremplies), préremplissage corrigeable et saisie manuelle de secours. | Confirmer l’ajout ou la recherche. |
 | Fiche bouteille | Référence, stock par lot/emplacement, fenêtre, achats, mouvements et dégustations. | Déguster ou modifier. |
 | Dégustations | Historique et formulaire de consommation avec note, commentaire et accompagnement. | Enregistrer la dégustation. |
 | Emplacements | Arbre cave/étagère/casier/rangée/position et stock local. | Ajouter ou déplacer. |

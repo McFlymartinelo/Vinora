@@ -542,6 +542,17 @@ a {
   color: oklch(100% 0 0 / 0.68);
 }
 
+/* La carte héro est sombre : les classes de texte génériques reprennent sinon
+   les couleurs d'encre du thème clair et deviennent illisibles. */
+.aura-card--hero :is(.aura-small, .aura-eyebrow, .aura-muted, .aura-hint, .aura-hero__meta) {
+  color: inherit;
+  opacity: 0.82;
+}
+
+.aura-card--hero :is(.aura-h2, .aura-h3) {
+  color: inherit;
+}
+
 .aura-glass {
   background: var(--aura-glass);
   border: 1px solid var(--aura-glass-border);
@@ -1149,8 +1160,8 @@ select.aura-input {
   align-items: center;
   gap: var(--aura-space-3);
   width: 100%;
-  min-height: 60px;
-  padding: 10px 4px;
+  min-height: 64px;
+  padding: var(--aura-space-3) 4px;
   border: 0;
   background: transparent;
   text-align: left;
@@ -1171,14 +1182,22 @@ select.aura-input {
   color: var(--aura-accent-strong);
 }
 
+/* Le corps est une grille : titre et sous-titre sont deux lignes distinctes.
+   En `span` en ligne, `overflow/ellipsis` étaient ignorés et les deux textes
+   se collaient (puis débordaient sur la colonne de droite). */
 .aura-row__body {
+  display: grid;
+  gap: 2px;
   min-width: 0;
   flex: 1;
+  overflow: hidden;
 }
 
 .aura-row__title {
+  display: block;
   overflow: hidden;
   font-size: 15px;
+  line-height: 1.35;
   font-weight: 600;
   letter-spacing: -0.01em;
   text-overflow: ellipsis;
@@ -1186,19 +1205,32 @@ select.aura-input {
 }
 
 .aura-row__sub {
+  display: block;
   overflow: hidden;
   font-size: var(--aura-text-xs);
+  line-height: 1.4;
   color: var(--aura-ink-3);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .aura-row__meta {
-  flex: none;
+  flex: 0 1 auto;
+  max-width: 45%;
   font-size: var(--aura-text-xs);
   font-weight: 550;
   color: var(--aura-ink-3);
   font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.aura-row__trailing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
 }
 
 .aura-chip,

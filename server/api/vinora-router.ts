@@ -9,6 +9,7 @@ import sharp, { type Metadata, type OutputInfo } from "sharp"
 import { z } from "zod"
 import { readCookie } from "../../src/aura/auth/server/index.mjs"
 import { openDatabase } from "../db/migrations.js"
+import { getWineDetails, GrapeMindsError, searchWine } from "../integrations/grapeminds.js"
 import { lookupOpenFoodFacts } from "../integrations/open-food-facts.js"
 import { registerOpenApi } from "./openapi.js"
 
@@ -20,6 +21,8 @@ interface AuthGateway {
 }
 
 type BarcodeLookup = (ean: string) => ReturnType<typeof lookupOpenFoodFacts>
+type WineSearchLookup = (query: string) => ReturnType<typeof searchWine>
+type WineDetailsLookup = (wineId: number, vintageYear: number | null) => ReturnType<typeof getWineDetails>
 
 interface RecommendationCandidate {
   id: number
@@ -148,8 +151,17 @@ export function createVinoraRouter({
   db,
   auth,
   lookupBarcode = lookupOpenFoodFacts,
+  searchWineCatalog = searchWine,
+  getWineCatalogDetails = getWineDetails,
   mediaDirectory = resolve(process.env.MEDIA_DIR ?? "./uploads"),
-}: { db: Database; auth: AuthGateway; lookupBarcode?: BarcodeLookup; mediaDirectory?: string }) {
+}: {
+  db: Database
+  auth: AuthGateway
+  lookupBarcode?: BarcodeLookup
+  searchWineCatalog?: WineSearchLookup
+  getWineCatalogDetails?: WineDetailsLookup
+  mediaDirectory?: string
+}) {
   const router = Router()
   registerOpenApi(router, { allowDocsUi: !isProductionEnv() })
   router.use(express.json({ limit: "64kb" }))
@@ -177,6 +189,40 @@ export function createVinoraRouter({
       res.json(await lookupBarcode(input.ean))
     } catch {
       throw new ApiError(502, "Le catalogue produit est momentanément indisponible. Tu peux continuer la saisie manuellement.", "catalog_unavailable")
+    }
+  }))
+
+  // Deux appels par ajout environ ; le quota gratuit grapeminds est de 250 requêtes/mois.
+  const wineCatalogLimit = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 30,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    handler: (_req, res) => res.status(429).json({ error: "Trop de recherches de vins.", code: "rate_limited" }),
+  })
+
+  router.post("/catalog/wine-search", wineCatalogLimit, asyncRoute(async (req, res) => {
+    await requireUser(req, auth)
+    const input = parse(z.object({
+      query: z.string().trim().min(3).max(255),
+    }).strict(), req.body)
+    try {
+      res.json({ candidates: await searchWineCatalog(input.query) })
+    } catch (caught) {
+      throw wineCatalogError(caught)
+    }
+  }))
+
+  router.post("/catalog/wine-details", wineCatalogLimit, asyncRoute(async (req, res) => {
+    await requireUser(req, auth)
+    const input = parse(z.object({
+      wineId: z.number().int().positive(),
+      vintageYear: year.nullable().optional(),
+    }).strict(), req.body)
+    try {
+      res.json(await getWineCatalogDetails(input.wineId, input.vintageYear ?? null))
+    } catch (caught) {
+      throw wineCatalogError(caught)
     }
   }))
 
@@ -935,6 +981,13 @@ export function createVinoraRouter({
   }))
 
   return router
+}
+
+function wineCatalogError(caught: unknown): ApiError {
+  if (caught instanceof GrapeMindsError && caught.code === "unconfigured") {
+    return new ApiError(503, "Le catalogue de vins n’est pas configuré sur ce serveur. Tu peux saisir la fiche manuellement.", "wine_catalog_unconfigured")
+  }
+  return new ApiError(502, "Le catalogue de vins est momentanément indisponible. Tu peux saisir la fiche manuellement.", "wine_catalog_unavailable")
 }
 
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {

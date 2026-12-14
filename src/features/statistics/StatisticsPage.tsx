@@ -5,13 +5,14 @@ import {
   BarElement,
   CategoryScale,
   Chart,
+  DoughnutController,
   Legend,
   LinearScale,
   Tooltip,
 } from "chart.js"
-import { Badge, Button, Card, EmptyState, Input, ListRow, Skeleton, Stat } from "../../aura/react"
+import { Badge, Button, Card, ChevronRightIcon, EmptyState, Input, ListRow, Skeleton, Stat } from "../../aura/react"
 
-Chart.register(ArcElement, BarController, BarElement, CategoryScale, Legend, LinearScale, Tooltip)
+Chart.register(ArcElement, BarController, BarElement, CategoryScale, DoughnutController, Legend, LinearScale, Tooltip)
 
 interface StatisticsData {
   stock: { referencesCount: number; bottlesCount: number; purchaseValueCents: number }
@@ -79,7 +80,15 @@ export function StatisticsPage({ onBack }: { onBack: () => void }) {
   return (
     <div className="aura-content vinora-statistics">
       <header className="vinora-statistics__heading">
-        <Button variant="ghost" onClick={onBack}>← Accueil</Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="vinora-back"
+          icon={<ChevronRightIcon size={16} className="vinora-back__arrow" />}
+          onClick={onBack}
+        >
+          Accueil
+        </Button>
         <p className="aura-eyebrow">VOTRE CAVE</p>
         <h1 className="aura-h1">Statistiques</h1>
       </header>
@@ -152,10 +161,15 @@ export function StatisticsPage({ onBack }: { onBack: () => void }) {
 function BarChart({ labels, values }: { labels: string[]; values: number[] }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
-    const context = canvas.current?.getContext("2d")
-    if (!context) return
-    const color = getComputedStyle(document.documentElement).getPropertyValue("--aura-accent-solid").trim()
-    const ink = getComputedStyle(document.documentElement).getPropertyValue("--aura-ink-3").trim()
+    const element = canvas.current
+    const context = element?.getContext("2d")
+    if (!element || !context) return
+    // Un essai précédent peut avoir laissé une instance partielle sur le canvas
+    // (par exemple si un contrôleur n'était pas enregistré) : on la libère.
+    Chart.getChart(element)?.destroy()
+    const color = chartColor("--aura-accent-solid")
+    const ink = chartColor("--aura-ink-3")
+    const line = chartColor("--aura-line")
     const chart = new Chart(context, {
       type: "bar",
       data: { labels, datasets: [{ data: values, backgroundColor: color, borderRadius: 8, maxBarThickness: 44 }] },
@@ -165,7 +179,7 @@ function BarChart({ labels, values }: { labels: string[]; values: number[] }) {
         plugins: { legend: { display: false }, tooltip: { callbacks: { label: (context) => formatCurrency(Number(context.raw) * 100) } } },
         scales: {
           x: { ticks: { color: ink }, grid: { display: false } },
-          y: { beginAtZero: true, ticks: { color: ink, callback: (value) => formatCompactCurrency(Number(value)) }, grid: { color: "color-mix(in oklch, var(--aura-line) 72%, transparent)" } },
+          y: { beginAtZero: true, ticks: { color: ink, callback: (value) => formatCompactCurrency(Number(value)) }, grid: { color: line } },
         },
       },
     })
@@ -178,14 +192,18 @@ function BarChart({ labels, values }: { labels: string[]; values: number[] }) {
 function DoughnutChart({ labels, values }: { labels: string[]; values: number[] }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
-    const context = canvas.current?.getContext("2d")
-    if (!context) return
-    const root = getComputedStyle(document.documentElement)
+    const element = canvas.current
+    const context = element?.getContext("2d")
+    if (!element || !context) return
+    // Même garde que pour le graphique en barres : un canvas déjà réservé
+    // empêcherait Chart.js de recréer le graphique au prochain rendu.
+    Chart.getChart(element)?.destroy()
     const colors = ["--aura-accent-solid", "--aura-success", "--aura-warn", "--aura-info", "--aura-ink-3"]
-      .map((token) => root.getPropertyValue(token).trim())
+      .map((token) => chartColor(token))
+    const border = chartColor("--aura-surface")
     const chart = new Chart(context, {
       type: "doughnut",
-      data: { labels, datasets: [{ data: values, backgroundColor: colors, borderColor: root.getPropertyValue("--aura-surface").trim(), borderWidth: 3, hoverOffset: 4 }] },
+      data: { labels, datasets: [{ data: values, backgroundColor: colors, borderColor: border, borderWidth: 3, hoverOffset: 4 }] },
       options: { responsive: true, maintainAspectRatio: false, cutout: "68%", plugins: { legend: { display: false } } },
     })
     return () => chart.destroy()
@@ -201,6 +219,17 @@ function AccessibleRows({ items, empty }: { items: Array<{ label: string; value:
 
 function StatisticsSkeleton() {
   return <div className="aura-content vinora-statistics" aria-busy="true"><Skeleton width="45%" height={15} /><Skeleton width="60%" height={34} /><Skeleton height={78} /><Skeleton height={220} /><Skeleton lines={3} height={42} /><span className="aura-sr-only">Chargement des statistiques</span></div>
+}
+
+/* Canvas 2D n'interprète pas les variables CSS : on laisse le navigateur
+   résoudre le token (y compris les color-mix()) avant de le donner à Chart.js. */
+function chartColor(token: string) {
+  const probe = document.createElement("span")
+  probe.style.color = `var(${token})`
+  document.body.appendChild(probe)
+  const color = getComputedStyle(probe).color
+  probe.remove()
+  return color
 }
 
 function formatCurrency(cents: number) {

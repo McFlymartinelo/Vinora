@@ -173,7 +173,7 @@ export function BottleDetailPage({
       <Card variant="hero" className="vinora-bottle-detail__hero">
         <div className="vinora-bottle-detail__hero-row">
           <div>
-            <p className="aura-small">PÉRIODE DE DÉGUSTATION</p>
+            <p className="aura-hero__eyebrow">PÉRIODE DE DÉGUSTATION</p>
             <p className="aura-h2">{bottle.drinkFromYear} — {bottle.drinkToYear}</p>
           </div>
           <Badge tone={status.tone}>{status.label}</Badge>
@@ -207,6 +207,7 @@ export function BottleDetailPage({
             {bottle.positions.map((position) => (
               <ListRow
                 key={position.id}
+                className="vinora-bottle-detail__position-row"
                 title={position.locationName}
                 subtitle={`Achat du ${formatDate(position.purchasedOn)}${position.unitPriceCents == null ? "" : ` · ${formatCurrency(position.unitPriceCents)}/bt.`}`}
                 meta={`${position.quantityAvailable} bt.`}

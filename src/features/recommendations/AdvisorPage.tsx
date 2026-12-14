@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react"
-import { Badge, Button, Card, EmptyState, Textarea } from "../../aura/react"
+import { Badge, Button, Card, ChevronRightIcon, EmptyState, Textarea } from "../../aura/react"
 
 interface Recommendation {
   id: number
@@ -45,7 +45,15 @@ export function AdvisorPage({ onOpenBottle, onBack }: { onOpenBottle: (id: numbe
 
   return (
     <div className="aura-content vinora-advisor">
-      <Button variant="ghost" onClick={onBack}>← Accueil</Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="vinora-back"
+        icon={<ChevronRightIcon size={16} className="vinora-back__arrow" />}
+        onClick={onBack}
+      >
+        Accueil
+      </Button>
       <header className="vinora-advisor__heading">
         <p className="aura-eyebrow">CONSEILLER DE DÉGUSTATION</p>
         <h1 className="aura-h1">Que boit-on ce soir ?</h1>
@@ -65,34 +73,39 @@ export function AdvisorPage({ onOpenBottle, onBack }: { onOpenBottle: (id: numbe
         <Button type="submit" loading={loading}>Proposer des bouteilles</Button>
       </form>
 
+      <p className="aura-hint vinora-advisor__hint">Le conseiller utilise des règles locales : tes notes personnelles ne quittent pas l’appareil.</p>
+
       {error ? <p className="aura-error-text" role="alert">{error}</p> : null}
 
       {recommendations != null ? recommendations.length > 0 ? (
         <section className="vinora-advisor__results" aria-labelledby="advisor-results-title">
-          <h2 className="aura-h3" id="advisor-results-title">Suggestions disponibles</h2>
+          <div className="vinora-dashboard__section-heading">
+            <h2 className="aura-h3" id="advisor-results-title">Suggestions disponibles</h2>
+            <Badge tone="neutral">{recommendations.length}</Badge>
+          </div>
           {recommendations.map((wine, index) => (
             <Card variant="flat" className="vinora-advisor__result" key={wine.id}>
               <div className="vinora-advisor__result-heading">
-                <div>
-                  <p className="aura-small">OPTION {index + 1}</p>
-                  <h3 className="aura-h3">{wine.name}</h3>
-                  <p className="aura-muted">{[wine.domaine, wine.appellation, wine.vintageYear ?? "Sans millésime"].filter(Boolean).join(" · ")}</p>
+                <div className="vinora-advisor__result-title">
+                  <span className="vinora-advisor__rank" aria-hidden="true">{index + 1}</span>
+                  <div>
+                    <h3 className="aura-h3"><span className="aura-sr-only">Option {index + 1} : </span>{wine.name}</h3>
+                    <p className="aura-muted">{[wine.domaine, wine.appellation, wine.vintageYear ?? "Sans millésime"].filter(Boolean).join(" · ")}</p>
+                  </div>
                 </div>
                 <Badge tone={wine.drinkStatus === "soon" ? "warn" : "success"}>{wine.drinkStatus === "soon" ? "À boire bientôt" : "À maturité"}</Badge>
               </div>
-              <p className="aura-small">{wine.quantityAvailable} bouteille{wine.quantityAvailable === 1 ? "" : "s"} en stock · {colorLabel(wine.color)}</p>
+              <p className="aura-small vinora-advisor__stock">{wine.quantityAvailable} bouteille{wine.quantityAvailable === 1 ? "" : "s"} en stock · {colorLabel(wine.color)}</p>
               <ul className="vinora-advisor__reasons">
                 {wine.reasons.map((reason) => <li key={reason}>{reason}</li>)}
               </ul>
-              <Button variant="outline" onClick={() => onOpenBottle(wine.id)}>Voir la fiche</Button>
+              <Button variant="soft" block onClick={() => onOpenBottle(wine.id)}>Voir la fiche</Button>
             </Card>
           ))}
         </section>
       ) : (
         <EmptyState title="Rien de prêt pour cette occasion" description="Aucune bouteille disponible n’est dans sa fenêtre de dégustation. Tu peux modifier le contexte ou consulter les bouteilles encore en garde." />
       ) : null}
-
-      <p className="aura-hint">Le conseiller utilise des règles locales, sans envoyer tes notes personnelles à un service externe.</p>
     </div>
   )
 }

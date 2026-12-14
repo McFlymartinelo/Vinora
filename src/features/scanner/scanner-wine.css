@@ -1,0 +1,55 @@
+.vinora-wine-search {
+  display: grid;
+  gap: var(--aura-space-3);
+}
+
+.vinora-wine-search__intro,
+.vinora-wine-search__ocr {
+  margin: 0;
+}
+
+.vinora-wine-search__ocr {
+  overflow-wrap: anywhere;
+}
+
+.vinora-wine-search__row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--aura-space-2);
+}
+
+.vinora-wine-search__row .aura-input {
+  min-width: 0;
+  flex: 1;
+}
+
+.vinora-wine-search__vintage {
+  max-width: 130px;
+}
+
+.vinora-wine-search__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aura-space-2);
+}
+
+.vinora-wine-search__candidates {
+  display: grid;
+  gap: var(--aura-space-1);
+}
+
+.vinora-wine-search__candidate {
+  width: 100%;
+  text-align: left;
+}
+
+@media (max-width: 640px) {
+  .vinora-wine-search__row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .vinora-wine-search__vintage {
+    max-width: none;
+  }
+}

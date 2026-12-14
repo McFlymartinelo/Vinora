@@ -183,7 +183,7 @@ export function DashboardPage({ onOpenStatistics, onOpenAdvisor }: { onOpenStati
       </section>
 
       <Button variant="outline" block onClick={onOpenStatistics}>Voir les statistiques</Button>
-      <Button variant="ghost" block onClick={onOpenAdvisor}>Demander conseil pour ce soir</Button>
+      <Button block onClick={onOpenAdvisor}>Demander conseil pour ce soir</Button>
 
       <section className="vinora-dashboard__section" aria-labelledby="additions-title">
         <h2 className="aura-h3" id="additions-title">Derniers ajouts</h2>

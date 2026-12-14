@@ -29,7 +29,11 @@ export function ListRow({
         {subtitle ? <span className="aura-row__sub">{subtitle}</span> : null}
       </span>
       {meta ? <span className="aura-row__meta">{meta}</span> : null}
-      {trailing ?? (onClick ? <ChevronRightIcon size={16} /> : null)}
+      {trailing != null || onClick ? (
+        <span className="aura-row__trailing">
+          {trailing ?? (onClick ? <ChevronRightIcon size={16} /> : null)}
+        </span>
+      ) : null}
     </>
   )
 

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from "react"
+import { BrandMark } from "./BrandMark"
 import { AuthScreen, useAuth } from "./aura/auth/react"
 import { AppBar, BottomTabs, Button, Screen, Skeleton } from "./aura/react"
 import { DashboardPage } from "./features/dashboard/DashboardPage"
@@ -18,8 +19,8 @@ export function App() {
     return (
       <div className="aura-app">
         <main className="vinora-loading" aria-live="polite" aria-busy="true">
-          <span className="vinora-monogram" aria-hidden="true">V</span>
-          <span>VINORA</span>
+          <BrandMark className="vinora-mark vinora-mark--loading" />
+          <span className="vinora-wordmark">VINORA</span>
           <span className="aura-sr-only">Chargement de la session</span>
         </main>
       </div>
@@ -33,6 +34,7 @@ export function App() {
           appName="VINORA"
           tagline="Votre cave, au bon moment."
           initialMode="signin"
+          logo={<BrandMark className="vinora-mark" />}
         />
       </div>
     )
@@ -43,6 +45,7 @@ export function App() {
       <AlertScheduleSync />
       <div className="aura-frame">
         <AppBar
+          leading={<BrandMark className="vinora-mark vinora-mark--appbar" />}
           title="VINORA"
           subtitle={user?.displayName ? `Bonjour, ${user.displayName}` : "Votre cave à vin"}
           actions={

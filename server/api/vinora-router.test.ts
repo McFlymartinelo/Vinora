@@ -9,10 +9,18 @@ import test from "node:test"
 import sharp from "sharp"
 import { createAuthService } from "../../src/aura/auth/server/index.mjs"
 import { openDatabase } from "../db/migrations.js"
+import type { WineCatalogDetails, WineCandidate } from "../integrations/grapeminds.js"
 import type { OpenFoodFactsSuggestion } from "../integrations/open-food-facts.js"
 import { createVinoraRouter } from "./vinora-router.js"
 
-async function setup(lookupBarcode?: (ean: string) => Promise<OpenFoodFactsSuggestion>, mediaDirectory?: string) {
+async function setup(
+  lookupBarcode?: (ean: string) => Promise<OpenFoodFactsSuggestion>,
+  mediaDirectory?: string,
+  catalog?: {
+    searchWineCatalog?: (query: string) => Promise<WineCandidate[]>
+    getWineCatalogDetails?: (wineId: number, vintageYear: number | null) => Promise<WineCatalogDetails>
+  },
+) {
   const { db } = openDatabase({ file: ":memory:" })
   const registrationCode = randomBytes(18).toString("base64url")
   const auth = createAuthService({
@@ -29,7 +37,14 @@ async function setup(lookupBarcode?: (ean: string) => Promise<OpenFoodFactsSugge
     },
   })
   const app = express()
-  app.use("/api", createVinoraRouter({ db, auth, lookupBarcode, mediaDirectory }))
+  app.use("/api", createVinoraRouter({
+    db,
+    auth,
+    lookupBarcode,
+    mediaDirectory,
+    searchWineCatalog: catalog?.searchWineCatalog,
+    getWineCatalogDetails: catalog?.getWineCatalogDetails,
+  }))
   app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     const details = error && typeof error === "object" ? error as { status?: number; code?: string; message?: string } : {}
     const status = details.status ?? 500
@@ -743,6 +758,70 @@ test("conseiller ne propose que du stock disponible dans une fenêtre de dégust
     assert.deepEqual(result.recommendations.map((wine) => wine.name), ["Blanc mûr", "Rouge bientôt"])
     assert.ok(result.recommendations.every((wine) => wine.quantityAvailable > 0 && ["mature", "soon"].includes(wine.drinkStatus)))
     assert.ok(result.recommendations[0]?.reasons.length)
+  } finally {
+    await app.close()
+  }
+})
+
+test("recherche de vins et fenêtre de garde exigent une session et renvoient les suggestions", async () => {
+  const candidates: WineCandidate[] = [{
+    id: 106636,
+    displayName: "Clos des Tests",
+    color: "red",
+    producerName: "Domaine Exemple",
+    residualSugar: null,
+  }]
+  const app = await setup(undefined, undefined, {
+    searchWineCatalog: async (query) => {
+      assert.equal(query, "Clos des Tests")
+      return candidates
+    },
+    getWineCatalogDetails: async (wineId, vintageYear) => {
+      assert.equal(wineId, 106636)
+      assert.equal(vintageYear, 2020)
+      return {
+        wineId,
+        displayName: "Clos des Tests",
+        color: "red",
+        producer: "Domaine Exemple",
+        region: "Bordeaux",
+        country: "FR",
+        grapes: ["Merlot"],
+        drinkingWindow: { fromYear: 2025, toYear: 2038 },
+        generationPending: false,
+      }
+    },
+  })
+  try {
+    const unauthorized = await fetch(`${app.baseUrl}/catalog/wine-search`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: "Clos des Tests" }),
+    })
+    assert.equal(unauthorized.status, 401)
+
+    const token = await app.tokenFor("wine-catalog@example.test")
+    const search = await request(app.baseUrl, token, "/catalog/wine-search", {
+      method: "POST",
+      body: JSON.stringify({ query: "Clos des Tests" }),
+    })
+    assert.equal(search.status, 200)
+    assert.deepEqual((await search.json() as { candidates: WineCandidate[] }).candidates, candidates)
+
+    const details = await request(app.baseUrl, token, "/catalog/wine-details", {
+      method: "POST",
+      body: JSON.stringify({ wineId: 106636, vintageYear: 2020 }),
+    })
+    assert.equal(details.status, 200)
+    const result = await details.json() as { drinkingWindow: { fromYear: number; toYear: number }; generationPending: boolean }
+    assert.deepEqual(result.drinkingWindow, { fromYear: 2025, toYear: 2038 })
+    assert.equal(result.generationPending, false)
+
+    const invalid = await request(app.baseUrl, token, "/catalog/wine-search", {
+      method: "POST",
+      body: JSON.stringify({ query: "ab" }),
+    })
+    assert.equal(invalid.status, 400)
   } finally {
     await app.close()
   }

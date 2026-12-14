@@ -1,0 +1,43 @@
+/* VINORA — tokens de marque (PROPOSITIONS DE DESIGN)
+   Ces variables sont préfixées --vinora-brand-* pour ne pas entrer en collision avec les tokens
+   déjà définis par l'application (que le concepteur de ce kit n'a pas vus).
+   Seules deux valeurs sont CONNUES (métadonnées PWA du projet) : fond #F6F2EA et thème #6E2337.
+   Toutes les autres sont des propositions. Adapter le sélecteur du thème sombre à celui de l'application. */
+
+:root {
+  /* Valeurs connues */
+  --vinora-brand-bg: #F6F2EA;
+  --vinora-brand-accent: #6E2337;
+
+  /* Propositions — thème clair */
+  --vinora-brand-surface: #FCFAF6;
+  --vinora-brand-surface-2: #EDE6D9;
+  --vinora-brand-ink: #26201F;
+  --vinora-brand-muted: #6A6059;
+  --vinora-brand-border: #DCD3C3;
+  --vinora-brand-accent-hover: #561A2B;
+  --vinora-brand-on-accent: #FBF7F0;
+  --vinora-brand-success: #55662A;
+  --vinora-brand-warning: #8F5A10;
+  --vinora-brand-danger: #B3261E;
+
+  /* Typographies */
+  --vinora-font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --vinora-font-text: "Inter Tight", Inter, system-ui, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Propositions — thème sombre (sélecteur à adapter) */
+:root[data-theme="dark"] {
+  --vinora-brand-bg: #171314;
+  --vinora-brand-surface: #211C1D;
+  --vinora-brand-surface-2: #2B2526;
+  --vinora-brand-ink: #F3EDE3;
+  --vinora-brand-muted: #B5ABA0;
+  --vinora-brand-border: #3B3334;
+  --vinora-brand-accent: #D2788E;
+  --vinora-brand-accent-hover: #E08FA3;
+  --vinora-brand-on-accent: #2A0F17;
+  --vinora-brand-success: #A9BC6A;
+  --vinora-brand-warning: #E2A94A;
+  --vinora-brand-danger: #F08A80;
+}

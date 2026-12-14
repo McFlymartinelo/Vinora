@@ -13,6 +13,8 @@ cp .env.example .env
 
 Renseigner dans `.env` un `AUTH_SECRET` aléatoire d’au moins 32 caractères et un `AUTH_REGISTRATION_CODE` privé d’au moins 16 caractères. L’inscription HTTP est toujours fermée. Le premier compte se crée depuis un terminal avec `npm run auth:bootstrap`; l’écran Aura standard ne reçoit jamais le code d’inscription. En développement, les OTP sont envoyés dans la console du serveur.
 
+Le scanner peut en option préremplir les années de garde via [grapeminds](https://grapeminds.eu/wine-api) : créer une clé gratuite et la mettre dans `GRAPEMINDS_API_KEY`. Sans clé, la recherche par nom renvoie une erreur explicite et la saisie manuelle reste disponible. L’EAN continue d’être résolu via Open Food Facts, qui ne fournit ni millésime ni fenêtre de garde. La lecture d’étiquette tourne dans le navigateur (Tesseract.js, sans clé) ; ses données de langue sont téléchargées au premier usage, donc cette action nécessite une connexion la première fois.
+
 ```bash
 npm run dev
 ```

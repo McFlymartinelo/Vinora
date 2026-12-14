@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react"
-import { Badge, Button, Card, EmptyState, ListRow, Skeleton } from "../../aura/react"
+import { Badge, Button, Card, EmptyState, Input, ListRow, Skeleton } from "../../aura/react"
 import { BottleFormSheet, type BottleDraft } from "../bottles/BottleFormSheet"
+import { readWineLabel } from "./read-label"
+import "./scanner-wine.css"
 
 interface LookupResult {
   found: boolean
@@ -14,6 +16,36 @@ interface LookupResult {
   source: "Open Food Facts"
 }
 
+interface WineCandidate {
+  id: number
+  displayName: string
+  color: string | null
+  producerName: string | null
+  residualSugar: string | null
+}
+
+interface WineDetails {
+  wineId: number
+  displayName: string
+  color: string | null
+  producer: string | null
+  region: string | null
+  country: string | null
+  grapes: string[]
+  drinkingWindow: { fromYear: number; toYear: number } | null
+  generationPending: boolean
+}
+
+const COLOR_LABELS: Record<string, string> = {
+  red: "Rouge",
+  white: "Blanc",
+  rose: "Rosé",
+  orange: "Orange",
+  other: "Autre",
+}
+
+const BOTTLE_COLORS = ["red", "white", "rose", "orange", "other"] as const
+
 export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) {
   const hostId = `vinora-reader-${useId().replace(/:/g, "")}`
   const [cameraActive, setCameraActive] = useState(false)
@@ -26,6 +58,17 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
   const [draft, setDraft] = useState<BottleDraft | undefined>()
   const [locations, setLocations] = useState<Array<{ id: number; name: string; parentId: number | null }>>([])
   const handledScan = useRef(false)
+
+  const [wineQuery, setWineQuery] = useState("")
+  const [wineVintage, setWineVintage] = useState("")
+  const [candidates, setCandidates] = useState<WineCandidate[]>([])
+  const [wineError, setWineError] = useState<string | null>(null)
+  const [searchingWine, setSearchingWine] = useState(false)
+  const [loadingWineId, setLoadingWineId] = useState<number | null>(null)
+  const [ocrHint, setOcrHint] = useState<string | null>(null)
+  const [ocrText, setOcrText] = useState<string | null>(null)
+  const [readingLabel, setReadingLabel] = useState(false)
+  const labelInputRef = useRef<HTMLInputElement>(null)
 
   const searchEan = useCallback(async (value: string) => {
     setEan(value)
@@ -46,6 +89,87 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
       setLookupError(caught instanceof Error ? caught.message : "La recherche du code-barres a échoué.")
     } finally {
       setLookingUp(false)
+    }
+  }, [])
+
+  const searchWine = useCallback(async (query: string) => {
+    const clean = query.trim()
+    if (clean.length < 3) return
+    setCandidates([])
+    setWineError(null)
+    setSearchingWine(true)
+    try {
+      const response = await fetch("/api/catalog/wine-search", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ query: clean }),
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "La recherche de vins a échoué.")
+      setCandidates(Array.isArray(payload.candidates) ? payload.candidates as WineCandidate[] : [])
+    } catch (caught) {
+      setWineError(caught instanceof Error ? caught.message : "La recherche de vins a échoué.")
+    } finally {
+      setSearchingWine(false)
+    }
+  }, [])
+
+  const chooseWine = useCallback(async (candidate: WineCandidate) => {
+    setLoadingWineId(candidate.id)
+    setWineError(null)
+    const parsedVintage = Number(wineVintage.trim())
+    const vintageYear = Number.isInteger(parsedVintage) && parsedVintage >= 1800 && parsedVintage <= 2200 ? parsedVintage : null
+    try {
+      const response = await fetch("/api/catalog/wine-details", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ wineId: candidate.id, vintageYear }),
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "La fiche du vin n’a pas pu être chargée.")
+      const details = payload as WineDetails
+      const color = BOTTLE_COLORS.find((value) => value === details.color)
+      setDraft({
+        name: details.displayName || candidate.displayName,
+        producer: details.producer ?? candidate.producerName,
+        region: details.region,
+        country: details.country,
+        color,
+        vintageYear: vintageYear ?? undefined,
+        grapes: details.grapes,
+        drinkFromYear: details.drinkingWindow?.fromYear,
+        drinkToYear: details.drinkingWindow?.toYear,
+        barcodeEan: ean || null,
+      })
+      setFormOpen(true)
+      if (details.generationPending) {
+        setOcrHint("La fenêtre de garde est en cours de génération chez le fournisseur. Réessaie dans environ 30 secondes pour la préremplir.")
+      }
+    } catch (caught) {
+      setWineError(caught instanceof Error ? caught.message : "La fiche du vin n’a pas pu être chargée.")
+    } finally {
+      setLoadingWineId(null)
+    }
+  }, [ean, wineVintage])
+
+  const handleLabel = useCallback(async (file: File) => {
+    setReadingLabel(true)
+    setOcrText(null)
+    setOcrHint("Lecture de l’étiquette…")
+    try {
+      const reading = await readWineLabel(file, setOcrHint)
+      if (reading.name) setWineQuery(reading.name)
+      if (reading.vintageYear != null) setWineVintage(String(reading.vintageYear))
+      setOcrText(reading.text)
+      setOcrHint(reading.name
+        ? "Nom et millésime proposés : vérifie-les puis lance la recherche."
+        : "Aucun nom lisible. Saisis le nom du vin manuellement.")
+    } catch (caught) {
+      setOcrHint(caught instanceof Error ? caught.message : "Lecture de l’étiquette impossible.")
+    } finally {
+      setReadingLabel(false)
     }
   }, [])
 
@@ -121,7 +245,7 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
   }
 
   function openManualForm() {
-    setDraft({ barcodeEan: ean || null })
+    setDraft({ name: wineQuery.trim() || undefined, barcodeEan: ean || null })
     setFormOpen(true)
   }
 
@@ -140,7 +264,7 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
       <header className="vinora-scanner__heading">
         <p className="aura-eyebrow">AJOUTER À LA CAVE</p>
         <h1 className="aura-h1">Scanner un vin</h1>
-        <p className="aura-muted">Scanne l’EAN pour chercher une fiche. Les informations proposées restent modifiables.</p>
+        <p className="aura-muted">Scanne l’EAN ou photographie l’étiquette. Les informations proposées restent modifiables.</p>
       </header>
 
       <Card variant="soft" className="vinora-scanner__camera-card">
@@ -217,6 +341,96 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
           action={<Button onClick={openManualForm}>Créer une référence</Button>}
         />
       ) : null}
+
+      <form
+        className="vinora-wine-search"
+        onSubmit={(event) => { event.preventDefault(); void searchWine(wineQuery) }}
+      >
+        <Card variant="soft">
+          <div className="aura-stack">
+            <h2 className="aura-h3">Rechercher par nom du vin</h2>
+            <p className="aura-muted vinora-wine-search__intro">
+              La lecture d’étiquette et le catalogue de vins peuvent proposer un nom et les années de garde. Vérifie toujours avant d’ajouter.
+            </p>
+            <div className="vinora-wine-search__row">
+              <Input
+                label="Nom du vin"
+                value={wineQuery}
+                onChange={(event) => setWineQuery(event.target.value)}
+                placeholder="Ex. Château Margaux, Sancerre…"
+                maxLength={255}
+              />
+              <Input
+                className="vinora-wine-search__vintage"
+                label="Millésime"
+                type="number"
+                min={1800}
+                max={2200}
+                value={wineVintage}
+                onChange={(event) => setWineVintage(event.target.value)}
+                placeholder="2020"
+              />
+            </div>
+            <div className="vinora-wine-search__actions">
+              <Button type="submit" variant="outline" loading={searchingWine} disabled={wineQuery.trim().length < 3}>Rechercher le vin</Button>
+              <Button type="button" variant="ghost" loading={readingLabel} onClick={() => labelInputRef.current?.click()}>Lire l’étiquette</Button>
+              <input
+                ref={labelInputRef}
+                className="aura-sr-only"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                capture="environment"
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  event.target.value = ""
+                  if (file) void handleLabel(file)
+                }}
+              />
+            </div>
+            {ocrHint ? <p className="aura-hint vinora-wine-search__ocr" role="status">{ocrHint}</p> : null}
+            {ocrText ? <p className="aura-muted vinora-wine-search__ocr">Texte reconnu : {ocrText}</p> : null}
+          </div>
+        </Card>
+
+        {wineError ? (
+          <EmptyState
+            title="Catalogue de vins indisponible"
+            description={`${wineError} Tu peux toujours saisir la fiche manuellement.`}
+            action={<Button variant="outline" onClick={openManualForm}>Saisie manuelle</Button>}
+          />
+        ) : null}
+
+        {candidates.length > 0 ? (
+          <Card variant="flat" className="vinora-wine-search">
+            <div className="aura-stack">
+              <div className="vinora-scanner__result-heading">
+                <h2 className="aura-h3">Vins trouvés</h2>
+                <Badge tone="neutral">À vérifier</Badge>
+              </div>
+              <div className="vinora-wine-search__candidates">
+                {candidates.map((candidate) => (
+                  <ListRow
+                    key={candidate.id}
+                    className="vinora-wine-search__candidate"
+                    title={candidate.displayName}
+                    subtitle={[candidate.producerName, candidate.color ? COLOR_LABELS[candidate.color] : null].filter(Boolean).join(" · ")}
+                    meta={loadingWineId === candidate.id ? "Chargement…" : undefined}
+                    onClick={() => void chooseWine(candidate)}
+                  />
+                ))}
+              </div>
+              <p className="aura-hint">Les années de garde proposées restent corrigeables dans le formulaire.</p>
+            </div>
+          </Card>
+        ) : null}
+
+        {!searchingWine && candidates.length === 0 && wineQuery.trim().length >= 3 && !wineError ? (
+          <div className="vinora-wine-search__actions">
+            <p className="aura-hint">Aucun vin trouvé pour ce nom. Vérifie l’orthographe ou saisis la fiche manuellement.</p>
+            <Button type="button" size="sm" variant="ghost" onClick={openManualForm}>Saisie manuelle</Button>
+          </div>
+        ) : null}
+      </form>
 
       <BottleFormSheet
         open={formOpen}

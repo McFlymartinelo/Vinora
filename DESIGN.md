@@ -2,6 +2,8 @@
 
 **Direction choisie : Soft / lifestyle.** Une cave contemporaine, chaleureuse et premium, construite avec Aura 0.5.0. Ce document complète le contrat visuel de `src/aura/aura.css` sans modifier le framework.
 
+L’identité visuelle est contractualisée par le **kit de marque VINORA v1.0** (12 décembre 2026), versionné dans `docs/brand/vinora-brand-kit/` : logos, symbole, icônes PWA, guide PDF et tokens. Le symbole est une silhouette de bouteille ; il est affiché à côté du nom VINORA déjà écrit, jamais à sa place. Les fichiers servis par l’app sont dans `public/logos/` et `public/icons/` et se resynchronisent avec `npm run brand:assets`. Les couleurs `fond #F6F2EA` et `bordeaux #6E2337` sont les valeurs connues du projet ; les autres sont les propositions du kit.
+
 ## 1. Intention
 
 VINORA doit aider à répondre rapidement à trois questions : **qu’ai-je en cave ?**, **qu’est-ce qui est prêt ?**, **que puis-je boire ce soir ?** L’interface donne la priorité aux bouteilles, aux quantités et aux échéances réelles ; la décoration ne doit jamais concurrencer ces informations.
@@ -16,12 +18,12 @@ Les écrans métier consomment les tokens `--aura-*` et ne contiennent pas de va
 |---|---|
 | Fond principal | Crème chaud, légèrement teinté, issu de `--aura-bg`. |
 | Surfaces | Blanc cassé et crème secondaire ; séparation par `--aura-line`, pas par empilement de cartes. |
-| Accent | Bordeaux profond unique, sélectionné via `data-accent="bordeaux"` et déclaré dans `src/vinora.css`. Porte l’action principale, l’onglet actif et les détails de marque. |
+| Accent | Bordeaux profond `#6E2337` (`#D2788E` en sombre), unique, sélectionné via `data-accent="bordeaux"` et déclaré dans `src/vinora.css`. Porte l’action principale, l’onglet actif et les détails de marque. |
 | Texte | Anthracite pour le texte principal, tokens secondaires Aura pour la hiérarchie. Contraste cible WCAG AA. |
 | États | Olive via les tokens de succès Aura ; ambre via `--aura-warn`; rouge de danger via `--aura-danger`. Ces couleurs restent des états, pas de nouveaux accents de marque. |
 | Mode sombre | Pris en charge par les tokens Aura et leurs surcharges projet. Le mode clair crème reste le choix initial. |
 
-Les valeurs colorimétriques personnalisées restent centralisées dans `src/vinora.css`. Les couleurs du manifest, des favicons et des images PWA sont des métadonnées d’assets, pas des couleurs codées dans les composants métier.
+Les valeurs colorimétriques personnalisées restent centralisées dans `src/vinora.css`, sous forme de tokens `--vinora-brand-*` traduits vers les tokens `--aura-*` consommés par l’UI. Les couleurs du manifest, des favicons et des images PWA sont des métadonnées d’assets, pas des couleurs codées dans les composants métier.
 
 ## 3. Typographie et iconographie
 
@@ -29,6 +31,7 @@ Les valeurs colorimétriques personnalisées restent centralisées dans `src/vin
 - **Inter Tight** : formulaires, navigation, libellés, textes courants.
 - Deux familles maximum ; corps à 15 px minimum sur mobile. Les chiffres de stock, prix et statistiques utilisent les chiffres tabulaires Aura (`.aura-num`).
 - SVG Aura ou icônes métier cohérentes ; aucune émoticône pour remplacer une icône.
+- Le symbole de marque est fourni par `src/BrandMark.tsx` (tracé du kit, `currentColor`) et utilisé dans l’en-tête, l’écran de chargement et l’authentification. Le logo horizontal complet est disponible dans `public/logos/` pour les documents et les fonds clairs/sombres.
 - Les photos d’étiquettes sont des données de catalogue, présentées à taille maîtrisée et sans recadrage qui masque l’étiquette.
 
 ## 4. Layout et navigation
