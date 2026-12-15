@@ -4,7 +4,7 @@
  * côté serveur ne crée donc pas de doublon lors de la reprise.
  */
 import { announceInventoryChanged } from "../../shared/app-events"
-import { idempotencyKey, toBottlePayload, type ShoppingScan } from "./shopping-model"
+import { idempotencyKey, isPlaceholder, toBottlePayload, type ShoppingScan } from "./shopping-model"
 import { loadScans, saveScan } from "./shopping-store"
 
 export interface SyncResult {
@@ -44,8 +44,41 @@ async function run(): Promise<SyncResult> {
   let existing = 0
   let failed = 0
 
-  for (const scan of pending) {
-    await saveScan({ ...scan, status: "syncing", error: null })
+  for (const queued of pending) {
+    let current = queued
+    // Un nom provisoire ne doit jamais devenir une vraie référence : on
+    // retente le catalogue une dernière fois, puis on demande une correction.
+    if (isPlaceholder(current.name)) {
+      if (current.ean) {
+        try {
+          const lookup = await fetch("/api/catalog/barcode-lookup", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { Accept: "application/json", "Content-Type": "application/json" },
+            body: JSON.stringify({ ean: current.ean }),
+          })
+          if (lookup.ok) {
+            const suggestion = await lookup.json() as { suggestions?: { name?: string | null; producer?: string | null } | null }
+            const name = suggestion.suggestions?.name?.trim()
+            if (name && !isPlaceholder(name)) {
+              current = {
+                ...current,
+                name: name.slice(0, 180),
+                producer: suggestion.suggestions?.producer ?? current.producer,
+              }
+            }
+          }
+        } catch {
+          // Le nom restera à corriger manuellement.
+        }
+      }
+      if (isPlaceholder(current.name)) {
+        await saveScan({ ...current, status: "error", error: "Corrige le nom de cette bouteille avant d’enregistrer." })
+        failed += 1
+        continue
+      }
+    }
+    await saveScan({ ...current, status: "syncing", error: null })
     try {
       const response = await fetch("/api/bottles", {
         method: "POST",
@@ -53,18 +86,18 @@ async function run(): Promise<SyncResult> {
         headers: {
           Accept: "application/json",
           "Content-Type": "application/json",
-          "Idempotency-Key": idempotencyKey(scan),
+          "Idempotency-Key": idempotencyKey(current),
         },
-        body: JSON.stringify(toBottlePayload(scan)),
+        body: JSON.stringify(toBottlePayload(current)),
       })
       const payload = await response.json().catch(() => ({}))
       if (response.status === 409 && (payload as { code?: unknown }).code === "duplicate_ean") {
-        await saveScan({ ...scan, status: "existing", note: "Déjà référencée dans ta cave.", error: null })
+        await saveScan({ ...current, status: "existing", note: "Déjà référencée dans ta cave.", error: null })
         existing += 1
         continue
       }
       if (response.status === 401) {
-        await saveScan({ ...scan, status: "error", error: "Session expirée : reconnecte-toi pour enregistrer." })
+        await saveScan({ ...current, status: "error", error: "Session expirée : reconnecte-toi pour enregistrer." })
         failed += 1
         break
       }
@@ -72,14 +105,14 @@ async function run(): Promise<SyncResult> {
         throw new Error(typeof payload.error === "string" ? payload.error : "Enregistrement impossible.")
       }
       const wineId = Number((payload as { id?: unknown }).id)
-      await saveScan({ ...scan, status: "done", wineId: Number.isFinite(wineId) ? wineId : undefined, error: null })
+      await saveScan({ ...current, status: "done", wineId: Number.isFinite(wineId) ? wineId : undefined, error: null })
       synced += 1
     } catch (caught) {
       if (isOffline()) {
-        await saveScan({ ...scan, status: "pending", error: null })
+        await saveScan({ ...current, status: "pending", error: null })
         return { synced, existing, failed, offline: true }
       }
-      await saveScan({ ...scan, status: "error", error: messageFrom(caught, "Enregistrement impossible.") })
+      await saveScan({ ...current, status: "error", error: messageFrom(caught, "Enregistrement impossible.") })
       failed += 1
     }
   }

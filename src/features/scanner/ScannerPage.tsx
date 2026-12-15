@@ -91,11 +91,13 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
   const [purchaseMatch, setPurchaseMatch] = useState<VisualCandidate | null>(null)
   const labelInputRef = useRef<HTMLInputElement>(null)
   const barcodePhotoInputRef = useRef<HTMLInputElement>(null)
+  const bottlePhotoInputRef = useRef<HTMLInputElement>(null)
 
   const [shoppingMode, setShoppingMode] = useState(false)
   const [shoppingScans, setShoppingScans] = useState<ShoppingScan[]>([])
   const [shoppingSyncing, setShoppingSyncing] = useState(false)
   const [shoppingNotice, setShoppingNotice] = useState<string | null>(null)
+  const [readingBottlePhoto, setReadingBottlePhoto] = useState(false)
   const [editingScan, setEditingScan] = useState<ShoppingScan | null>(null)
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine)
   const scansRef = useRef<ShoppingScan[]>([])
@@ -153,6 +155,60 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
         : scan))
     } catch {
       // Hors-ligne ou catalogue indisponible : le nom reste corrigeable plus tard.
+    }
+  }, [updateScans])
+
+  const handleBottlePhoto = useCallback(async (file: File) => {
+    setReadingBottlePhoto(true)
+    setShoppingNotice("Analyse de la photo de la bouteille…")
+    const base = createScan({ ean: null })
+    try {
+      const visual = await searchWineByPhoto(file)
+      const candidate = visual.matched ? visual.candidates[0] : undefined
+      if (candidate) {
+        updateScans((current) => mergeScan(current, {
+          ...base,
+          name: candidate.name,
+          producer: candidate.producer,
+          color: candidate.color,
+          wineType: candidate.wineType,
+          vintageYear: candidate.vintageYear,
+          drinkFromYear: candidate.drinkFromYear,
+          drinkToYear: candidate.drinkToYear,
+          status: "existing",
+          wineId: candidate.wineId,
+          note: `Reconnue sur la photo : ${candidate.name} · déjà dans ta cave.`,
+        }))
+        setShoppingNotice(`${candidate.name} reconnue dans ta cave.`)
+        return
+      }
+      const reading = await readWineLabel(file, () => {})
+      const name = reading.name?.trim()
+      if (name && !isPlaceholder(name)) {
+        updateScans((current) => mergeScan(current, {
+          ...base,
+          name: name.slice(0, 180),
+          vintageYear: reading.vintageYear ?? null,
+          note: "Nom proposé par la lecture de l’étiquette : à vérifier.",
+        }))
+        setShoppingNotice(`Lecture de l’étiquette : ${name} ajoutée à la session.`)
+      } else {
+        updateScans((current) => mergeScan(current, {
+          ...base,
+          name: "Vin à identifier (photo)",
+          note: "Photo non reconnue : corrige le nom avant d’enregistrer.",
+        }))
+        setShoppingNotice("Photo non reconnue : corrige le nom de cette bouteille avant d’enregistrer.")
+      }
+    } catch (caught) {
+      updateScans((current) => mergeScan(current, {
+        ...base,
+        name: "Vin à identifier (photo)",
+        note: "Analyse impossible : corrige le nom avant d’enregistrer.",
+      }))
+      setShoppingNotice(messageFrom(caught, "Analyse de la photo impossible."))
+    } finally {
+      setReadingBottlePhoto(false)
     }
   }, [updateScans])
 
@@ -588,6 +644,11 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
           <Button block variant="outline" loading={scanningPhoto} onClick={() => barcodePhotoInputRef.current?.click()}>
             Lire une photo de code-barres
           </Button>
+          {shoppingMode ? (
+            <Button block variant="outline" loading={readingBottlePhoto} onClick={() => bottlePhotoInputRef.current?.click()}>
+              Photographier la bouteille entière
+            </Button>
+          ) : null}
           <input
             ref={barcodePhotoInputRef}
             className="aura-sr-only"
@@ -597,6 +658,18 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
               const file = event.target.files?.[0]
               event.target.value = ""
               if (file) void handleBarcodePhoto(file)
+            }}
+          />
+          <input
+            ref={bottlePhotoInputRef}
+            className="aura-sr-only"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            capture="environment"
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              event.target.value = ""
+              if (file) void handleBottlePhoto(file)
             }}
           />
         </div>

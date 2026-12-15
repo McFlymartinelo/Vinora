@@ -47,6 +47,15 @@ test("une correction manuelle n'est pas écrasée par une suggestion tardive", (
   assert.equal(merged[0]?.count, 2)
 })
 
+test("deux photos sans EAN restent deux références distinctes", () => {
+  const first = createScan({ ean: null, id: "photo-a", now: NOW })
+  const second = createScan({ ean: null, id: "photo-b", name: "Château Test", now: NOW })
+  const merged = mergeScan([first], second)
+  assert.equal(merged.length, 2)
+  assert.equal(merged[0]?.name, "Vin à identifier")
+  assert.equal(merged[1]?.name, "Château Test")
+})
+
 test("le nom provisoire n'est jamais envoyé comme vrai nom", () => {
   const payload = toBottlePayload(scan({ drinkToYear: 2020, grapes: ["Merlot"] }))
   assert.equal(payload.name, "Vin à identifier (1234567890123)")

@@ -27,7 +27,9 @@ Depuis l’onglet Scanner, le bouton **Mode courses** garde la caméra ouverte :
 
 Les scans sont d’abord enregistrés **localement** (IndexedDB) : ils survivent à une perte de réseau et à la fermeture de l’application. Le bouton **Enregistrer** envoie les références à l’API quand la connexion est disponible ; la synchronisation reprend aussi automatiquement au retour en ligne. Chaque référence utilise une clé d’idempotence stable, donc une coupure réseau au moment de l’envoi ne crée pas de doublon.
 
-Le mode courses ne crée **que des références de vin**, sans achat ni stock. Les noms proposés par Open Food Facts restent corrigeables un par un avant l’enregistrement ; sans réseau, la fiche provisoire peut être corrigée plus tard depuis la cave.
+Le mode courses accepte aussi la **photo de la bouteille entière** : la recherche visuelle la compare aux étiquettes déjà indexées (les bouteilles déjà en cave sont reconnues), puis l’étiquette est lue par OCR en repli. Deux photos sans EAN restent deux références distinctes. Un nom provisoire (« Vin à identifier ») n’est jamais enregistré tel quel : la fiche passe en erreur et demande une correction.
+
+Le mode courses ne crée **que des références de vin**, sans achat ni stock. Les noms proposés par Open Food Facts ou l’OCR restent corrigeables un par un avant l’enregistrement ; sans réseau, la fiche provisoire peut être corrigée plus tard depuis la cave.
 
 `npm run test:shopping` couvre les règles de fusion, de nom provisoire et d’idempotence de la file locale.
 

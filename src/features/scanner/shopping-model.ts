@@ -80,7 +80,9 @@ export function createScan(input: {
 }
 
 function keyOf(scan: ShoppingScan): string {
-  return scan.ean ? `ean:${scan.ean}` : `name:${scan.name.trim().toLowerCase()}`
+  // Sans EAN, deux photos de bouteilles différentes peuvent porter le même
+  // nom provisoire : elles restent donc deux scans distincts.
+  return scan.ean ? `ean:${scan.ean}` : `local:${scan.id}`
 }
 
 /**

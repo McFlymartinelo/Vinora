@@ -109,9 +109,11 @@ export function ShoppingSession({
           <Badge tone={online ? "success" : "warn"}>{online ? "En ligne" : "Hors-ligne"}</Badge>
         </div>
         <p className="aura-muted">
-          Garde la caméra ouverte et scanne chaque bouteille : la lecture continue. Les fiches
-          s’empilent ici et ne sont envoyées que quand tu choisis d’enregistrer. Aucun stock
-          n’est créé, seulement la référence du vin.
+          Garde la caméra ouverte et scanne chaque bouteille : la lecture continue. Tu peux aussi
+          photographier la bouteille entière : si elle est déjà en cave, elle est reconnue ; sinon
+          l’étiquette est lue et le nom reste corrigeable. Les fiches s’empilent ici et ne sont
+          envoyées que quand tu choisis d’enregistrer. Aucun stock n’est créé, seulement la
+          référence du vin.
         </p>
         <div className="vinora-shopping__stats">
           <span>{counts.bottles} bouteille{counts.bottles === 1 ? "" : "s"} vue{counts.bottles === 1 ? "" : "s"}</span>

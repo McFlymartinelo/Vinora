@@ -229,8 +229,8 @@ La navigation mobile reste à cinq onglets maximum : **Accueil**, **Ma cave**, *
 ### Ajouter plusieurs bouteilles en magasin (mode courses)
 
 1. Activer le mode courses depuis l’onglet Scanner : la caméra reste ouverte et vibre à chaque lecture.
-2. Chaque EAN alimente une référence en attente ; les lectures répétées du même code fusionnent, et un EAN déjà en cave est signalé sans duplication.
-3. Si le réseau est absent, la session reste dans IndexedDB ; les noms provisoires et les fenêtres de garde par défaut restent corrigeables.
+2. Chaque EAN alimente une référence en attente ; les lectures répétées du même code fusionnent, et un EAN déjà en cave est signalé sans duplication. Une photo de bouteille entière est comparée à l’index visuel (bouteilles déjà en cave), avec repli OCR ; sans EAN, deux photos restent deux références distinctes.
+3. Si le réseau est absent, la session reste dans IndexedDB ; les noms provisoires et les fenêtres de garde par défaut restent corrigeables. Un nom provisoire bloque l’enregistrement tant qu’il n’est pas corrigé.
 4. À la demande ou au retour en ligne, la file est envoyée à `POST /api/bottles` avec une clé d’idempotence par scan ; seules des références sont créées, aucune quantité ni achat.
 
 ### Déguster
