@@ -5,6 +5,7 @@ import {
   cosineSimilarity,
   normalizeVector,
   rankVisualEmbeddings,
+  rankVisualEmbeddingsWithQueries,
   readVisualThreshold,
   vectorToBuffer,
 } from "./visual-index.js"
@@ -44,6 +45,20 @@ test("classe les empreintes et ne garde que le meilleur score par vin", () => {
   assert.ok(Math.abs(ranked[0]!.score - 1) < 1e-6)
   assert.ok(ranked[0]!.score > ranked[1]!.score)
   assert.ok(ranked[1]!.score > ranked[2]!.score)
+})
+
+test("plusieurs recadrages ne gardent que le meilleur score par vin", () => {
+  const rows = [
+    { wineId: 1, dimensions: 2, embedding: vectorToBuffer(normalizeVector([1, 0])) },
+    { wineId: 2, dimensions: 2, embedding: vectorToBuffer(normalizeVector([0, 1])) },
+  ]
+  const ranked = rankVisualEmbeddingsWithQueries([
+    normalizeVector([1, 0]),
+    normalizeVector([0, 1]),
+  ], rows)
+  assert.deepEqual(ranked.map((entry) => entry.row.wineId), [1, 2])
+  assert.ok(Math.abs(ranked[0]!.score - 1) < 1e-6)
+  assert.ok(Math.abs(ranked[1]!.score - 1) < 1e-6)
 })
 
 test("lit le seuil de correspondance depuis l'environnement avec repli sûr", () => {

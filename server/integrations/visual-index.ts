@@ -84,6 +84,26 @@ export function rankVisualEmbeddings<T extends VisualIndexRow>(
   return [...bestByWine.values()].sort((left, right) => right.score - left.score || left.row.wineId - right.row.wineId)
 }
 
+/**
+ * Classe avec plusieurs empreintes d'une même photo (image entière + zones)
+ * et garde le meilleur score par vin, toutes requêtes confondues. À l'index,
+ * chaque photo fournit aussi plusieurs empreintes : les deux côtés doivent
+ * utiliser les mêmes recadrages pour que les scores soient comparables.
+ */
+export function rankVisualEmbeddingsWithQueries<T extends VisualIndexRow>(
+  queries: Float32Array[],
+  rows: T[],
+): Array<VisualRankingEntry<T>> {
+  const best = new Map<number, VisualRankingEntry<T>>()
+  for (const query of queries) {
+    for (const entry of rankVisualEmbeddings(query, rows)) {
+      const current = best.get(entry.row.wineId)
+      if (!current || entry.score > current.score) best.set(entry.row.wineId, entry)
+    }
+  }
+  return [...best.values()].sort((left, right) => right.score - left.score || left.row.wineId - right.row.wineId)
+}
+
 export function readVisualThreshold(): number {
   const raw = process.env.VISUAL_MATCH_THRESHOLD
   if (raw == null || raw.trim() === "") return 0.88

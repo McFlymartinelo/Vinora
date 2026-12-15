@@ -31,7 +31,15 @@ Le mode courses accepte aussi la **photo de la bouteille entière** : la recherc
 
 Le mode courses ne crée **que des références de vin**, sans achat ni stock. Les noms proposés par Open Food Facts ou l’OCR restent corrigeables un par un avant l’enregistrement ; sans réseau, la fiche provisoire peut être corrigée plus tard depuis la cave.
 
-`npm run test:shopping` couvre les règles de fusion, de nom provisoire et d’idempotence de la file locale.
+### Appareil photo « bouteille »
+
+Le sélecteur **Code-barres EAN / Photo bouteille** change de mode de capture. En mode photo, un détecteur d'objets COCO-SSD tourne dans le navigateur : la caméra reste ouverte, un cadre matérialise la zone cible et **la photo se déclenche dès qu'une bouteille y reste stable** (~0,7 s). Un obturateur manuel reste disponible. Le modèle (classe « bottle ») est téléchargé une fois par `npm run detect:assets` et servi depuis la même origine ; aucune image n'est envoyée pour la détection elle-même.
+
+La photo retenue est ensuite analysée : recherche visuelle parmi les bouteilles déjà en cave, puis lecture d'étiquette. Les correspondances sous le seuil (par exemple 80 %) sont proposées à la confirmation d'un clic plutôt que rejetées. Chaque photo est conservée dans la file locale puis envoyée à la synchronisation : elle est indexée avec la nouvelle référence, ou ajoutée à l'index de la bouteille reconnue. Plus une bouteille est photographiée, plus sa reconnaissance s'améliore.
+
+L'OCR a été renforcé : redressement, agrandissement et contraste avant Tesseract, puis séparation **producteur / cuvée / appellation / région / millésime** — une ligne d'appellation comme « COTEAUX VARO » n'est plus prise pour le nom du vin. La recherche visuelle utilise désormais les mêmes trois recadrages à l'indexation et à la requête, ce qui corrige l'écart de score entre une photo indexée et une photo prise en rayon.
+
+`npm run test:shopping` et `npm run test:detection` couvrent la file locale et la logique du cadre.
 
 ## Intégration Orion (compteur de bouteilles)
 

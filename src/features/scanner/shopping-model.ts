@@ -29,6 +29,10 @@ export interface ShoppingScan {
   wineId?: number
   /** Information affichée dans la liste, par exemple « déjà en cave ». */
   note?: string
+  /** Photo conservée localement et envoyée à la synchro pour nourrir l'index. */
+  photo?: Blob | null
+  /** Ressource privée créée côté serveur après envoi de la photo. */
+  labelAssetId?: number | null
 }
 
 const PLACEHOLDER = "Vin à identifier"
@@ -58,6 +62,7 @@ export function createScan(input: {
   vintageYear?: number | null
   id?: string
   now?: string
+  photo?: Blob | null
 }): ShoppingScan {
   const window = defaultDrinkWindow()
   const name = input.name?.trim()
@@ -76,6 +81,8 @@ export function createScan(input: {
     status: "pending",
     error: null,
     createdAt: input.now ?? new Date().toISOString(),
+    photo: input.photo ?? null,
+    labelAssetId: null,
   }
 }
 
@@ -102,6 +109,9 @@ export function mergeScan(scans: ShoppingScan[], incoming: ShoppingScan): Shoppi
     count: existing.count + 1,
     status: existing.status === "error" ? "pending" : existing.status,
     error: null,
+    photo: existing.photo ?? incoming.photo,
+    labelAssetId: existing.labelAssetId ?? incoming.labelAssetId,
+    note: existing.note ?? incoming.note,
   }
   return scans.map((scan, position) => position === index ? merged : scan)
 }
@@ -122,6 +132,7 @@ export function toBottlePayload(scan: ShoppingScan): Record<string, unknown> {
     drinkFromYear: scan.drinkFromYear,
     drinkToYear: Math.max(scan.drinkToYear, scan.drinkFromYear),
     grapes: scan.grapes,
+    labelAssetId: scan.labelAssetId ?? null,
   }
 }
 

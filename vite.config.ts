@@ -55,6 +55,13 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
+            // Le modèle de détection est volumineux : téléchargé au premier
+            // usage puis gardé en cache pour les courses suivantes hors-ligne.
+            urlPattern: /\/detection\/.*/i,
+            handler: "CacheFirst",
+            options: { cacheName: "vinora-detection-models", expiration: { maxEntries: 8, maxAgeSeconds: 31_536_000 } },
+          },
+          {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: "StaleWhileRevalidate",
             options: { cacheName: "vinora-font-styles", expiration: { maxEntries: 4, maxAgeSeconds: 31_536_000 } },

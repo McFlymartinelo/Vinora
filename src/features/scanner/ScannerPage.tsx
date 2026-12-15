@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { useNotify } from "../../aura/notify/react"
-import { Badge, Button, Card, EmptyState, Input, ListRow, Skeleton } from "../../aura/react"
+import { Badge, Button, Card, EmptyState, Input, ListRow, Segmented, Sheet, Skeleton } from "../../aura/react"
 import { BottleFormSheet, type BottleDraft } from "../bottles/BottleFormSheet"
 import { PurchaseFormSheet } from "../purchases/PurchaseFormSheet"
-import { readWineLabel } from "./read-label"
+import { prepareImage, readWineLabel } from "./read-label"
 import { LabelCropSheet } from "./LabelCropSheet"
+import { BottleCapture } from "./BottleCapture"
 import { createScan, isPlaceholder, mergeScan, type ShoppingScan } from "./shopping-model"
 import { loadScans, persistScans } from "./shopping-store"
 import { syncShoppingScans } from "./shopping-sync"
@@ -94,10 +95,12 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
   const bottlePhotoInputRef = useRef<HTMLInputElement>(null)
 
   const [shoppingMode, setShoppingMode] = useState(false)
+  const [cameraMode, setCameraMode] = useState<"ean" | "photo">("ean")
   const [shoppingScans, setShoppingScans] = useState<ShoppingScan[]>([])
   const [shoppingSyncing, setShoppingSyncing] = useState(false)
   const [shoppingNotice, setShoppingNotice] = useState<string | null>(null)
   const [readingBottlePhoto, setReadingBottlePhoto] = useState(false)
+  const [nearMatch, setNearMatch] = useState<{ candidate: VisualCandidate; photo: File } | null>(null)
   const [editingScan, setEditingScan] = useState<ShoppingScan | null>(null)
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine)
   const scansRef = useRef<ShoppingScan[]>([])
@@ -158,38 +161,53 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
     }
   }, [updateScans])
 
-  const handleBottlePhoto = useCallback(async (file: File) => {
+  const handleBottlePhoto = useCallback(async (file: File, skipVisual = false) => {
     setReadingBottlePhoto(true)
     setShoppingNotice("Analyse de la photo de la bouteille…")
-    const base = createScan({ ean: null })
+    const photo = await prepareImage(file)
+    const base = createScan({ ean: null, photo })
     try {
-      const visual = await searchWineByPhoto(file)
-      const candidate = visual.matched ? visual.candidates[0] : undefined
-      if (candidate) {
-        updateScans((current) => mergeScan(current, {
-          ...base,
-          name: candidate.name,
-          producer: candidate.producer,
-          color: candidate.color,
-          wineType: candidate.wineType,
-          vintageYear: candidate.vintageYear,
-          drinkFromYear: candidate.drinkFromYear,
-          drinkToYear: candidate.drinkToYear,
-          status: "existing",
-          wineId: candidate.wineId,
-          note: `Reconnue sur la photo : ${candidate.name} · déjà dans ta cave.`,
-        }))
-        setShoppingNotice(`${candidate.name} reconnue dans ta cave.`)
-        return
+      if (!skipVisual) {
+        const visual = await searchWineByPhoto(file)
+        const candidate = visual.matched ? visual.candidates[0] : undefined
+        if (candidate) {
+          updateScans((current) => mergeScan(current, {
+            ...base,
+            name: candidate.name,
+            producer: candidate.producer,
+            color: candidate.color,
+            wineType: candidate.wineType,
+            vintageYear: candidate.vintageYear,
+            drinkFromYear: candidate.drinkFromYear,
+            drinkToYear: candidate.drinkToYear,
+            status: "existing",
+            wineId: candidate.wineId,
+            note: `Reconnue sur la photo : ${candidate.name} · déjà dans ta cave.`,
+          }))
+          void confirmVisualMatch(photo, candidate.wineId).catch(() => {})
+          setShoppingNotice(`${candidate.name} reconnue dans ta cave.`)
+          return
+        }
+        const near = visual.candidates.find((entry) => entry.score >= 0.72)
+        if (near) {
+          setNearMatch({ candidate: near, photo })
+          setShoppingNotice(`Correspondance possible (${Math.round(near.score * 100)} %) : confirme d’un clic.`)
+          return
+        }
       }
       const reading = await readWineLabel(file, () => {})
       const name = reading.name?.trim()
       if (name && !isPlaceholder(name)) {
+        const details = [
+          reading.appellation ? `Appellation : ${reading.appellation}` : null,
+          reading.region ? `Région : ${reading.region}` : null,
+        ].filter(Boolean).join(" · ")
         updateScans((current) => mergeScan(current, {
           ...base,
           name: name.slice(0, 180),
+          producer: reading.producer ?? null,
           vintageYear: reading.vintageYear ?? null,
-          note: "Nom proposé par la lecture de l’étiquette : à vérifier.",
+          note: details || "Nom proposé par la lecture de l’étiquette : à vérifier.",
         }))
         setShoppingNotice(`Lecture de l’étiquette : ${name} ajoutée à la session.`)
       } else {
@@ -583,6 +601,7 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
     if (shoppingMode) {
       setCameraActive(false)
       setShoppingMode(false)
+      setCameraMode("ean")
       setShoppingNotice(null)
       setEditingScan(null)
       return
@@ -593,13 +612,35 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
     setFormOpen(false)
     setShoppingNotice(null)
     handledScan.current = false
+    setCameraActive(false)
     setShoppingMode(true)
-    setCameraActive(true)
+    setCameraMode("photo")
   }
 
   function saveEditedScan(scan: ShoppingScan) {
     updateScans((current) => current.map((item) => item.id === scan.id ? scan : item))
     setEditingScan(null)
+  }
+
+  function acceptNearMatch() {
+    if (!nearMatch) return
+    const { candidate, photo } = nearMatch
+    updateScans((current) => mergeScan(current, {
+      ...createScan({ ean: null, photo }),
+      name: candidate.name,
+      producer: candidate.producer,
+      color: candidate.color,
+      wineType: candidate.wineType,
+      vintageYear: candidate.vintageYear,
+      drinkFromYear: candidate.drinkFromYear,
+      drinkToYear: candidate.drinkToYear,
+      status: "existing",
+      wineId: candidate.wineId,
+      note: `Reconnue après validation (${Math.round(candidate.score * 100)} %).`,
+    }))
+    void confirmVisualMatch(photo, candidate.wineId).catch(() => {})
+    setNearMatch(null)
+    setShoppingNotice(`${candidate.name} ajoutée à la session.`)
   }
 
   function startCamera() {
@@ -628,7 +669,14 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
     setFormOpen(true)
   }
 
-  const cameraCard = (
+  const handlePhotoCapture = useCallback(async (file: File) => {
+    if (shoppingMode) await handleBottlePhoto(file)
+    else await handleLabel(file)
+  }, [handleBottlePhoto, handleLabel, shoppingMode])
+
+  const cameraPanel = cameraMode === "photo" ? (
+    <BottleCapture active onCapture={handlePhotoCapture} />
+  ) : (
     <Card variant="soft" className="vinora-scanner__camera-card">
       {cameraActive ? (
         <>
@@ -688,12 +736,21 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
           <Button variant={shoppingMode ? "soft" : "outline"} onClick={toggleShoppingMode}>
             {shoppingMode ? "Quitter le mode courses" : "Mode courses : scanner plusieurs bouteilles"}
           </Button>
+          <Segmented
+            label="Mode de capture"
+            value={cameraMode}
+            onChange={setCameraMode}
+            options={[
+              { value: "ean", label: "Code-barres EAN" },
+              { value: "photo", label: "Photo bouteille" },
+            ]}
+          />
         </div>
       </header>
 
       {shoppingMode ? (
         <ShoppingSession
-          camera={cameraCard}
+          camera={cameraPanel}
           scans={shoppingScans}
           online={online}
           syncing={shoppingSyncing}
@@ -765,7 +822,7 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
             </Card>
           ) : null}
 
-          {cameraCard}
+          {cameraPanel}
 
           <form className="vinora-scanner__manual" onSubmit={(event) => { event.preventDefault(); void searchEan(ean.trim()) }}>
             <label className="aura-label" htmlFor="manual-ean">Ou saisir le code EAN</label>
@@ -923,6 +980,39 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
           </form>
         </>
       )}
+
+      <Sheet
+        open={nearMatch != null}
+        onClose={() => setNearMatch(null)}
+        title="C'est cette bouteille ?"
+        description="La photo ressemble à une bouteille déjà dans ta cave, mais le score est sous le seuil de reconnaissance automatique."
+        className="vinora-form-sheet"
+        footer={nearMatch ? (
+          <>
+            <Button variant="ghost" onClick={() => {
+              const file = nearMatch.photo
+              setNearMatch(null)
+              void handleBottlePhoto(file, true)
+            }}>Non, lire l’étiquette</Button>
+            <Button onClick={acceptNearMatch}>Oui, c’est celle-ci</Button>
+          </>
+        ) : null}
+      >
+        {nearMatch ? (
+          <div className="aura-stack">
+            <ListRow title="Bouteille proposée" subtitle={nearMatch.candidate.name} />
+            <ListRow title="Score" subtitle={`${Math.round(nearMatch.candidate.score * 100)} % de similarité`} />
+            {nearMatch.candidate.labelAssetId ? (
+              <img
+                className="vinora-visual-match__photo"
+                src={`/api/media/${nearMatch.candidate.labelAssetId}`}
+                alt={`Étiquette de ${nearMatch.candidate.name}`}
+              />
+            ) : null}
+            <p className="aura-hint">Si tu confirmes, cette photo sera ajoutée à l’index pour améliorer les prochaines reconnaissances.</p>
+          </div>
+        ) : null}
+      </Sheet>
 
       <LabelCropSheet
         file={labelPhotoFile}

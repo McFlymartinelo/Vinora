@@ -13,7 +13,7 @@ import { getWineDetails, GrapeMindsError, searchWine } from "../integrations/gra
 import { readLabelImage } from "../integrations/label-reader.js"
 import { lookupOpenFoodFacts } from "../integrations/open-food-facts.js"
 import { defaultVisualEmbedder, extractVisualEmbeddingCrops, VisualModelUnavailableError, type ImageEmbedder } from "../integrations/visual-embedder.js"
-import { normalizeVector, rankVisualEmbeddings, readVisualThreshold, vectorToBuffer } from "../integrations/visual-index.js"
+import { normalizeVector, rankVisualEmbeddingsWithQueries, readVisualThreshold, vectorToBuffer } from "../integrations/visual-index.js"
 import { registerOpenApi } from "./openapi.js"
 
 type Database = ReturnType<typeof openDatabase>["db"]
@@ -358,9 +358,11 @@ export function createVinoraRouter({
     await ensureValidImage(original)
     const threshold = readVisualThreshold()
     const startedAt = performance.now()
-    let queryVector: Float32Array
+    let queryVectors: Float32Array[]
     try {
-      queryVector = normalizeVector(await visualEmbedder.embed(original))
+      const crops = await extractVisualEmbeddingCrops(original)
+      queryVectors = []
+      for (const crop of crops) queryVectors.push(normalizeVector(await visualEmbedder.embed(crop)))
     } catch (error) {
       if (error instanceof VisualModelUnavailableError) {
         res.json({ available: false, matched: false, threshold, candidates: [] })
@@ -381,7 +383,7 @@ export function createVinoraRouter({
        JOIN wines w ON w.user_id = ve.user_id AND w.archived_at IS NULL
          AND (w.id = ve.wine_id OR (ve.wine_id IS NULL AND w.label_asset_id = ve.media_asset_id))
        WHERE ve.user_id = ? AND ve.model = ? AND ve.dimensions = ?`,
-      [user.id, visualEmbedder.modelId, queryVector.length],
+      [user.id, visualEmbedder.modelId, queryVectors[0]!.length],
     ) as Array<{
       linkWineId: number | null; linkMediaAssetId: number | null; embedding: Uint8Array; dimensions: number;
       wineId: number; name: string; domaine: string | null; producer: string | null; appellation: string | null;
@@ -389,7 +391,7 @@ export function createVinoraRouter({
       barcodeEan: string | null; drinkFromYear: number; drinkToYear: number; labelAssetId: number | null;
       quantityAvailable: number;
     }>
-    const ranked = rankVisualEmbeddings(queryVector, rows).slice(0, 3)
+    const ranked = rankVisualEmbeddingsWithQueries(queryVectors, rows).slice(0, 3)
     const candidates = ranked.map(({ row, score }) => ({
       wineId: row.wineId,
       name: row.name,
@@ -425,29 +427,35 @@ export function createVinoraRouter({
     }
     const original = await readSingleImage(req)
     await ensureValidImage(original)
-    let vector: Float32Array
+    let vectors: Float32Array[]
     try {
-      vector = normalizeVector(await visualEmbedder.embed(original))
+      const crops = await extractVisualEmbeddingCrops(original)
+      vectors = []
+      for (const crop of crops) vectors.push(normalizeVector(await visualEmbedder.embed(crop)))
     } catch (error) {
       if (error instanceof VisualModelUnavailableError) {
         throw new ApiError(503, "La recherche visuelle n’est pas disponible sur ce serveur.", "visual_search_unavailable")
       }
       throw new ApiError(400, "Impossible d’analyser cette image.", "invalid_image")
     }
-    if (vector.length !== visualEmbedder.dimensions) {
+    if (vectors.some((vector) => vector.length !== visualEmbedder.dimensions)) {
       throw new ApiError(500, "Empreinte visuelle invalide.", "visual_embedding_invalid")
     }
-    db.run(
-      `INSERT INTO visual_embeddings (user_id, wine_id, embedding, dimensions, model, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [user.id, query.wineId, vectorToBuffer(vector), vector.length, visualEmbedder.modelId, new Date().toISOString()],
-    )
-    res.status(201).json({ indexed: true, wineId: query.wineId })
+    const now = new Date().toISOString()
+    for (const vector of vectors) {
+      db.run(
+        `INSERT INTO visual_embeddings (user_id, wine_id, embedding, dimensions, model, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [user.id, query.wineId, vectorToBuffer(vector), vector.length, visualEmbedder.modelId, now],
+      )
+    }
+    res.status(201).json({ indexed: true, wineId: query.wineId, embeddings: vectors.length })
   }))
 
   const mediaUploadLimit = rateLimit({
     windowMs: 15 * 60_000,
-    limit: 10,
+    // Une session de courses peut photographier plusieurs dizaines de bouteilles.
+    limit: 60,
     standardHeaders: "draft-8",
     legacyHeaders: false,
     handler: (_req, res) => res.status(429).json({ error: "Trop d’envois d’images.", code: "rate_limited" }),

@@ -46,6 +46,25 @@ test("ne propose pas de bruit comme nom de vin", () => {
   assert.deepEqual(empty.suggestions, [])
 })
 
+test("distingue producteur, cuvée et appellation sur une étiquette de Provence", () => {
+  const parsed = parseLabelText([
+    "ESTANDON",
+    "LUMIERE",
+    "2025",
+    "EN SERENA",
+    "COTEAUX VARO",
+    "PROVENCE",
+  ].join("\n"), Date.UTC(2026, 0, 1))
+
+  assert.equal(parsed.producer, "ESTANDON")
+  assert.equal(parsed.cuvee, "LUMIERE")
+  assert.equal(parsed.name, "ESTANDON LUMIERE")
+  assert.match(parsed.appellation ?? "", /Coteaux Varois/)
+  assert.equal(parsed.region, "Provence")
+  assert.equal(parsed.vintageYear, 2025)
+  assert.ok(!/COTEAUX|PROVENCE/i.test(parsed.name ?? ""))
+})
+
 test("replie les accents et ligatures pour la comparaison", () => {
   assert.equal(fold("Château d'Œil Côtes-du-Rhône"), "CHATEAU D'OEIL COTES-DU-RHONE")
 })

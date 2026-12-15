@@ -9,6 +9,10 @@ export interface LabelReading {
   vintageYear: number | null
   text: string
   suggestions: string[]
+  producer?: string | null
+  cuvee?: string | null
+  appellation?: string | null
+  region?: string | null
 }
 
 const MAX_UPLOAD_BYTES = 12_000_000
@@ -19,7 +23,7 @@ const CLIENT_MAX_EDGE = 2000
  * souvent 4 Mo pour une résolution inutilement élevée). En cas d'échec, la
  * photo d'origine est envoyée : le serveur la redimensionne de toute façon.
  */
-async function prepareImage(file: File): Promise<File> {
+export async function prepareImage(file: File): Promise<File> {
   if (typeof document === "undefined" || typeof createImageBitmap !== "function") return file
   let bitmap: ImageBitmap | null = null
   try {

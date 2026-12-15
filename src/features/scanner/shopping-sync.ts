@@ -80,6 +80,19 @@ async function run(): Promise<SyncResult> {
     }
     await saveScan({ ...current, status: "syncing", error: null })
     try {
+      // Chaque photo alimente l'index visuel : on l'envoie d'abord comme
+      // ressource privée, puis on rattache l'asset à la référence créée.
+      if (current.photo && current.labelAssetId == null) {
+        const form = new FormData()
+        form.set("photo", current.photo, "bouteille.jpg")
+        const upload = await fetch("/api/media", { method: "POST", credentials: "same-origin", body: form })
+        if (!upload.ok) throw new Error("La photo n’a pas pu être envoyée.")
+        const uploaded = await upload.json() as { asset?: { id?: number } }
+        const assetId = Number(uploaded.asset?.id)
+        if (!Number.isFinite(assetId)) throw new Error("Photo envoyée mais non indexée.")
+        current = { ...current, labelAssetId: assetId }
+        await saveScan({ ...current, status: "syncing", error: null })
+      }
       const response = await fetch("/api/bottles", {
         method: "POST",
         credentials: "same-origin",

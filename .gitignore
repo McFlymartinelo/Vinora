@@ -16,4 +16,5 @@ backups/
 npm-debug.log*
 public/tesseract/
 *.traineddata
+public/detection/
 vision-assets/

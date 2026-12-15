@@ -6,6 +6,7 @@
  * Les données de langue sont lues depuis TESSDATA_PATH, jamais depuis un CDN.
  */
 import { resolve } from "node:path"
+import sharp from "sharp"
 import { createWorker, PSM } from "tesseract.js"
 
 export interface LabelReading {
@@ -14,6 +15,10 @@ export interface LabelReading {
   text: string
   /** Requêtes à essayer dans l'ordre, la première qui trouve des vins gagne. */
   suggestions: string[]
+  producer?: string | null
+  cuvee?: string | null
+  appellation?: string | null
+  region?: string | null
 }
 
 const TIMEOUT_MS = 25_000
@@ -87,6 +92,7 @@ const APPELLATIONS: Array<{ label: string; pattern: RegExp }> = [
   { label: "Alsace", pattern: /\bALSACE\b/ },
   { label: "Riesling", pattern: /\bRIESLING\b/ },
   { label: "Gewurztraminer", pattern: /\bGEWURZTRAMINER\b/ },
+  { label: "Coteaux Varois en Provence", pattern: /\bCOTEAUX?\s+VARO(?:IS)?\b/ },
   { label: "Provence", pattern: /\bPROVENCE\b/ },
   { label: "Bandol", pattern: /\bBANDOL\b/ },
   { label: "Cassis", pattern: /\bCASSIS\b/ },
@@ -104,6 +110,21 @@ const APPELLATIONS: Array<{ label: string; pattern: RegExp }> = [
   { label: "Corse", pattern: /\bCORSE\b/ },
   { label: "Côtes de Provence", pattern: /\bCOTES?\s+DE\s+PROVENCE\b/ },
   { label: "Côtes du Roussillon", pattern: /\bCOTES?\s+DU\s+ROUSSILLON\b/ },
+]
+
+const REGIONS: Array<{ label: string; pattern: RegExp }> = [
+  { label: "Bourgogne", pattern: /\b(?:BOURGOGNE|JOURGOGNE)\b/ },
+  { label: "Bordeaux", pattern: /\bBORDEAUX\b/ },
+  { label: "Provence", pattern: /\bPROVENCE\b/ },
+  { label: "Rhône", pattern: /\bRHONE\b/ },
+  { label: "Loire", pattern: /\bLOIRE\b/ },
+  { label: "Alsace", pattern: /\bALSACE\b/ },
+  { label: "Languedoc", pattern: /\bLANGUEDOC\b/ },
+  { label: "Roussillon", pattern: /\bROUSSILLON\b/ },
+  { label: "Champagne", pattern: /\bCHAMPAGNE\b/ },
+  { label: "Jura", pattern: /\bJURA\b/ },
+  { label: "Savoie", pattern: /\bSAVOIE\b/ },
+  { label: "Corse", pattern: /\bCORSE\b/ },
 ]
 
 export function fold(value: string): string {
@@ -187,28 +208,42 @@ export function parseLabelText(rawText: string, now: number = Date.now()): Omit<
   const vintageYear = extractVintage(foldedText, currentYear)
   const appellations = findAppellations(foldedText)
   const appellation = appellations.join(" ")
+  const region = REGIONS.find(({ pattern }) => pattern.test(foldedText))?.label ?? null
 
   const usableLines = lines.filter((line) => !/^\d+$/.test(line))
   const readableLines = usableLines.filter((line) => !isNoiseLine(line))
   const candidateLines = readableLines.filter((line) => !/^[0-9OQ]{4}$/.test(line) && line.length >= 3)
-  // Une ligne qui n'est que l'appellation (« MARGAUX », « JOURGOGNE ALIGO! »)
-  // fait doublon avec la requête d'appellation normalisée.
+  // Une ligne qui n'est que l'appellation (« MARGAUX », « COTEAUX VARO »)
+  // fait doublon avec la requête d'appellation normalisée. Les régions sont
+  // écartées pour la même raison : ce ne sont pas des noms de producteur.
   const queryLines = candidateLines.filter((line) => {
     if (PRODUCER_LINE.test(line)) return true
     const folded = fold(line)
     return !APPELLATIONS.some(({ pattern }) => pattern.test(folded))
+      && !REGIONS.some(({ pattern }) => pattern.test(folded))
   })
 
-  const producer = queryLines
+  const ranked = queryLines
     .map((line, index) => ({
       line,
       index,
       score: (PRODUCER_LINE.test(line) ? 3 : 0)
         + (line.length >= 6 && line.length <= 80 ? 1 : 0)
-        + (appellations.some((value) => fold(line).includes(fold(value))) ? 1 : 0),
+        + (appellations.some((value) => fold(line).includes(fold(value))) ? 1 : 0)
+        + Math.max(0, 4 - index) / 4,
     }))
-    .filter((entry) => PRODUCER_LINE.test(entry.line))
-    .sort((a, b) => b.score - a.score || a.index - b.index)[0]?.line ?? null
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+
+  // Un domaine se reconnaît à son préfixe, mais beaucoup d'étiquettes
+  // n'en ont pas : on accepte alors la première ligne « marque » haute.
+  const producer = (ranked.find((entry) => PRODUCER_LINE.test(entry.line))
+    ?? ranked.find((entry) => entry.index <= 8 && entry.line.length >= 4 && /\p{L}{4}/u.test(entry.line)))?.line ?? null
+  const producerIndex = producer ? queryLines.indexOf(producer) : -1
+  const cuvee = queryLines
+    .map((line, index) => ({ line, index }))
+    .filter(({ line, index }) => index > producerIndex && index - producerIndex <= 4
+      && line !== producer && line.length >= 3 && line.length <= 28 && !/\d/.test(line))
+    .sort((a, b) => a.index - b.index)[0]?.line ?? null
 
   const longest = queryLines.reduce<string | null>((best, line) => best == null || line.length > best.length ? line : best, null)
 
@@ -218,12 +253,17 @@ export function parseLabelText(rawText: string, now: number = Date.now()): Omit<
     .filter((word) => word.length >= 5 && !STOP_WORDS.has(fold(word)))
   const uniqueWords = [...new Set(words)].slice(0, 3)
 
-  const name = producer || appellation || longest || null
+  const name = producer
+    ? [producer, cuvee && !fold(producer).includes(fold(cuvee)) ? cuvee : null].filter(Boolean).join(" ")
+    : appellation || longest || null
 
   const suggestions = [
+    name,
     producer,
+    cuvee,
     longest,
     appellation,
+    region,
     ...uniqueWords,
     ...queryLines,
   ]
@@ -242,7 +282,16 @@ export function parseLabelText(rawText: string, now: number = Date.now()): Omit<
 
   const textLines = lines.slice(0, 8)
 
-  return { name, vintageYear, suggestions: unique, lines: textLines }
+  return {
+    name,
+    vintageYear,
+    suggestions: unique,
+    producer,
+    cuvee,
+    appellation: appellation || null,
+    region,
+    lines: textLines,
+  }
 }
 
 type OcrWorker = Awaited<ReturnType<typeof createWorker>>
@@ -330,7 +379,29 @@ async function recognizeWithTimeout(worker: OcrWorker, image: Buffer, psm: PSM) 
   }
 }
 
+/**
+ * Agrandit, redresse et augmente le contraste avant Tesseract. Sur une photo
+ * de bouteille entière, le texte de l'étiquette occupe peu de pixels : ce
+ * prétraitement améliore nettement la lecture des caractères.
+ */
+async function prepareOcrImage(image: Buffer): Promise<Buffer> {
+  try {
+    return await sharp(image, { failOn: "error", limitInputPixels: 40_000_000 })
+      .rotate()
+      .flatten({ background: "#ffffff" })
+      .resize({ width: 2400, fit: "inside", withoutEnlargement: false })
+      .greyscale()
+      .normalise()
+      .sharpen()
+      .png()
+      .toBuffer()
+  } catch {
+    return image
+  }
+}
+
 export async function readLabelImage(image: Buffer): Promise<LabelReading> {
+  const prepared = await prepareOcrImage(image)
   return withOcrWorker(async (worker) => {
     // Deux modes de segmentation : le texte dispersé (titres + mentions) et
     // la détection automatique de blocs. On garde la lecture la plus riche.
@@ -339,13 +410,17 @@ export async function readLabelImage(image: Buffer): Promise<LabelReading> {
     let lastError: unknown = null
     for (const psm of passes) {
       try {
-        const result = await recognizeWithTimeout(worker, image, psm)
+        const result = await recognizeWithTimeout(worker, prepared, psm)
         const parsed = parseLabelText(result.data.text)
         const reading: LabelReading = {
           name: parsed.name,
           vintageYear: parsed.vintageYear,
           text: parsed.lines.join(" / "),
           suggestions: parsed.suggestions,
+          producer: parsed.producer,
+          cuvee: parsed.cuvee,
+          appellation: parsed.appellation,
+          region: parsed.region,
         }
         if (!best || scoreReading(reading) > scoreReading(best)) best = reading
       } catch (error) {

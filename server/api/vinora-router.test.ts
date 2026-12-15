@@ -1211,7 +1211,8 @@ test("recherche visuelle : indexe les photos, reconnaît une bouteille et isole 
       body: visualPhotoForm(imageB),
     })
     assert.equal(confirm.status, 201)
-    assert.equal(app.db.get("SELECT count(*) AS count FROM visual_embeddings WHERE wine_id = ?", [bottle.id])?.count, 1)
+    // Une photo confirmée alimente l'index avec l'image entière et deux zones.
+    assert.equal(app.db.get("SELECT count(*) AS count FROM visual_embeddings WHERE wine_id = ?", [bottle.id])?.count, 3)
 
     const searchAfterConfirm = await fetch(`${app.baseUrl}/catalog/visual-search`, {
       method: "POST",
