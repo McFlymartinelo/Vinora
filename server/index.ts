@@ -9,6 +9,7 @@ import { createExpressAuthRouter } from "../src/aura/auth/server/adapters/expres
 import { createPushService, createWebPushSender } from "../src/aura/notify/server/index.mjs"
 import { noCache, setPwaCacheHeaders } from "../src/aura/pwa/cache-headers.snippet.mjs"
 import { openDatabase } from "./db/migrations.js"
+import { createOrionBridgeRouter, ORION_BRIDGE_TOKEN_MIN_LENGTH } from "./api/orion-bridge.js"
 import { createVinoraRouter } from "./api/vinora-router.js"
 import { backfillVisualEmbeddings } from "./integrations/visual-backfill.js"
 import { getVisionEmbedder } from "./integrations/visual-embedder.js"
@@ -39,6 +40,11 @@ if (!registrationCode || registrationCode.length < 16) {
 }
 if (!Number.isInteger(port) || port < 1 || port > 65_535) {
   throw new Error("PORT invalide.")
+}
+
+const orionBridgeToken = process.env.ORION_BRIDGE_TOKEN?.trim() || null
+if (orionBridgeToken && orionBridgeToken.length < ORION_BRIDGE_TOKEN_MIN_LENGTH) {
+  throw new Error(`ORION_BRIDGE_TOKEN doit contenir au moins ${ORION_BRIDGE_TOKEN_MIN_LENGTH} caractères.`)
 }
 
 const { db, migrations } = openDatabase({ file: databasePath })
@@ -215,6 +221,9 @@ app.get("/api/notifications/schedule", asyncRoute(async (req, res) => {
   const user = await requireUser(req, auth)
   res.json({ items: await push.scheduleFor(user.id) })
 }))
+if (orionBridgeToken) {
+  app.use("/api/integrations/orion", createOrionBridgeRouter({ db, token: orionBridgeToken }))
+}
 app.use("/api", createVinoraRouter({
   db,
   auth,

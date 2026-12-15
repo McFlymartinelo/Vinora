@@ -21,6 +21,16 @@ npm run dev
 
 L’application et l’API sont servies sur `http://localhost:3000`.
 
+## Intégration Orion (compteur de bouteilles)
+
+Pour afficher le nombre de bouteilles de la cave dans la fiche **Cave à vin**
+d'Orion, définir dans `.env` un jeton partagé `ORION_BRIDGE_TOKEN` (au moins
+32 caractères, identique à `VINORA_API_TOKEN` côté Orion). Vinora expose alors
+`GET /api/integrations/orion/summary`, protégé par
+`Authorization: Bearer <jeton>`, qui renvoie `bottlesCount`, `referenceCount`
+et `updatedAt` pour les vins non archivés. Sans jeton, la route n'est pas
+montée.
+
 ## Base de données et vérifications
 
 Les migrations SQL versionnées de `server/db/migrations/` sont appliquées au démarrage. Une migration déjà appliquée est immuable : toute évolution du schéma doit être ajoutée dans un nouveau fichier numéroté.
