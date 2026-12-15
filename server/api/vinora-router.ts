@@ -73,7 +73,7 @@ const bottleFields = {
   region: optionalText(120),
   country: optionalText(100),
   color: z.enum(["red", "white", "rose", "orange", "other"]),
-  wineType: z.enum(["still", "sparkling", "fortified", "sweet", "other"]),
+  wineType: z.enum(["still", "sparkling", "champagne", "fortified", "sweet", "other"]),
   vintageYear: year.nullable().optional(),
   barcodeEan: ean,
   drinkFromYear: year,
@@ -1630,7 +1630,7 @@ function scoreRecommendation(
   if (status === "soon") reasons.push("Sa fenêtre est ouverte et approche de sa fin.")
 
   if (/fromage|cheese/.test(context)) {
-    if (["white", "rose"].includes(wine.color) || wine.wineType === "sparkling") {
+    if (["white", "rose"].includes(wine.color) || ["sparkling", "champagne"].includes(wine.wineType)) {
       score += 3
       reasons.push("Son profil blanc, rosé ou effervescent accompagne bien un plateau de fromages.")
     } else if (wine.color === "red") {
@@ -1639,7 +1639,7 @@ function scoreRecommendation(
     }
   }
   if (/poisson|fruits de mer|huitre|crustace|fish|seafood/.test(context)) {
-    if (["white", "rose"].includes(wine.color) || wine.wineType === "sparkling") {
+    if (["white", "rose"].includes(wine.color) || ["sparkling", "champagne"].includes(wine.wineType)) {
       score += 4
       reasons.push("Sa couleur et son style conviennent aux produits de la mer.")
     }

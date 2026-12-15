@@ -21,46 +21,54 @@ export function runMigrations(db: Database, options: RunMigrationsOptions = {}) 
 
   if (files.length === 0) throw new Error(`Aucune migration SQL trouvée dans ${directory}.`)
 
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS schema_migrations (
-      version TEXT PRIMARY KEY,
-      checksum_sha256 TEXT NOT NULL CHECK (length(checksum_sha256) = 64),
-      applied_at TEXT NOT NULL
-    )
-  `)
-
-  let applied = 0
-  for (const file of files) {
-    const sql = readFileSync(resolve(directory, file), "utf8")
-    const checksum = createHash("sha256").update(sql).digest("hex")
-    const existing = db.get(
-      "SELECT checksum_sha256 FROM schema_migrations WHERE version = ?",
-      [file],
-    ) as { checksum_sha256: string } | undefined
-
-    if (existing) {
-      if (existing.checksum_sha256 !== checksum) {
-        throw new Error(`Migration déjà appliquée puis modifiée : ${file}. Ajouter une nouvelle migration.`)
-      }
-      continue
-    }
-
-    db.exec("BEGIN IMMEDIATE")
-    try {
-      db.exec(sql)
-      db.run(
-        "INSERT INTO schema_migrations (version, checksum_sha256, applied_at) VALUES (?, ?, ?)",
-        [file, checksum, now()],
+  // Les migrations peuvent reconstruire une table référencée par des clés
+  // étrangères. PRAGMA foreign_keys étant ignoré dans une transaction, on le
+  // désactive le temps des migrations puis on le rétablit systématiquement.
+  db.exec("PRAGMA foreign_keys = OFF")
+  try {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS schema_migrations (
+        version TEXT PRIMARY KEY,
+        checksum_sha256 TEXT NOT NULL CHECK (length(checksum_sha256) = 64),
+        applied_at TEXT NOT NULL
       )
-      db.exec("COMMIT")
-      applied += 1
-    } catch (error) {
-      db.exec("ROLLBACK")
-      throw new Error(`Échec de la migration ${file}; transaction annulée.`, { cause: error })
-    }
-  }
+    `)
 
-  return { applied, total: files.length }
+    let applied = 0
+    for (const file of files) {
+      const sql = readFileSync(resolve(directory, file), "utf8")
+      const checksum = createHash("sha256").update(sql).digest("hex")
+      const existing = db.get(
+        "SELECT checksum_sha256 FROM schema_migrations WHERE version = ?",
+        [file],
+      ) as { checksum_sha256: string } | undefined
+
+      if (existing) {
+        if (existing.checksum_sha256 !== checksum) {
+          throw new Error(`Migration déjà appliquée puis modifiée : ${file}. Ajouter une nouvelle migration.`)
+        }
+        continue
+      }
+
+      db.exec("BEGIN IMMEDIATE")
+      try {
+        db.exec(sql)
+        db.run(
+          "INSERT INTO schema_migrations (version, checksum_sha256, applied_at) VALUES (?, ?, ?)",
+          [file, checksum, now()],
+        )
+        db.exec("COMMIT")
+        applied += 1
+      } catch (error) {
+        db.exec("ROLLBACK")
+        throw new Error(`Échec de la migration ${file}; transaction annulée.`, { cause: error })
+      }
+    }
+
+    return { applied, total: files.length }
+  } finally {
+    db.exec("PRAGMA foreign_keys = ON")
+  }
 }
 
 export interface OpenDatabaseOptions {

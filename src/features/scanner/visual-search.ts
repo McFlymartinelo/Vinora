@@ -12,7 +12,7 @@ export interface VisualCandidate {
   region: string | null
   country: string | null
   color: "red" | "white" | "rose" | "orange" | "other"
-  wineType: "still" | "sparkling" | "fortified" | "sweet" | "other"
+  wineType: "still" | "sparkling" | "champagne" | "fortified" | "sweet" | "other"
   vintageYear: number | null
   barcodeEan: string | null
   drinkFromYear: number

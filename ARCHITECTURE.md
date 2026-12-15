@@ -109,7 +109,7 @@ erDiagram
 
 | Table | Rôle et champs clés |
 |---|---|
-| `wines` | Référence : `id`, `user_id`, `name`, `domaine`, `producer`, `appellation`, `region`, `country`, `color` (`red`, `white`, `rose`, `orange`, `other`), `wine_type` (`still`, `sparkling`, `fortified`, `sweet`, `other`), `vintage_year` nullable, `barcode_ean` nullable, `drink_from_year`, `drink_to_year`, `personal_notes`, `label_asset_id`, `created_at`, `updated_at`, `archived_at`. Aucun champ de quantité. |
+| `wines` | Référence : `id`, `user_id`, `name`, `domaine`, `producer`, `appellation`, `region`, `country`, `color` (`red`, `white`, `rose`, `orange`, `other`), `wine_type` (`still`, `sparkling`, `champagne`, `fortified`, `sweet`, `other`), `vintage_year` nullable, `barcode_ean` nullable, `drink_from_year`, `drink_to_year`, `personal_notes`, `label_asset_id`, `created_at`, `updated_at`, `archived_at`. Aucun champ de quantité. |
 | `wine_grapes` | Cépages normalisés : `wine_id`, `user_id`, `grape_name`. Contrainte unique par vin et cépage. |
 | `locations` | Arbre d’emplacements avec `parent_id`, `kind` (`cellar`, `shelf`, `rack`, `row`, `slot`, `other`), nom, ordre et `archived_at`. Une clé composite garantit que parent et enfant appartiennent au même utilisateur. |
 | `purchases` | En-tête d’achat : date, fournisseur, notes, horodatage de création. Un achat peut contenir plusieurs vins. |

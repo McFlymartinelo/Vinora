@@ -37,7 +37,7 @@ test("applique les migrations une fois et garde les données à la réouverture"
   const file = join(directory, "vinora.sqlite")
   try {
     const first = openDatabase({ file, migrationsDirectory: MIGRATIONS })
-    assert.deepEqual(first.migrations, { applied: 4, total: 4 })
+    assert.deepEqual(first.migrations, { applied: 5, total: 5 })
     const ownerId = seedUser(first.db)
     first.db.run(
       `INSERT INTO wines
@@ -48,11 +48,65 @@ test("applique les migrations une fois et garde les données à la réouverture"
     first.db.close()
 
     const second = openDatabase({ file, migrationsDirectory: MIGRATIONS })
-    assert.deepEqual(second.migrations, { applied: 0, total: 4 })
+    assert.deepEqual(second.migrations, { applied: 0, total: 5 })
     assert.equal(second.db.get("SELECT count(*) AS count FROM aura_users")?.count, 1)
     assert.equal(second.db.get("SELECT name FROM wines WHERE user_id = ?", [ownerId])?.name, "Cuvée de test")
-    assert.equal(second.db.all("SELECT version FROM schema_migrations ORDER BY version").length, 4)
+    assert.equal(second.db.all("SELECT version FROM schema_migrations ORDER BY version").length, 5)
     second.db.close()
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test("ajoute la catégorie champagne sans perdre les bouteilles existantes", () => {
+  const directory = temporaryDirectory()
+  const file = join(directory, "vinora.sqlite")
+  const previousMigrations = join(directory, "previous-migrations")
+  try {
+    mkdirSync(previousMigrations)
+    const files = readdirSync(MIGRATIONS).sort()
+    for (const name of files.slice(0, -1)) {
+      copyFileSync(join(MIGRATIONS, name), join(previousMigrations, name))
+    }
+
+    const now = new Date().toISOString()
+    const before = openDatabase({ file, migrationsDirectory: previousMigrations })
+    const ownerId = seedUser(before.db)
+    before.db.run(
+      `INSERT INTO wines
+         (user_id, name, color, wine_type, drink_from_year, drink_to_year, created_at, updated_at)
+       VALUES (?, ?, 'white', 'sparkling', 2025, 2032, ?, ?)`,
+      [ownerId, "Cuvée existante", now, now],
+    )
+    before.db.run("INSERT INTO wine_grapes (wine_id, user_id, grape_name) VALUES (1, ?, 'Chardonnay')", [ownerId])
+    before.db.close()
+
+    const after = openDatabase({ file, migrationsDirectory: MIGRATIONS })
+    assert.deepEqual(after.migrations, { applied: 1, total: 5 })
+    assert.equal(after.db.get("SELECT wine_type FROM wines WHERE name = 'Cuvée existante'")?.wine_type, "sparkling")
+    assert.equal(after.db.get("SELECT grape_name FROM wine_grapes WHERE wine_id = 1")?.grape_name, "Chardonnay")
+    assert.deepEqual(
+      after.db.all("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'wines' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+        .map((index: { name: string }) => index.name),
+      ["idx_wines_owner_color", "idx_wines_owner_drink_window", "idx_wines_owner_name"],
+    )
+    assert.ok(after.db.all("PRAGMA foreign_key_list(wine_grapes)").every((fk: { table: string }) => fk.table === "wines"))
+
+    after.db.run(
+      `INSERT INTO wines
+         (user_id, name, color, wine_type, drink_from_year, drink_to_year, created_at, updated_at)
+       VALUES (?, ?, 'white', 'champagne', 2025, 2032, ?, ?)`,
+      [ownerId, "Champagne", now, now],
+    )
+    assert.equal(after.db.get("SELECT wine_type FROM wines WHERE name = 'Champagne'")?.wine_type, "champagne")
+    assert.throws(() => after.db.run(
+      `INSERT INTO wines
+         (user_id, name, color, wine_type, drink_from_year, drink_to_year, created_at, updated_at)
+       VALUES (?, ?, 'white', 'bogus', 2025, 2032, ?, ?)`,
+      [ownerId, "Invalide", now, now],
+    ), /CHECK constraint failed/)
+    assert.deepEqual(after.db.all("PRAGMA foreign_key_check"), [])
+    after.db.close()
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }

@@ -332,7 +332,7 @@ function colorLabel(color: string) {
 }
 
 function typeLabel(type: string) {
-  return ({ still: "Tranquille", sparkling: "Effervescent", fortified: "Muté", sweet: "Doux", other: "Autre" } as Record<string, string>)[type] ?? "Autre"
+  return ({ still: "Tranquille", sparkling: "Effervescent", champagne: "Champagne", fortified: "Muté", sweet: "Doux", other: "Autre" } as Record<string, string>)[type] ?? "Autre"
 }
 
 function movementLabel(type: string) {

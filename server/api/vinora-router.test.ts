@@ -130,6 +130,46 @@ test("crée une référence et un achat initial séparés et retourne les positi
   }
 })
 
+test("accepte la catégorie champagne et refuse un type inconnu", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("champagne@example.test")
+    const locationResponse = await request(app.baseUrl, token, "/locations", {
+      method: "POST",
+      body: JSON.stringify({ name: "Cave", kind: "cellar" }),
+    })
+    const { location } = await locationResponse.json() as { location: { id: number } }
+    const response = await request(app.baseUrl, token, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Champagne de test",
+        color: "white",
+        wineType: "champagne",
+        drinkFromYear: 2025,
+        drinkToYear: 2032,
+        openingPurchase: { purchasedOn: "2026-04-10", quantity: 1, locationId: location.id },
+      }),
+    })
+    assert.equal(response.status, 201)
+    const created = await response.json() as { wineType: string }
+    assert.equal(created.wineType, "champagne")
+
+    const invalid = await request(app.baseUrl, token, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Type inconnu",
+        color: "white",
+        wineType: "bogus",
+        drinkFromYear: 2025,
+        drinkToYear: 2032,
+      }),
+    })
+    assert.equal(invalid.status, 400)
+  } finally {
+    await app.close()
+  }
+})
+
 test("dégustation décrémente le stock atomiquement et rejoue une clé sans double consommation", async () => {
   const app = await setup()
   try {

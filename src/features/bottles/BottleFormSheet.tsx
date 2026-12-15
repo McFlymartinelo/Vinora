@@ -19,7 +19,7 @@ export interface BottleFormValue {
   region: string | null
   country: string | null
   color: "red" | "white" | "rose" | "orange" | "other"
-  wineType: "still" | "sparkling" | "fortified" | "sweet" | "other"
+  wineType: "still" | "sparkling" | "champagne" | "fortified" | "sweet" | "other"
   vintageYear: number | null
   barcodeEan: string | null
   drinkFromYear: number
@@ -236,6 +236,7 @@ export function BottleFormSheet({
             <option value="" disabled>Choisir le type</option>
             <option value="still">Tranquille</option>
             <option value="sparkling">Effervescent</option>
+            <option value="champagne">Champagne</option>
             <option value="fortified">Muté</option>
             <option value="sweet">Doux</option>
             <option value="other">Autre</option>
