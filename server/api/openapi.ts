@@ -89,6 +89,22 @@ export const openapiDocument = {
     "/catalog/visual-search": { post: { summary: "Recherche visuelle parmi les étiquettes déjà indexées de la cave (photo multipart, empreinte locale)", responses: { "200": { description: "Candidats et correspondance éventuelle" }, "400": { description: "Image invalide" } } } },
     "/catalog/visual-search/confirm": { post: { summary: "Associer une photo scannée à une référence pour enrichir l'index visuel", parameters: [{ name: "wineId", in: "query", required: true, schema: { type: "integer" } }], responses: { "201": { description: "Empreinte mémorisée" }, "404": { description: "Introuvable" }, "503": { description: "Recherche visuelle indisponible" } } } },
     "/catalog/label-reading": { post: { summary: "Lecture d'étiquette côté serveur (suggestion non enregistrée)", responses: { "200": { description: "Texte et millésime proposés" }, "504": { description: "Lecture impossible" } } } },
+    "/wines/identify": {
+      post: {
+        summary: "Pipeline hybride d'identification et d'enrichissement (EAN, photo d'étiquette Vision/OCR, texte), cache catalogue partagé, IA structurée et règles déterministes",
+        requestBody: {
+          content: {
+            "application/json": { schema: { type: "object", properties: { barcode: { type: "string" }, vintage: { type: ["integer", "null"] }, query: { type: "string" }, image: { type: "string", description: "Photo base64 ou data URL" }, extractOnly: { type: "boolean" }, purchaseDate: { type: "string", format: "date" } } } },
+            "multipart/form-data": { schema: { type: "object", properties: { photo: { type: "string", format: "binary" }, barcode: { type: "string" }, vintage: { type: "string" }, query: { type: "string" }, extractOnly: { type: "string" } } } },
+          },
+        },
+        responses: { "200": { description: "Identification, fiche catalogue enrichie et conseils de garde/service" }, "400": { description: "Entrée ou image invalide" } },
+      },
+    },
+    "/settings": {
+      get: { summary: "Paramètres de la cave (température de cave, marge avant fin de garde, fuseau)", responses: { "200": { description: "Paramètres" } } },
+      put: { summary: "Mettre à jour les paramètres de la cave", responses: { "200": { description: "Paramètres mis à jour" } } },
+    },
     "/media": { post: { summary: "Upload d’étiquette (image réelle, ré-encodée, privée)", responses: { "201": { description: "Ressource créée" } } } },
     "/media/{id}": { get: { summary: "Lire une étiquette privée", responses: { "200": { description: "image/webp" }, "404": { description: "Introuvable" } } } },
     "/notifications/schedule": {

@@ -6,6 +6,7 @@ COPY tsconfig.json tsconfig.build.json vite.config.ts index.html ./
 COPY scripts ./scripts
 COPY src ./src
 COPY server ./server
+COPY lib ./lib
 COPY public ./public
 RUN npm run build
 

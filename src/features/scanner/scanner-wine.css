@@ -495,3 +495,20 @@
   border: 2px solid #6fd08c;
   border-radius: 8px;
 }
+
+.vinora-scanner__identify-cta {
+  margin-top: 0.75rem;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.vinora-identify__vintage {
+  padding: 0.75rem;
+  border: 2px solid var(--aura-wine, #6e2337);
+  border-radius: var(--aura-r-md, 14px);
+  background: color-mix(in srgb, var(--aura-wine, #6e2337) 7%, var(--aura-surface, #fff));
+}
+
+.vinora-identify__vintage label {
+  font-weight: 700;
+}

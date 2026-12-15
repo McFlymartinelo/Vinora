@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { useAuth } from "../../aura/auth/react"
 import {
   Avatar,
@@ -50,8 +50,51 @@ export function ProfilePage({ onBack }: { onBack: () => void }) {
   const [signOutSheet, setSignOutSheet] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const [cellarTempC, setCellarTempC] = useState("12")
+  const [savingCellar, setSavingCellar] = useState(false)
+  const [cellarError, setCellarError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void fetch("/api/settings", { credentials: "same-origin", signal: controller.signal })
+      .then(async (response) => response.ok ? response.json() as Promise<{ cellarTempC?: number; settings?: { cellarTempC?: number } }> : null)
+      .then((payload) => {
+        if (controller.signal.aborted || !payload) return
+        const value = payload.cellarTempC ?? payload.settings?.cellarTempC
+        if (typeof value === "number") setCellarTempC(String(value))
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [])
 
   if (!user) return null
+
+  async function saveCellarSettings(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const parsed = Number(cellarTempC)
+    if (!Number.isInteger(parsed) || parsed < 4 || parsed > 24) {
+      setCellarError("La température de la cave doit être un entier entre 4 et 24 °C.")
+      return
+    }
+    setSavingCellar(true)
+    setCellarError(null)
+    setNotice(null)
+    try {
+      const response = await fetch("/api/settings", {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ cellarTempC: parsed }),
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "Impossible d’enregistrer les paramètres de la cave.")
+      setNotice("Température de la cave mise à jour.")
+    } catch (caught) {
+      setCellarError(messageOf(caught))
+    } finally {
+      setSavingCellar(false)
+    }
+  }
 
   const name = user.displayName?.trim() || user.email.split("@")[0] || "Mon profil"
   const created = memberSince(user.createdAt)
@@ -173,6 +216,28 @@ export function ProfilePage({ onBack }: { onBack: () => void }) {
             error={nameError ?? undefined}
           />
           <Button type="submit" size="sm" loading={savingName}>
+            Enregistrer
+          </Button>
+        </form>
+      </Card>
+
+      <Card>
+        <h2 className="aura-h3">Paramètres de la cave</h2>
+        <p className="aura-hint">
+          La température de la cave sert à calculer le temps de sortie des bouteilles avant le service et à ajuster la fin de garde (une cave à 10 °C ou moins prolonge d’un an les vins de garde).
+        </p>
+        <form className="vinora-profile__form" onSubmit={(event) => void saveCellarSettings(event)}>
+          <Input
+            label="Température de la cave (°C)"
+            type="number"
+            min={4}
+            max={24}
+            value={cellarTempC}
+            onChange={(event) => setCellarTempC(event.target.value)}
+            hint="Ex. 12 °C en cave traditionnelle, 10 °C en cave réglée."
+            error={cellarError ?? undefined}
+          />
+          <Button type="submit" size="sm" loading={savingCellar}>
             Enregistrer
           </Button>
         </form>

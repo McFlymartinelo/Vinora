@@ -6,6 +6,13 @@ import { PurchaseFormSheet } from "../purchases/PurchaseFormSheet"
 import { prepareImage, readWineLabel } from "./read-label"
 import { LabelCropSheet } from "./LabelCropSheet"
 import { BottleCapture } from "./BottleCapture"
+import {
+  WineIdentifySheet,
+  legacyColorForCatalog,
+  legacyWineTypeForCatalog,
+  type IdentifyResponse,
+  type WineIdentificationDraft,
+} from "./WineIdentifySheet"
 import { createScan, isPlaceholder, mergeScan, type ShoppingScan } from "./shopping-model"
 import { loadScans, persistScans } from "./shopping-store"
 import { syncShoppingScans } from "./shopping-sync"
@@ -90,7 +97,11 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
   const [visualStatus, setVisualStatus] = useState<VisualSearchStatus | null>(null)
   const [visualNote, setVisualNote] = useState<string | null>(null)
   const [purchaseMatch, setPurchaseMatch] = useState<VisualCandidate | null>(null)
+  const [identifyOpen, setIdentifyOpen] = useState(false)
+  const [identifyDraft, setIdentifyDraft] = useState<WineIdentificationDraft | null>(null)
+  const [identifyingLabel, setIdentifyingLabel] = useState(false)
   const labelInputRef = useRef<HTMLInputElement>(null)
+  const identifyInputRef = useRef<HTMLInputElement>(null)
   const barcodePhotoInputRef = useRef<HTMLInputElement>(null)
   const bottlePhotoInputRef = useRef<HTMLInputElement>(null)
 
@@ -276,12 +287,27 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
       const payload = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "La recherche du code-barres a échoué.")
       setLookup(payload as LookupResult)
+      if (!shoppingMode) {
+        const result = payload as LookupResult
+        setIdentifyDraft({
+          barcode: value,
+          winery: result.suggestions?.producer ?? "",
+          name: result.suggestions?.name ?? "",
+          appellation: "",
+          region: result.suggestions?.originHint ?? "",
+          country: "",
+          color: "RED",
+          vintage: parseOptionalVintage(wineVintage),
+          alcoholByVolume: null,
+        })
+        setIdentifyOpen(true)
+      }
     } catch (caught) {
       setLookupError(caught instanceof Error ? caught.message : "La recherche du code-barres a échoué.")
     } finally {
       setLookingUp(false)
     }
-  }, [])
+  }, [shoppingMode, wineVintage])
 
   // Après une lecture d'étiquette, plusieurs requêtes (appellation, producteur,
   // mots-clés) sont essayées et leurs résultats fusionnés.
@@ -436,6 +462,113 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
       setReadingLabel(false)
     }
   }, [searchQueries])
+
+  const openIdentifyFromPhoto = useCallback(async (file: File) => {
+    setCameraError(null)
+    setIdentifyingLabel(true)
+    setVisualMatch(null)
+    setVisualNote(null)
+    setOcrText(null)
+    setCandidates([])
+    setWineError(null)
+    setOcrHint("Identification de l’étiquette…")
+    try {
+      const prepared = await prepareImage(file)
+      const form = new FormData()
+      form.set("photo", prepared)
+      form.set("extractOnly", "true")
+      const response = await fetch("/api/wines/identify", {
+        method: "POST",
+        credentials: "same-origin",
+        body: form,
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        throw new Error(typeof payload.error === "string" ? payload.error : "Identification de l’étiquette impossible.")
+      }
+      const result = payload as IdentifyResponse
+      const identified = result.identified
+      setFormLabelFile(file)
+      setIdentifyDraft({
+        barcode: ean || null,
+        winery: identified.winery ?? "",
+        name: identified.name ?? "",
+        appellation: identified.appellation ?? "",
+        region: identified.region ?? "",
+        country: identified.country ?? "",
+        color: identified.color ?? "RED",
+        vintage: identified.vintage ?? null,
+        alcoholByVolume: identified.alcoholByVolume ?? null,
+      })
+      setIdentifyOpen(true)
+      setOcrHint(null)
+    } catch (caught) {
+      setOcrHint(messageFrom(caught, "Identification de l’étiquette impossible : lecture OCR de secours."))
+      await runOcrFallback(file)
+    } finally {
+      setIdentifyingLabel(false)
+    }
+  }, [ean, runOcrFallback])
+
+  const handleIdentifyEnriched = useCallback((result: IdentifyResponse, confirmed: WineIdentificationDraft) => {
+    const catalog = result.catalog
+    if (!catalog) return
+    setFormLabelFile(null)
+    setIdentifyOpen(false)
+    setDraft({
+      name: catalog.name,
+      domaine: catalog.winery,
+      producer: catalog.winery,
+      appellation: catalog.appellation,
+      region: catalog.region,
+      country: catalog.country,
+      color: legacyColorForCatalog(catalog.color, catalog.name, catalog.appellation),
+      wineType: legacyWineTypeForCatalog(catalog),
+      vintageYear: catalog.vintage ?? undefined,
+      barcodeEan: confirmed.barcode ?? (ean || null),
+      grapes: catalog.grapes,
+      drinkFromYear: catalog.drinkFromYear,
+      drinkToYear: catalog.drinkUntilYear,
+      catalogId: catalog.id,
+      peakStartYear: catalog.peakStartYear,
+      peakEndYear: catalog.peakEndYear,
+      servingTempC: catalog.servingTempC,
+      decantingMinutes: catalog.decantingMinutes,
+      foodPairings: catalog.foodPairings,
+      sommelierNote: catalog.sommelierNote,
+      alcoholByVolume: catalog.alcoholByVolume,
+    })
+    setFormOpen(true)
+    if (result.fallback) {
+      setOcrHint("Enrichissement IA indisponible : les années de garde ont été estimées par les règles métier. Tu peux les corriger.")
+    } else if (result.cached) {
+      setOcrHint("Fiche retrouvée dans le cache catalogue partagé, sans nouvel appel IA.")
+    } else {
+      setOcrHint(null)
+    }
+  }, [ean])
+
+  const handleIdentifyManual = useCallback((confirmed: WineIdentificationDraft) => {
+    setFormLabelFile(null)
+    setIdentifyOpen(false)
+    setDraft({
+      name: confirmed.name,
+      domaine: confirmed.winery || null,
+      producer: confirmed.winery || null,
+      appellation: confirmed.appellation || null,
+      region: confirmed.region || null,
+      country: confirmed.country || null,
+      color: legacyColorForCatalog(
+        (confirmed.color as "RED" | "WHITE" | "ROSE" | "SPARKLING" | "SWEET") ?? "RED",
+        confirmed.name,
+        confirmed.appellation,
+      ),
+      vintageYear: confirmed.vintage ?? undefined,
+      barcodeEan: confirmed.barcode ?? (ean || null),
+      alcoholByVolume: confirmed.alcoholByVolume,
+    })
+    setFormOpen(true)
+  }, [ean])
 
   const handleLabel = useCallback(async (file: File) => {
     setFormLabelFile(file)
@@ -774,6 +907,26 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
             />
           </div>
         </Card>
+        {!shoppingMode ? (
+          <div className="vinora-scanner__identify-cta">
+            <Button block loading={identifyingLabel} onClick={() => identifyInputRef.current?.click()}>
+              Scanner l’étiquette
+            </Button>
+            <input
+              ref={identifyInputRef}
+              className="aura-sr-only"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              capture="environment"
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ""
+                if (file) void openIdentifyFromPhoto(file)
+              }}
+            />
+            <p className="aura-hint">Photo de l’étiquette : extraction Vision, vérification du millésime, puis enrichissement IA.</p>
+          </div>
+        ) : null}
       </header>
 
       {shoppingMode ? (
@@ -1052,6 +1205,14 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
         }}
       />
 
+      <WineIdentifySheet
+        open={identifyOpen}
+        initial={identifyDraft}
+        onClose={() => setIdentifyOpen(false)}
+        onEnriched={handleIdentifyEnriched}
+        onManual={handleIdentifyManual}
+      />
+
       <BottleFormSheet
         open={formOpen}
         onClose={() => { setFormOpen(false); setFormLabelFile(null) }}
@@ -1099,6 +1260,13 @@ function normalizeGtin(raw: string): string | null {
   if (digits.length === 12) return `0${digits}`
   if (digits.length === 14 && digits.startsWith("0")) return digits.slice(1)
   return /^(?:\d{8}|\d{13}|\d{14})$/.test(digits) ? digits : null
+}
+
+function parseOptionalVintage(value: string): number | null {
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  const parsed = Number(trimmed)
+  return Number.isInteger(parsed) && parsed >= 1800 && parsed <= 2200 ? parsed : null
 }
 
 function messageFrom(caught: unknown, fallback: string): string {

@@ -7,10 +7,20 @@ import { TastingFormSheet } from "../tastings/TastingFormSheet"
 import { StockOperationSheet } from "../stock/StockOperationSheet"
 import type { BottleFormValue } from "./BottleFormSheet"
 import { announceInventoryChanged } from "../../shared/app-events"
+import { getCellarStatus, getPreparationAdvice, type CellarStatusInfo } from "../../../lib/wineRules"
 
 interface BottleDetail extends BottleFormValue {
   quantityAvailable: number
   drinkStatus: "too_young" | "mature" | "soon" | "overdue"
+  cellarStatus?: CellarStatusInfo
+  cellarTempC?: number
+  preparationAdvice?: {
+    cellarExitMinutes: number
+    decantingMinutes: number
+    totalLeadMinutes: number
+    text: string
+    shortText: string
+  }
   positions: Array<{
     id: number
     locationId: number
@@ -46,12 +56,7 @@ interface BottleDetail extends BottleFormValue {
   }>
 }
 
-const STATUS: Record<BottleDetail["drinkStatus"], { label: string; tone: "success" | "warn" | "danger" | "neutral" }> = {
-  too_young: { label: "Trop jeune", tone: "neutral" },
-  mature: { label: "À maturité", tone: "success" },
-  soon: { label: "À boire bientôt", tone: "warn" },
-  overdue: { label: "Dépassé", tone: "danger" },
-}
+
 
 export function BottleDetailPage({
   id,
@@ -127,7 +132,17 @@ export function BottleDetailPage({
     )
   }
 
-  const status = STATUS[bottle.drinkStatus]
+  const currentYear = new Date().getFullYear()
+  const peakStartYear = bottle.peakStartYear ?? bottle.drinkFromYear
+  const peakEndYear = bottle.peakEndYear ?? bottle.drinkToYear
+  const servingTempC = bottle.servingTempC ?? defaultServingTemp(bottle.color, bottle.wineType)
+  const decantingMinutes = bottle.decantingMinutes ?? 0
+  const cellarTempC = bottle.cellarTempC ?? 12
+  const status = bottle.cellarStatus ?? getCellarStatus(
+    { drinkFromYear: bottle.drinkFromYear, peakStartYear, peakEndYear, drinkUntilYear: bottle.drinkToYear },
+    currentYear,
+  )
+  const preparation = bottle.preparationAdvice ?? getPreparationAdvice(servingTempC, cellarTempC, decantingMinutes)
 
   async function archiveBottle() {
     setArchiving(true)
@@ -180,6 +195,9 @@ export function BottleDetailPage({
           </div>
           <Badge tone={status.tone}>{status.label}</Badge>
         </div>
+        <p className="aura-muted">
+          Apogée : {peakStartYear} — {peakEndYear}. {status.description}
+        </p>
         <p className="aura-muted">Une estimation modifiable ; le statut ne préjuge pas à lui seul de l’état du vin.</p>
         {bottle.quantityAvailable > 0 ? <Button onClick={() => setTastingOpen(true)}>Déguster une bouteille</Button> : null}
       </Card>
@@ -190,6 +208,27 @@ export function BottleDetailPage({
         <Stat label="Type" value={typeLabel(bottle.wineType)} />
       </div>
 
+      <section className="vinora-dashboard__section" aria-labelledby="service-title">
+        <h2 className="aura-h3" id="service-title">Service et préparation</h2>
+        <Card variant="soft">
+          <div className="aura-stack">
+            <ListRow
+              title="Sortie de cave"
+              subtitle={`Cave à ${cellarTempC} °C · service à ${servingTempC} °C`}
+              meta={preparation.shortText}
+            />
+            <p className="aura-muted">{preparation.text}</p>
+            {decantingMinutes > 0 ? <ListRow title="Carafage conseillé" meta={`${decantingMinutes} min`} /> : null}
+            {bottle.sommelierNote ? (
+              <p className="aura-muted"><strong>Conseil du sommelier :</strong> {bottle.sommelierNote}</p>
+            ) : null}
+            {bottle.foodPairings && bottle.foodPairings.length > 0 ? (
+              <p className="aura-muted"><strong>Accords mets-vins :</strong> {bottle.foodPairings.join(", ")}</p>
+            ) : null}
+          </div>
+        </Card>
+      </section>
+
       <section className="vinora-dashboard__section" aria-labelledby="origin-title">
         <h2 className="aura-h3" id="origin-title">Origine et cépages</h2>
         <p className="aura-muted">
@@ -198,6 +237,7 @@ export function BottleDetailPage({
             bottle.region,
             bottle.country,
             bottle.grapes.length ? `Cépages : ${bottle.grapes.map((grape) => grape.name).join(", ")}` : null,
+            bottle.alcoholByVolume != null ? `${bottle.alcoholByVolume} % vol` : null,
           ].filter(Boolean).join(" · ") || "Aucune précision d’origine renseignée."}
         </p>
       </section>
@@ -327,6 +367,14 @@ export function BottleDetailPage({
       ) : null}
     </div>
   )
+}
+
+function defaultServingTemp(color: string, wineType: string) {
+  if (wineType === "champagne" || wineType === "sparkling") return 8
+  if (color === "red") return 16
+  if (color === "white") return 10
+  if (color === "rose") return 9
+  return 10
 }
 
 function colorLabel(color: string) {

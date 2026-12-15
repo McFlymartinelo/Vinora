@@ -12,6 +12,9 @@ import { openDatabase } from "../db/migrations.js"
 import { getWineDetails, GrapeMindsError, searchWine } from "../integrations/grapeminds.js"
 import { readLabelImage } from "../integrations/label-reader.js"
 import { lookupOpenFoodFacts } from "../integrations/open-food-facts.js"
+import { extractLabelWithVision, enrichWineWithAI, type VisionLabelExtraction, type WineEnrichmentRequest } from "../integrations/wine-ai.js"
+import { getWineCatalogById, identifyWine, parseStringArray, type IdentifyWineInput, type WineCatalogRecord } from "../modules/wine-identification.js"
+import { getCellarStatus, getPreparationAdvice, normalizeWineColor, type WineType } from "../../lib/wineRules.js"
 import { defaultVisualEmbedder, extractVisualEmbeddingCrops, VisualModelUnavailableError, type ImageEmbedder } from "../integrations/visual-embedder.js"
 import { normalizeVector, rankVisualEmbeddingsWithQueries, readVisualThreshold, vectorToBuffer } from "../integrations/visual-index.js"
 import { registerOpenApi } from "./openapi.js"
@@ -28,6 +31,8 @@ type BarcodeLookup = (ean: string) => ReturnType<typeof lookupOpenFoodFacts>
 type WineSearchLookup = (query: string) => ReturnType<typeof searchWine>
 type WineDetailsLookup = (wineId: number, vintageYear: number | null) => ReturnType<typeof getWineDetails>
 type LabelReader = (image: Buffer) => ReturnType<typeof readLabelImage>
+type VisionExtractor = (image: Buffer, mimeType: string) => Promise<VisionLabelExtraction>
+type WineEnricher = (input: WineEnrichmentRequest) => Promise<unknown>
 
 interface RecommendationCandidate {
   id: number
@@ -81,6 +86,14 @@ const bottleFields = {
   drinkToYear: year,
   personalNotes: optionalText(4000),
   labelAssetId: z.number().int().positive().nullable().optional(),
+  catalogId: z.number().int().positive().nullable().optional(),
+  peakStartYear: year.nullable().optional(),
+  peakEndYear: year.nullable().optional(),
+  servingTempC: z.number().int().min(0).max(30).nullable().optional(),
+  decantingMinutes: z.number().int().min(0).max(240).nullable().optional(),
+  foodPairings: z.array(z.string().trim().min(1).max(120)).max(12).optional(),
+  sommelierNote: optionalText(1000),
+  alcoholByVolume: z.number().min(0).max(30).nullable().optional(),
 }
 
 const bottleSchema = z.object({
@@ -169,6 +182,30 @@ const locationSchema = z.object({
 
 const locationPatchSchema = locationSchema.partial().strict()
 
+const settingsSchema = z.object({
+  cellarTempC: z.number().int().min(4).max(24).optional(),
+  warningYears: z.number().int().min(0).max(10).optional(),
+  timezone: z.string().trim().min(1).max(80).optional(),
+  remindersEnabled: z.boolean().optional(),
+}).strict()
+
+const identifySchema = z.object({
+  barcode: z.string().regex(/^(?:\d{8}|\d{13,14})$/).refine(isValidEan, "EAN invalide.").optional(),
+  vintage: year.nullable().optional(),
+  query: z.string().trim().min(1).max(255).optional(),
+  purchaseDate: dateOnly.optional(),
+  extractOnly: z.boolean().optional(),
+  winery: optionalText(180),
+  name: optionalText(180),
+  appellation: optionalText(180),
+  region: optionalText(120),
+  country: optionalText(100),
+  color: z.string().trim().max(40).nullable().optional(),
+  alcoholByVolume: z.number().min(0).max(30).nullable().optional(),
+  grapes: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
+  image: z.string().max(20_000_000).optional(),
+}).strict()
+
 export function createVinoraRouter({
   db,
   auth,
@@ -178,6 +215,8 @@ export function createVinoraRouter({
   readLabel = readLabelImage,
   mediaDirectory = resolve(process.env.MEDIA_DIR ?? "./uploads"),
   visualEmbedder = defaultVisualEmbedder,
+  extractLabel = extractLabelWithVision,
+  enrichWine = enrichWineWithAI,
 }: {
   db: Database
   auth: AuthGateway
@@ -187,10 +226,18 @@ export function createVinoraRouter({
   readLabel?: LabelReader
   mediaDirectory?: string
   visualEmbedder?: ImageEmbedder
+  extractLabel?: VisionExtractor
+  enrichWine?: WineEnricher
 }) {
   const router = Router()
   registerOpenApi(router, { allowDocsUi: !isProductionEnv() })
-  router.use(express.json({ limit: "64kb" }))
+  // Le pipeline d'identification accepte une image base64 : on lui réserve un
+  // parseur borné dédié pour ne pas élargir le corps JSON des autres routes.
+  const standardJson = express.json({ limit: "64kb" })
+  router.use((req, res, next) => {
+    if (req.path === "/wines/identify") return next()
+    return standardJson(req, res, next)
+  })
   router.use(rateLimit({
     windowMs: 15 * 60_000,
     limit: 300,
@@ -293,6 +340,91 @@ export function createVinoraRouter({
       throw new ApiError(504, "La lecture d’étiquette a échoué. Tu peux saisir le nom du vin manuellement.", "label_reading_failed")
     }
   }))
+
+  const identifyLimit = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 40,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    handler: (_req, res) => res.status(429).json({ error: "Trop de demandes d’identification.", code: "rate_limited" }),
+  })
+
+  router.post(
+    "/wines/identify",
+    identifyLimit,
+    express.json({ limit: "18mb" }),
+    asyncRoute(async (req, res) => {
+      const user = await requireUser(req, auth)
+      let body: unknown
+      let uploadedImage: Buffer | null = null
+      if (req.is("multipart/form-data")) {
+        const multipart = await readIdentifyMultipart(req)
+        uploadedImage = multipart.image
+        body = identifyFieldsToBody(multipart.fields)
+      } else {
+        body = req.body
+      }
+      const input = parse(identifySchema, body)
+      const { image: imageBase64, ...identifyInput } = input
+      let image = uploadedImage
+      if (imageBase64) image = decodeBase64Image(imageBase64)
+      let preparedImage: { buffer: Buffer; mimeType: string } | null = null
+      if (image) preparedImage = await prepareWineLabelImage(image)
+      if (!identifyInput.barcode && !preparedImage && !identifyInput.query && !identifyInput.name) {
+        throw new ApiError(400, "Fournis un code-barres, une photo d’étiquette ou un nom de vin.", "missing_identification_input")
+      }
+      const userSettings = readUserSettings(db, user.id)
+      const currentYear = currentYearForUser(db, user.id)
+      const result = await identifyWine({
+        db,
+        userId: user.id,
+        input: identifyInput as IdentifyWineInput,
+        currentYear,
+        cellarTempC: userSettings.cellarTempC,
+        image: preparedImage?.buffer ?? null,
+        imageMimeType: preparedImage?.mimeType ?? null,
+        lookupBarcode,
+        readLabel,
+        extractLabel,
+        enrichWine,
+      })
+      res.json(result)
+    }),
+  )
+
+  const readSettings = (userId: number) => readUserSettings(db, userId)
+  const settingsResponse = (settings: ReturnType<typeof readUserSettings>) => ({ ...settings, settings })
+  const updateSettings = asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const input = parse(settingsSchema, req.body)
+    const current = readUserSettings(db, user.id)
+    const next = {
+      cellarTempC: input.cellarTempC ?? current.cellarTempC,
+      warningYears: input.warningYears ?? current.warningYears,
+      timezone: input.timezone ?? current.timezone,
+      remindersEnabled: input.remindersEnabled ?? current.remindersEnabled,
+    }
+    const now = new Date().toISOString()
+    db.run(
+      `INSERT INTO user_settings
+        (user_id, timezone, warning_years, reminders_enabled, weekly_digest_enabled, cellar_temp_c, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 0, ?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET
+         timezone = excluded.timezone,
+         warning_years = excluded.warning_years,
+         reminders_enabled = excluded.reminders_enabled,
+         cellar_temp_c = excluded.cellar_temp_c,
+         updated_at = excluded.updated_at`,
+      [user.id, next.timezone, next.warningYears, next.remindersEnabled ? 1 : 0, next.cellarTempC, now, now],
+    )
+    res.json(settingsResponse(readSettings(user.id)))
+  })
+  router.get("/settings", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    res.json(settingsResponse(readSettings(user.id)))
+  }))
+  router.put("/settings", updateSettings)
+  router.patch("/settings", updateSettings)
 
   const visualSearchLimit = rateLimit({
     windowMs: 15 * 60_000,
@@ -623,9 +755,16 @@ export function createVinoraRouter({
       `SELECT w.id, w.name, w.domaine, w.appellation, w.region, w.country, w.color, w.wine_type AS wineType,
               w.vintage_year AS vintageYear, w.drink_from_year AS drinkFromYear,
               w.drink_to_year AS drinkToYear, w.barcode_ean AS barcodeEan,
+              COALESCE(w.peak_start_year, wc.peak_start_year) AS peakStartYear,
+              COALESCE(w.peak_end_year, wc.peak_end_year) AS peakEndYear,
+              COALESCE(w.serving_temp_c, wc.serving_temp_c) AS servingTempC,
+              COALESCE(w.decanting_minutes, wc.decanting_minutes) AS decantingMinutes,
+              w.catalog_id AS catalogId,
               w.created_at AS createdAt,
               COALESCE((SELECT sum(sp.quantity_on_hand) FROM stock_positions sp WHERE sp.user_id = w.user_id AND sp.wine_id = w.id), 0) AS quantityAvailable
-       FROM wines w WHERE ${conditions.join(" AND ")} ORDER BY ${orderBy} LIMIT ?`,
+       FROM wines w
+       LEFT JOIN wine_catalog wc ON wc.id = w.catalog_id
+       WHERE ${conditions.join(" AND ")} ORDER BY ${orderBy} LIMIT ?`,
       [...params, query.limit + 1],
     ) as Record<string, unknown>[]
     const hasMore = rows.length > query.limit
@@ -724,15 +863,31 @@ export function createVinoraRouter({
       if (labelAssetId != null && !db.get("SELECT id FROM media_assets WHERE id = ? AND user_id = ?", [labelAssetId, user.id])) {
         throw new ApiError(404, "Photo introuvable.", "not_found")
       }
+      let catalog: WineCatalogRecord | null = null
+      if (input.catalogId != null) {
+        catalog = getWineCatalogById(db, input.catalogId)
+        if (!catalog) throw new ApiError(404, "Fiche catalogue introuvable.", "not_found")
+      }
+      const peakStartYear = input.peakStartYear ?? catalog?.peakStartYear ?? null
+      const peakEndYear = input.peakEndYear ?? catalog?.peakEndYear ?? null
+      const servingTempC = input.servingTempC ?? catalog?.servingTempC ?? null
+      const decantingMinutes = input.decantingMinutes ?? catalog?.decantingMinutes ?? null
+      const foodPairings = input.foodPairings ?? catalog?.foodPairings ?? []
+      const sommelierNote = input.sommelierNote ?? catalog?.sommelierNote ?? null
+      const alcoholByVolume = input.alcoholByVolume ?? catalog?.alcoholByVolume ?? null
       const result = db.run(
         `INSERT INTO wines
           (user_id, name, domaine, producer, appellation, region, country, color, wine_type, vintage_year,
-           barcode_ean, drink_from_year, drink_to_year, personal_notes, label_asset_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           barcode_ean, drink_from_year, drink_to_year, personal_notes, label_asset_id,
+           catalog_id, peak_start_year, peak_end_year, serving_temp_c, decanting_minutes,
+           food_pairings_json, sommelier_note, alcohol_by_volume, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [user.id, input.name, input.domaine ?? null, input.producer ?? null, input.appellation ?? null,
           input.region ?? null, input.country ?? null, input.color, input.wineType, input.vintageYear ?? null,
           input.barcodeEan ?? null, input.drinkFromYear, input.drinkToYear, input.personalNotes ?? null,
-          labelAssetId, now, now],
+          labelAssetId, catalog?.id ?? null, peakStartYear, peakEndYear, servingTempC, decantingMinutes,
+          foodPairings.length > 0 ? JSON.stringify(foodPairings) : null, sommelierNote, alcoholByVolume,
+          now, now],
       )
       const wineId = result.lastInsertRowid
       for (const grape of [...new Set(input.grapes)]) {
@@ -797,12 +952,15 @@ export function createVinoraRouter({
     const user = await requireUser(req, auth)
     const id = parseId(req.params.id)
     const input = parse(bottlePatchSchema, req.body)
-    const { grapes, unitPriceCents, ...fields } = input
+    const { grapes, unitPriceCents, foodPairings, ...fields } = input
     const columnMap: Record<string, string> = {
       name: "name", domaine: "domaine", producer: "producer", appellation: "appellation",
       region: "region", country: "country", color: "color", wineType: "wine_type",
       vintageYear: "vintage_year", barcodeEan: "barcode_ean", drinkFromYear: "drink_from_year",
       drinkToYear: "drink_to_year", personalNotes: "personal_notes", labelAssetId: "label_asset_id",
+      catalogId: "catalog_id", peakStartYear: "peak_start_year", peakEndYear: "peak_end_year",
+      servingTempC: "serving_temp_c", decantingMinutes: "decanting_minutes",
+      sommelierNote: "sommelier_note", alcoholByVolume: "alcohol_by_volume",
     }
     withTransaction(db, () => {
       if (!db.get("SELECT id FROM wines WHERE id = ? AND user_id = ? AND archived_at IS NULL", [id, user.id])) {
@@ -811,11 +969,20 @@ export function createVinoraRouter({
       if (fields.labelAssetId != null && !db.get("SELECT id FROM media_assets WHERE id = ? AND user_id = ?", [fields.labelAssetId, user.id])) {
         throw new ApiError(404, "Photo introuvable.", "not_found")
       }
+      if (fields.catalogId != null && !getWineCatalogById(db, fields.catalogId)) {
+        throw new ApiError(404, "Fiche catalogue introuvable.", "not_found")
+      }
       const entries = Object.entries(fields).filter(([key]) => key in columnMap)
       if (entries.length > 0) {
         const setters = entries.map(([key]) => `${columnMap[key]} = ?`)
         const values = entries.map(([, value]) => value ?? null)
         db.run(`UPDATE wines SET ${setters.join(", ")}, updated_at = ? WHERE id = ? AND user_id = ?`, [...values, new Date().toISOString(), id, user.id])
+      }
+      if (foodPairings !== undefined) {
+        db.run(
+          "UPDATE wines SET food_pairings_json = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+          [foodPairings.length > 0 ? JSON.stringify(foodPairings) : null, new Date().toISOString(), id, user.id],
+        )
       }
       if (grapes !== undefined) {
         db.run("DELETE FROM wine_grapes WHERE wine_id = ? AND user_id = ?", [id, user.id])
@@ -1454,6 +1621,154 @@ function withTransaction<T>(db: Database, operation: () => T): T {
 
 const MAX_LABEL_BYTES = 12_000_000
 
+function readUserSettings(db: Database, userId: number) {
+  const row = db.get(
+    "SELECT cellar_temp_c, warning_years, timezone, reminders_enabled FROM user_settings WHERE user_id = ?",
+    [userId],
+  ) as { cellar_temp_c?: number; warning_years?: number; timezone?: string; reminders_enabled?: number } | undefined
+  return {
+    cellarTempC: Number(row?.cellar_temp_c ?? 12),
+    warningYears: Number(row?.warning_years ?? 2),
+    timezone: row?.timezone ?? "Europe/Paris",
+    remindersEnabled: row?.reminders_enabled !== 0,
+  }
+}
+
+function identifyFieldsToBody(fields: Record<string, string>): Record<string, unknown> {
+  const body: Record<string, unknown> = {}
+  const textKeys = ["barcode", "query", "purchaseDate", "winery", "name", "appellation", "region", "country", "color", "grapes"] as const
+  for (const key of textKeys) {
+    const value = fields[key]
+    if (value !== undefined) {
+      if (key === "grapes") body.grapes = value.split(",").map((grape) => grape.trim()).filter(Boolean)
+      else if (value.trim() !== "") body[key] = value.trim()
+    }
+  }
+  if (fields.vintage !== undefined) {
+    const text = fields.vintage.trim()
+    body.vintage = text === "" ? null : Number(text)
+  }
+  if (fields.alcoholByVolume !== undefined) {
+    const text = fields.alcoholByVolume.trim()
+    body.alcoholByVolume = text === "" ? null : Number(text)
+  }
+  if (fields.extractOnly !== undefined) {
+    body.extractOnly = fields.extractOnly === "true" || fields.extractOnly === "1"
+  }
+  return body
+}
+
+function readIdentifyMultipart(req: Request): Promise<{ image: Buffer | null; fields: Record<string, string> }> {
+  if (!req.is("multipart/form-data")) {
+    throw new ApiError(415, "Envoie une image au format multipart/form-data.", "invalid_upload")
+  }
+  const contentLength = Number(req.get("content-length") ?? 0)
+  if (contentLength > MAX_LABEL_BYTES + 512_000) {
+    throw new ApiError(413, "L’image dépasse la taille maximale.", "image_too_large")
+  }
+  return new Promise((resolveUpload, rejectUpload) => {
+    let parser: ReturnType<typeof Busboy>
+    try {
+      parser = Busboy({
+        headers: req.headers,
+        limits: { fileSize: MAX_LABEL_BYTES, files: 1, fields: 12, parts: 16 },
+      })
+    } catch {
+      rejectUpload(new ApiError(400, "Formulaire d’envoi invalide.", "invalid_upload"))
+      return
+    }
+    let fileSeen = false
+    let failure: ApiError | null = null
+    const chunks: Buffer[] = []
+    const fields: Record<string, string> = {}
+    const rejectOnce = (error: ApiError) => { failure ??= error }
+
+    parser.on("field", (name, value) => {
+      if (Object.keys(fields).length >= 12 || value.length > 20_000_000) {
+        rejectOnce(new ApiError(400, "Champ de formulaire invalide.", "invalid_upload"))
+        return
+      }
+      fields[name] = value
+    })
+    parser.on("file", (fieldName, stream) => {
+      if (fileSeen || (fieldName !== "photo" && fieldName !== "image")) {
+        rejectOnce(new ApiError(400, "Un seul fichier nommé photo ou image est accepté.", "invalid_upload"))
+        stream.resume()
+        return
+      }
+      fileSeen = true
+      stream.on("limit", () => rejectOnce(new ApiError(413, "L’image dépasse la taille maximale.", "image_too_large")))
+      stream.on("data", (chunk: Buffer) => {
+        if (!failure) chunks.push(Buffer.from(chunk))
+      })
+      stream.on("end", () => {
+        if (stream.truncated) rejectOnce(new ApiError(413, "L’image dépasse la taille maximale.", "image_too_large"))
+      })
+    })
+    parser.on("filesLimit", () => rejectOnce(new ApiError(400, "Un seul fichier image est accepté.", "invalid_upload")))
+    parser.on("fieldsLimit", () => rejectOnce(new ApiError(400, "Trop de champs de formulaire.", "invalid_upload")))
+    parser.on("partsLimit", () => rejectOnce(new ApiError(400, "Formulaire d’envoi invalide.", "invalid_upload")))
+    parser.on("error", () => rejectOnce(new ApiError(400, "Formulaire d’envoi invalide.", "invalid_upload")))
+    parser.on("close", () => {
+      if (failure) return rejectUpload(failure)
+      resolveUpload({ image: fileSeen ? Buffer.concat(chunks) : null, fields })
+    })
+    req.once("aborted", () => rejectOnce(new ApiError(400, "Envoi interrompu.", "upload_aborted")))
+    req.pipe(parser)
+  })
+}
+
+function decodeBase64Image(value: string): Buffer {
+  const match = /^data:(image\/[a-z0-9.+-]+);base64,([\s\S]+)$/i.exec(value.trim())
+  const raw = match ? match[2]! : value.trim()
+  if (!/^[A-Za-z0-9+/=\r\n]+$/.test(raw)) {
+    throw new ApiError(400, "L’image base64 est invalide.", "invalid_image")
+  }
+  const buffer = Buffer.from(raw, "base64")
+  if (buffer.length === 0 || buffer.length > MAX_LABEL_BYTES) {
+    throw new ApiError(413, "L’image dépasse la taille maximale ou est vide.", "image_too_large")
+  }
+  return buffer
+}
+
+async function prepareWineLabelImage(original: Buffer): Promise<{ buffer: Buffer; mimeType: string }> {
+  let metadata: Metadata
+  try {
+    metadata = await sharp(original, { failOn: "error", limitInputPixels: 40_000_000 }).metadata()
+  } catch {
+    throw new ApiError(400, "Le fichier envoyé n’est pas une image valide.", "invalid_image")
+  }
+  if (
+    !metadata.format
+    || !["jpeg", "png", "webp"].includes(metadata.format)
+    || !metadata.width
+    || !metadata.height
+    || metadata.width > 12000
+    || metadata.height > 12000
+  ) {
+    throw new ApiError(400, "Format ou dimensions d’image non pris en charge.", "invalid_image")
+  }
+  try {
+    const buffer = await sharp(original, { failOn: "error", limitInputPixels: 40_000_000 })
+      .rotate()
+      .flatten({ background: "#ffffff" })
+      .resize({ width: 1800, height: 1800, fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 86 })
+      .toBuffer()
+    return { buffer, mimeType: "image/jpeg" }
+  } catch {
+    throw new ApiError(400, "Impossible de traiter cette image.", "invalid_image")
+  }
+}
+
+function legacyServingTemp(color: string, wineType: string): number {
+  if (wineType === "champagne" || wineType === "sparkling") return 8
+  if (color === "red") return 16
+  if (color === "white") return 10
+  if (color === "rose") return 9
+  return 10
+}
+
 function readSingleImage(req: Request): Promise<Buffer> {
   if (!req.is("multipart/form-data")) {
     throw new ApiError(415, "Envoie une image au format multipart/form-data.", "invalid_upload")
@@ -1570,13 +1885,32 @@ async function getBottle(db: Database, userId: number, id: number) {
             w.wine_type AS wineType, w.vintage_year AS vintageYear, w.barcode_ean AS barcodeEan,
             w.drink_from_year AS drinkFromYear, w.drink_to_year AS drinkToYear,
             w.personal_notes AS personalNotes, w.label_asset_id AS labelAssetId,
+            COALESCE(w.catalog_id, wc.id) AS catalogId,
+            COALESCE(w.peak_start_year, wc.peak_start_year) AS peakStartYear,
+            COALESCE(w.peak_end_year, wc.peak_end_year) AS peakEndYear,
+            COALESCE(w.serving_temp_c, wc.serving_temp_c) AS servingTempC,
+            COALESCE(w.decanting_minutes, wc.decanting_minutes) AS decantingMinutes,
+            COALESCE(w.food_pairings_json, wc.food_pairings_json) AS foodPairingsJson,
+            COALESCE(w.sommelier_note, wc.sommelier_note) AS sommelierNote,
+            COALESCE(w.alcohol_by_volume, wc.alcohol_by_volume) AS alcoholByVolume,
             w.created_at AS createdAt, w.updated_at AS updatedAt,
             COALESCE((SELECT sum(sp.quantity_on_hand) FROM stock_positions sp WHERE sp.wine_id = w.id AND sp.user_id = w.user_id), 0) AS quantityAvailable
-     FROM wines w WHERE w.id = ? AND w.user_id = ? AND w.archived_at IS NULL`,
+     FROM wines w
+     LEFT JOIN wine_catalog wc ON wc.id = w.catalog_id
+     WHERE w.id = ? AND w.user_id = ? AND w.archived_at IS NULL`,
     [id, userId],
   ) as Record<string, unknown> | undefined
   if (!bottle) throw new ApiError(404, "Bouteille introuvable.", "not_found")
-  const settings = db.get("SELECT warning_years FROM user_settings WHERE user_id = ?", [userId]) as { warning_years: number } | undefined
+  const settings = readUserSettings(db, userId)
+  const currentYear = currentYearForUser(db, userId)
+  const servingTempC = bottle.servingTempC == null
+    ? legacyServingTemp(String(bottle.color), String(bottle.wineType))
+    : Number(bottle.servingTempC)
+  const decantingMinutes = bottle.decantingMinutes == null ? 0 : Number(bottle.decantingMinutes)
+  const drinkFromYear = Number(bottle.drinkFromYear)
+  const drinkUntilYear = Number(bottle.drinkToYear)
+  const peakStartYear = bottle.peakStartYear == null ? drinkFromYear : Number(bottle.peakStartYear)
+  const peakEndYear = bottle.peakEndYear == null ? drinkUntilYear : Number(bottle.peakEndYear)
   const grapes = db.all("SELECT grape_name AS name FROM wine_grapes WHERE wine_id = ? AND user_id = ? ORDER BY grape_name COLLATE NOCASE", [id, userId])
   const positions = db.all(
     `SELECT sp.id, sp.location_id AS locationId, l.name AS locationName, sp.quantity_on_hand AS quantityAvailable,
@@ -1610,14 +1944,32 @@ async function getBottle(db: Database, userId: number, id: number) {
      WHERE m.wine_id = ? AND m.user_id = ? ORDER BY m.created_at DESC, m.id DESC LIMIT 50`,
     [id, userId],
   )
+  const { foodPairingsJson, ...bottleFields } = bottle
+  const foodPairings = parseStringArray(foodPairingsJson)
+  const cellarStatus = getCellarStatus(
+    { drinkFromYear, peakStartYear, peakEndYear, drinkUntilYear },
+    currentYear,
+  )
+  const preparationAdvice = getPreparationAdvice(servingTempC, settings.cellarTempC, decantingMinutes)
   return {
-    ...bottle,
+    ...bottleFields,
+    peakStartYear,
+    peakEndYear,
+    servingTempC,
+    decantingMinutes,
+    foodPairings,
+    sommelierNote: bottle.sommelierNote == null ? null : String(bottle.sommelierNote),
+    alcoholByVolume: bottle.alcoholByVolume == null ? null : Number(bottle.alcoholByVolume),
+    catalogId: bottle.catalogId == null ? null : Number(bottle.catalogId),
+    cellarTempC: settings.cellarTempC,
+    preparationAdvice,
+    cellarStatus,
     grapes,
     positions,
     purchaseHistory,
     tastingHistory,
     movements,
-    drinkStatus: classifyDrinkStatus(currentYearForUser(db, userId), Number(bottle.drinkFromYear), Number(bottle.drinkToYear), settings?.warning_years ?? 2),
+    drinkStatus: classifyDrinkStatus(currentYear, drinkFromYear, drinkUntilYear, settings.warningYears),
   }
 }
 

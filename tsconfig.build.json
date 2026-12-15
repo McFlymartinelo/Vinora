@@ -16,6 +16,7 @@
   },
   "include": [
     "server/**/*.ts",
+    "lib/**/*.ts",
     "server/auth/provision-owner.mjs",
     "server/auth/bootstrap-owner.mjs",
     "server/backup/restore-cli.mjs",

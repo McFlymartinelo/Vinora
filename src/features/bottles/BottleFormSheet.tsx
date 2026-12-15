@@ -27,6 +27,14 @@ export interface BottleFormValue {
   personalNotes: string | null
   labelAssetId: number | null
   labelPhotoUrl?: string | null
+  catalogId?: number | null
+  peakStartYear?: number | null
+  peakEndYear?: number | null
+  servingTempC?: number | null
+  decantingMinutes?: number | null
+  foodPairings?: string[] | null
+  sommelierNote?: string | null
+  alcoholByVolume?: number | null
   grapes: Array<{ name: string }>
   purchaseHistory?: Array<{ id: number; unitPriceCents: number | null }>
 }
@@ -115,6 +123,12 @@ export function BottleFormSheet({
     const vintageYear = optionalInteger(form, "vintageYear")
     const drinkFromYear = integer(form.get("drinkFromYear"), Number.NaN)
     const drinkToYear = integer(form.get("drinkToYear"), Number.NaN)
+    const peakStartYear = nullableInteger(form, "peakStartYear")
+    const peakEndYear = nullableInteger(form, "peakEndYear")
+    const servingTempC = nullableInteger(form, "servingTempC")
+    const decantingMinutes = nullableInteger(form, "decantingMinutes")
+    const alcoholText = text(form, "alcoholByVolume").replace(",", ".")
+    const alcoholByVolume = alcoholText ? Number(alcoholText) : null
 
     if (!Number.isSafeInteger(quantity) || quantity < 0) {
       setError("La quantité doit être un nombre entier positif ou nul.")
@@ -123,6 +137,19 @@ export function BottleFormSheet({
     }
     if (Number.isNaN(vintageYear) || !Number.isSafeInteger(drinkFromYear) || !Number.isSafeInteger(drinkToYear) || drinkFromYear < 1800 || drinkFromYear > 2200 || drinkToYear < 1800 || drinkToYear > 2200 || drinkFromYear > drinkToYear) {
       setError("Vérifie le millésime et les années de garde.")
+      setSaving(false)
+      return
+    }
+    if (
+      Number.isNaN(peakStartYear) || Number.isNaN(peakEndYear) || Number.isNaN(servingTempC)
+      || Number.isNaN(decantingMinutes) || (peakStartYear != null && (peakStartYear < 1800 || peakStartYear > 2200))
+      || (peakEndYear != null && (peakEndYear < 1800 || peakEndYear > 2200))
+      || (peakStartYear != null && peakEndYear != null && peakStartYear > peakEndYear)
+      || (servingTempC != null && (servingTempC < 0 || servingTempC > 30))
+      || (decantingMinutes != null && (decantingMinutes < 0 || decantingMinutes > 240))
+      || (alcoholByVolume != null && (!Number.isFinite(alcoholByVolume) || alcoholByVolume < 0 || alcoholByVolume > 30))
+    ) {
+      setError("Vérifie les années d’apogée, la température de service, le carafage et le degré alcoolique.")
       setSaving(false)
       return
     }
@@ -147,6 +174,14 @@ export function BottleFormSheet({
       drinkToYear,
       personalNotes: nullableText(form, "personalNotes"),
       labelAssetId: photoAsset?.id ?? null,
+      catalogId: initial?.catalogId ?? draft?.catalogId ?? null,
+      peakStartYear,
+      peakEndYear,
+      servingTempC,
+      decantingMinutes,
+      foodPairings: String(form.get("foodPairings") ?? "").split(",").map((item) => item.trim()).filter(Boolean),
+      sommelierNote: nullableText(form, "sommelierNote"),
+      alcoholByVolume,
       grapes: String(form.get("grapes") ?? "").split(",").map((grape) => grape.trim()).filter(Boolean),
     }
 
@@ -248,6 +283,22 @@ export function BottleFormSheet({
           <Input name="drinkFromYear" label="À boire à partir de" type="number" min={1800} max={2200} defaultValue={initial?.drinkFromYear ?? draft?.drinkFromYear ?? ""} required />
           <Input name="drinkToYear" label="À boire jusqu’à" type="number" min={1800} max={2200} defaultValue={initial?.drinkToYear ?? draft?.drinkToYear ?? ""} required />
         </div>
+        <fieldset className="vinora-form__fieldset">
+          <legend>Apogée et service (issus de l’enrichissement)</legend>
+          <div className="vinora-form__two-columns">
+            <Input name="peakStartYear" label="Début d’apogée" type="number" min={1800} max={2200} defaultValue={initial?.peakStartYear ?? draft?.peakStartYear ?? ""} />
+            <Input name="peakEndYear" label="Fin d’apogée" type="number" min={1800} max={2200} defaultValue={initial?.peakEndYear ?? draft?.peakEndYear ?? ""} />
+          </div>
+          <div className="vinora-form__two-columns">
+            <Input name="servingTempC" label="Température de service (°C)" type="number" min={0} max={30} defaultValue={initial?.servingTempC ?? draft?.servingTempC ?? ""} />
+            <Input name="decantingMinutes" label="Carafage (minutes)" type="number" min={0} max={240} defaultValue={initial?.decantingMinutes ?? draft?.decantingMinutes ?? ""} />
+          </div>
+          <div className="vinora-form__two-columns">
+            <Input name="foodPairings" label="Accords mets-vins" hint="Sépare par une virgule." defaultValue={(initial?.foodPairings ?? draft?.foodPairings ?? []).join(", ")} />
+            <Input name="alcoholByVolume" label="Degré alcoolique (% vol)" inputMode="decimal" defaultValue={initial?.alcoholByVolume ?? draft?.alcoholByVolume ?? ""} />
+          </div>
+          <Textarea name="sommelierNote" label="Conseil du sommelier" defaultValue={initial?.sommelierNote ?? draft?.sommelierNote ?? ""} maxLength={1000} rows={2} />
+        </fieldset>
         <Textarea name="personalNotes" label="Notes personnelles" defaultValue={initial?.personalNotes ?? draft?.personalNotes ?? ""} maxLength={4000} rows={3} />
 
         {initial ? (
@@ -340,6 +391,13 @@ function integer(value: FormDataEntryValue | null, fallback: number) {
 }
 
 function optionalInteger(form: FormData, key: string) {
+  const raw = text(form, key)
+  if (!raw) return null
+  const parsed = Number(raw)
+  return Number.isSafeInteger(parsed) ? parsed : Number.NaN
+}
+
+function nullableInteger(form: FormData, key: string): number | null {
   const raw = text(form, key)
   if (!raw) return null
   const parsed = Number(raw)
