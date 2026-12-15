@@ -130,6 +130,89 @@ test("crée une référence et un achat initial séparés et retourne les positi
   }
 })
 
+test("la création de référence est idempotente quand une clé est fournie", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("shopping-idempotency@example.test")
+    const key = "shopping-scan-test-000000000001"
+    const body = JSON.stringify({
+      name: "Vin de rayon",
+      color: "other",
+      wineType: "still",
+      drinkFromYear: 2026,
+      drinkToYear: 2031,
+      barcodeEan: "4006381333931",
+    })
+    const headers = { "Idempotency-Key": key }
+    const first = await request(app.baseUrl, token, "/bottles", { method: "POST", body, headers })
+    assert.equal(first.status, 201)
+    const created = await first.json() as { id: number }
+
+    const replay = await request(app.baseUrl, token, "/bottles", { method: "POST", body, headers })
+    assert.equal(replay.status, 200)
+    assert.equal((await replay.json() as { id: number }).id, created.id)
+
+    const listed = await request(app.baseUrl, token, "/bottles")
+    assert.equal((await listed.json() as { data: unknown[] }).data.length, 1)
+
+    const changed = JSON.stringify({ ...JSON.parse(body), name: "Autre vin" })
+    const conflict = await request(app.baseUrl, token, "/bottles", { method: "POST", body: changed, headers })
+    assert.equal(conflict.status, 409)
+  } finally {
+    await app.close()
+  }
+})
+
+test("le mode courses détecte un EAN déjà en cave et refuse le doublon", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("shopping-duplicate@example.test")
+    const ean = "4006381333931"
+    const created = await request(app.baseUrl, token, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Vin déjà acheté",
+        color: "red",
+        wineType: "still",
+        drinkFromYear: 2026,
+        drinkToYear: 2031,
+        barcodeEan: ean,
+      }),
+    })
+    assert.equal(created.status, 201)
+    const { id } = await created.json() as { id: number }
+
+    const known = await request(app.baseUrl, token, `/bottles/by-ean/${ean}`)
+    assert.equal(known.status, 200)
+    const knownBody = await known.json() as { found: boolean; wine: { id: number; name: string; archived: boolean } | null }
+    assert.equal(knownBody.found, true)
+    assert.equal(knownBody.wine?.id, id)
+    assert.equal(knownBody.wine?.archived, false)
+
+    const unknown = await request(app.baseUrl, token, "/bottles/by-ean/1234567890128")
+    assert.equal((await unknown.json() as { found: boolean }).found, false)
+
+    const invalid = await request(app.baseUrl, token, "/bottles/by-ean/1234567890123")
+    assert.equal(invalid.status, 400)
+
+    const duplicate = await request(app.baseUrl, token, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Même EAN",
+        color: "white",
+        wineType: "still",
+        drinkFromYear: 2026,
+        drinkToYear: 2031,
+        barcodeEan: ean,
+      }),
+    })
+    assert.equal(duplicate.status, 409)
+    assert.equal(((await duplicate.json()) as { code?: string }).code, "duplicate_ean")
+  } finally {
+    await app.close()
+  }
+})
+
 test("accepte la catégorie champagne et refuse un type inconnu", async () => {
   const app = await setup()
   try {

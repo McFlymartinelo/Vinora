@@ -21,6 +21,16 @@ npm run dev
 
 L’application et l’API sont servies sur `http://localhost:3000`.
 
+## Mode courses (scan multiple en supermarché)
+
+Depuis l’onglet Scanner, le bouton **Mode courses** garde la caméra ouverte : chaque EAN lu s’ajoute à une session et une vibration confirme la lecture. Un même EAN scanné plusieurs fois ne compte qu’une référence (le nombre de bouteilles vues est affiché à titre indicatif). Si l’EAN est déjà dans ta cave, la bouteille est marquée « Déjà en cave » au lieu d’être dupliquée.
+
+Les scans sont d’abord enregistrés **localement** (IndexedDB) : ils survivent à une perte de réseau et à la fermeture de l’application. Le bouton **Enregistrer** envoie les références à l’API quand la connexion est disponible ; la synchronisation reprend aussi automatiquement au retour en ligne. Chaque référence utilise une clé d’idempotence stable, donc une coupure réseau au moment de l’envoi ne crée pas de doublon.
+
+Le mode courses ne crée **que des références de vin**, sans achat ni stock. Les noms proposés par Open Food Facts restent corrigeables un par un avant l’enregistrement ; sans réseau, la fiche provisoire peut être corrigée plus tard depuis la cave.
+
+`npm run test:shopping` couvre les règles de fusion, de nom provisoire et d’idempotence de la file locale.
+
 ## Intégration Orion (compteur de bouteilles)
 
 Pour afficher le nombre de bouteilles de la cave dans la fiche **Cave à vin**

@@ -5,6 +5,7 @@ import { AppBar, BottomTabs, Button, Screen, Skeleton } from "./aura/react"
 import { DashboardPage } from "./features/dashboard/DashboardPage"
 import { InventoryPage } from "./features/bottles/InventoryPage"
 import { ScannerPage } from "./features/scanner/ScannerPage"
+import { ShoppingAutoSync } from "./features/scanner/ShoppingAutoSync"
 import { AlertScheduleSync } from "./features/alerts/AlertScheduleSync"
 import { AdvisorPage } from "./features/recommendations/AdvisorPage"
 
@@ -43,6 +44,7 @@ export function App() {
   return (
     <div className="aura-app">
       <AlertScheduleSync />
+      <ShoppingAutoSync />
       <div className="aura-frame">
         <AppBar
           leading={<BrandMark className="vinora-mark vinora-mark--appbar" />}

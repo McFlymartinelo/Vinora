@@ -158,7 +158,8 @@ Toutes les routes Vinora sont sous `/api`, JSON UTF-8, session obligatoire sauf 
 |---|---|---|
 | `GET` | `/api/dashboard` | Résumé réel : total, références, valeur d’achat, couleurs et sections de maturité/activité. |
 | `GET` | `/api/bottles` | Inventaire paginé ; filtres `q`, `color`, `region`, `vintage`, `drink_status`, `location_id`, `in_stock`, `sort`, `cursor`, `limit` (maximum 100). |
-| `POST` | `/api/bottles` | Créer une référence uniquement ; ne crée pas implicitement de stock. Peut accepter un achat initial optionnel, validé et créé dans la même transaction. |
+| `POST` | `/api/bottles` | Créer une référence uniquement ; ne crée pas implicitement de stock. Peut accepter un achat initial optionnel, validé et créé dans la même transaction. `Idempotency-Key` optionnel pour la file du mode courses ; un EAN déjà référencé renvoie `409 duplicate_ean`. |
+| `GET` | `/api/bottles/by-ean/:ean` | Vérifier si un EAN est déjà référencé pour l’utilisateur (mode courses), sans créer de référence. |
 | `GET` | `/api/bottles/:id` | Détail, statut de garde, stock agrégé, lots, emplacements, achats et dégustations paginés. |
 | `PUT` | `/api/bottles/:id` | Remplacement validé des informations éditables ; pas de modification silencieuse des achats ou du journal. |
 | `DELETE` | `/api/bottles/:id` | Archivage logique ; refus si stock restant. Aucun effacement de l’historique. |
@@ -201,7 +202,7 @@ La navigation mobile reste à cinq onglets maximum : **Accueil**, **Ma cave**, *
 |---|---|---|
 | Accueil | 3 indicateurs maximum, priorité de dégustation et sections maturité, à surveiller, trop jeune, derniers ajouts/dégustations. | Voir/choisir une bouteille. |
 | Ma cave | Recherche, filtres, tri, liste avec quantité, emplacement et statut de garde. | Ajouter une référence. |
-| Scanner | Caméra EAN (Open Food Facts), lecture d’étiquette (OCR navigateur), recherche par nom (grapeminds, années de garde préremplies), préremplissage corrigeable et saisie manuelle de secours. | Confirmer l’ajout ou la recherche. |
+| Scanner | Caméra EAN (Open Food Facts), lecture d’étiquette (OCR navigateur), recherche par nom (grapeminds, années de garde préremplies), préremplissage corrigeable et saisie manuelle de secours. Mode courses : scan continu, file locale IndexedDB et synchronisation différée, références seules. | Confirmer l’ajout ou la recherche ; dans le mode courses, enregistrer la session. |
 | Fiche bouteille | Référence, stock par lot/emplacement, fenêtre, achats, mouvements et dégustations. | Déguster ou modifier. |
 | Dégustations | Historique et formulaire de consommation avec note, commentaire et accompagnement. | Enregistrer la dégustation. |
 | Emplacements | Arbre cave/étagère/casier/rangée/position et stock local. | Ajouter ou déplacer. |
@@ -224,6 +225,13 @@ La navigation mobile reste à cinq onglets maximum : **Accueil**, **Ma cave**, *
 2. Le serveur interroge Open Food Facts ; le résultat n’est qu’une proposition, l’utilisateur corrige les données et le millésime.
 3. Renseigner fenêtre de garde, quantité achetée, date, prix unitaire, fournisseur et emplacement.
 4. Créer référence, achat et stock dans une seule transaction si l’opération est proposée comme ajout complet ; l’historique conserve chaque achat distinct.
+
+### Ajouter plusieurs bouteilles en magasin (mode courses)
+
+1. Activer le mode courses depuis l’onglet Scanner : la caméra reste ouverte et vibre à chaque lecture.
+2. Chaque EAN alimente une référence en attente ; les lectures répétées du même code fusionnent, et un EAN déjà en cave est signalé sans duplication.
+3. Si le réseau est absent, la session reste dans IndexedDB ; les noms provisoires et les fenêtres de garde par défaut restent corrigeables.
+4. À la demande ou au retour en ligne, la file est envoyée à `POST /api/bottles` avec une clé d’idempotence par scan ; seules des références sont créées, aucune quantité ni achat.
 
 ### Déguster
 

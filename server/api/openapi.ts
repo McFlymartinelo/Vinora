@@ -13,6 +13,7 @@ export const openapiDocument = {
   components: {
     securitySchemes: {
       cookieAuth: { type: "apiKey", in: "cookie", name: "aura_session" },
+      bearerAuth: { type: "http", scheme: "bearer" },
     },
     schemas: {
       Error: {
@@ -47,7 +48,10 @@ export const openapiDocument = {
         { name: "cursor", in: "query", schema: { type: "string" } },
         { name: "limit", in: "query", schema: { type: "integer", maximum: 100 } },
       ], responses: { "200": { description: "Page de références" } } },
-      post: { summary: "Créer une référence (+ achat initial optionnel)", responses: { "201": { description: "Référence créée" } } },
+      post: { summary: "Créer une référence (+ achat initial optionnel). Idempotency-Key optionnel pour la file hors-ligne du mode courses", parameters: [{ name: "Idempotency-Key", in: "header", required: false, schema: { type: "string", minLength: 16, maxLength: 128 } }], responses: { "200": { description: "Référence déjà créée (relecture de la clé)" }, "201": { description: "Référence créée" }, "409": { description: "Clé réutilisée avec une requête différente" } } },
+    },
+    "/bottles/by-ean/{ean}": {
+      get: { summary: "Vérifier si un EAN est déjà référencé dans la cave (mode courses)", responses: { "200": { description: "Référence existante ou non" }, "400": { description: "EAN invalide" } } },
     },
     "/bottles/{id}": {
       get: { summary: "Fiche détaillée", responses: { "200": { description: "Fiche" }, "404": { description: "Introuvable" } } },
@@ -92,6 +96,7 @@ export const openapiDocument = {
       post: { summary: "Remplacer les échéances futures", responses: { "200": { description: "Calendrier mis à jour" } } },
     },
     "/push/vapid": { get: { summary: "Clé VAPID publique", security: [], responses: { "200": { description: "Configuration push" } } } },
+    "/integrations/orion/summary": { get: { summary: "Résumé de la cave pour Orion (jeton d’intégration)", security: [{ bearerAuth: [] }], responses: { "200": { description: "Nombre de bouteilles et de références" }, "401": { description: "Jeton invalide" } } } },
     "/health": { get: { summary: "Contrôle d’état", security: [], responses: { "200": { description: "OK" } } } },
   },
 } as const

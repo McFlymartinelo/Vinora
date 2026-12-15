@@ -701,7 +701,16 @@ export function createVinoraRouter({
     const user = await requireUser(req, auth)
     const input = parse(bottleSchema, req.body)
     const now = new Date().toISOString()
-    const created = withTransaction(db, () => {
+    const keyHeader = req.get("idempotency-key")
+    const key = keyHeader ? requireIdempotencyKey(keyHeader) : null
+    const requestHash = key ? createHash("sha256").update(JSON.stringify(input)).digest("hex") : null
+    if (key && requestHash) {
+      const previous = readIdempotencyResponse(db, user.id, key, requestHash)
+      if (previous) return res.status(200).json(previous)
+    }
+    let created: number
+    try {
+      created = withTransaction(db, () => {
       const labelAssetId = input.labelAssetId ?? null
       if (labelAssetId != null && !db.get("SELECT id FROM media_assets WHERE id = ? AND user_id = ?", [labelAssetId, user.id])) {
         throw new ApiError(404, "Photo introuvable.", "not_found")
@@ -734,8 +743,40 @@ export function createVinoraRouter({
         }, now)
       }
       return wineId
-    })
-    res.status(201).json(await getBottle(db, user.id, created))
+      })
+    } catch (error) {
+      if (error instanceof Error && /UNIQUE constraint failed: wines\.user_id, wines\.barcode_ean/i.test(error.message)) {
+        throw new ApiError(409, "Cet EAN est déjà référencé dans ta cave.", "duplicate_ean")
+      }
+      throw error
+    }
+    const body = await getBottle(db, user.id, created)
+    if (key && requestHash) storeIdempotencyResponse(db, user.id, key, requestHash, body, now)
+    res.status(201).json(body)
+  }))
+
+  // Utilisé par le mode courses : un EAN déjà référencé ne doit pas être
+  // créé une seconde fois (contrainte UNIQUE sur user_id + barcode_ean).
+  router.get("/bottles/by-ean/:ean", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const param = req.params.ean
+    const value = Array.isArray(param) ? param[0] : param
+    if (!value || !/^(?:\d{8}|\d{13,14})$/.test(value) || !isValidEan(value)) {
+      throw new ApiError(400, "EAN invalide.", "invalid_ean")
+    }
+    const wine = db.get(
+      `SELECT w.id, w.name, w.archived_at IS NOT NULL AS archived,
+              COALESCE(SUM(sp.quantity_on_hand), 0) AS quantityAvailable
+       FROM wines w
+       LEFT JOIN purchase_lines pl ON pl.wine_id = w.id AND pl.user_id = w.user_id
+       LEFT JOIN stock_positions sp ON sp.purchase_line_id = pl.id AND sp.user_id = w.user_id
+       WHERE w.user_id = ? AND w.barcode_ean = ?
+       GROUP BY w.id
+       ORDER BY (w.archived_at IS NOT NULL) ASC, w.id DESC
+       LIMIT 1`,
+      [user.id, value],
+    ) as { id: number; name: string; archived: number; quantityAvailable: number } | undefined
+    res.json({ found: wine != null, wine: wine ? { ...wine, archived: Boolean(wine.archived) } : null })
   }))
 
   router.get("/bottles/:id", asyncRoute(async (req, res) => {
