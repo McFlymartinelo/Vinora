@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { useNotify } from "../../aura/notify/react"
 import { Badge, Button, Card, EmptyState, ListRow, Sheet, Skeleton, Stat } from "../../aura/react"
+import { BackButton } from "../../BackButton"
 import { PurchaseFormSheet } from "../purchases/PurchaseFormSheet"
 import { TastingFormSheet } from "../tastings/TastingFormSheet"
 import { StockOperationSheet } from "../stock/StockOperationSheet"
@@ -107,6 +108,7 @@ export function BottleDetailPage({
   if (loading) {
     return (
       <div className="aura-content vinora-bottle-detail" aria-busy="true">
+        <BackButton onClick={onBack} />
         <Skeleton width="42%" height={14} />
         <Skeleton width="72%" height={34} />
         <Skeleton height={128} />
@@ -118,8 +120,8 @@ export function BottleDetailPage({
 
   if (error || !bottle) {
     return (
-      <div className="aura-content">
-        <Button variant="ghost" onClick={onBack}>← Retour à ma cave</Button>
+      <div className="aura-content aura-stack">
+        <BackButton onClick={onBack} />
         <EmptyState title="Fiche indisponible" description={error ?? "Cette bouteille n’est plus disponible."} />
       </div>
     )
@@ -147,8 +149,8 @@ export function BottleDetailPage({
 
   return (
     <div className="aura-content vinora-bottle-detail">
+      <BackButton onClick={onBack} />
       <div className="vinora-bottle-detail__actions">
-        <Button variant="ghost" onClick={onBack}>← Ma cave</Button>
         <div className="vinora-bottle-detail__action-group">
           <Button variant="outline" onClick={() => setPurchaseOpen(true)}>Ajouter un achat</Button>
           <Button variant="outline" onClick={() => onEdit(bottle)}>Modifier</Button>

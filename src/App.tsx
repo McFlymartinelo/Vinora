@@ -1,9 +1,10 @@
 import { lazy, Suspense, useState } from "react"
 import { BrandMark } from "./BrandMark"
 import { AuthScreen, useAuth } from "./aura/auth/react"
-import { AppBar, BottomTabs, Button, Screen, Skeleton } from "./aura/react"
+import { AppBar, BottomTabs, Screen, Skeleton } from "./aura/react"
 import { DashboardPage } from "./features/dashboard/DashboardPage"
 import { InventoryPage } from "./features/bottles/InventoryPage"
+import { ProfilePage } from "./features/profile/ProfilePage"
 import { ScannerPage } from "./features/scanner/ScannerPage"
 import { ShoppingAutoSync } from "./features/scanner/ShoppingAutoSync"
 import { AlertScheduleSync } from "./features/alerts/AlertScheduleSync"
@@ -12,7 +13,7 @@ import { AdvisorPage } from "./features/recommendations/AdvisorPage"
 const StatisticsPage = lazy(() => import("./features/statistics/StatisticsPage").then((module) => ({ default: module.StatisticsPage })))
 
 export function App() {
-  const { status, user, signOut } = useAuth()
+  const { status, user } = useAuth()
   const [tab, setTab] = useState("home")
   const [focusedBottleId, setFocusedBottleId] = useState<number | null>(null)
 
@@ -35,6 +36,8 @@ export function App() {
           appName="VINORA"
           tagline="Votre cave, au bon moment."
           initialMode="signin"
+          signupCodeLabel="Code d'invitation"
+          signupCodeHint="Demande-le à la personne qui t'a partagé VINORA."
           logo={<BrandMark className="vinora-mark" />}
         />
       </div>
@@ -47,14 +50,19 @@ export function App() {
       <ShoppingAutoSync />
       <div className="aura-frame">
         <AppBar
-          leading={<BrandMark className="vinora-mark vinora-mark--appbar" />}
+          leading={
+            <button
+              type="button"
+              className="vinora-logo"
+              aria-label="Ouvrir mon profil"
+              title="Mon profil"
+              onClick={() => setTab("profile")}
+            >
+              <BrandMark className="vinora-mark vinora-mark--appbar" />
+            </button>
+          }
           title="VINORA"
           subtitle={user?.displayName ? `Bonjour, ${user.displayName}` : "Votre cave à vin"}
-          actions={
-            <Button variant="ghost" size="sm" onClick={() => void signOut()}>
-              Déconnexion
-            </Button>
-          }
         />
         <Screen>
           {tab === "home" ? <DashboardPage onOpenStatistics={() => setTab("stats")} onOpenAdvisor={() => setTab("advisor")} /> : tab === "cellar" ? (
@@ -65,10 +73,12 @@ export function App() {
             <Suspense fallback={<div className="aura-content vinora-statistics"><Skeleton height={36} /><Skeleton height={220} /><span className="aura-sr-only">Chargement des statistiques</span></div>}>
               <StatisticsPage onBack={() => setTab("home")} />
             </Suspense>
+          ) : tab === "profile" ? (
+            <ProfilePage onBack={() => setTab("home")} />
           ) : <ScannerPage onCreated={(id) => { setFocusedBottleId(id); setTab("cellar") }} />}
         </Screen>
         <BottomTabs
-          value={tab === "stats" || tab === "advisor" ? "home" : tab}
+          value={tab === "stats" || tab === "advisor" || tab === "profile" ? "home" : tab}
           onChange={(id) => { setTab(id); if (id !== "cellar") setFocusedBottleId(null) }}
           items={[
             { id: "home", label: "Accueil", icon: <HomeGlyph /> },

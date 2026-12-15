@@ -11,7 +11,9 @@ npm install
 cp .env.example .env
 ```
 
-Renseigner dans `.env` un `AUTH_SECRET` aléatoire d’au moins 32 caractères et un `AUTH_REGISTRATION_CODE` privé d’au moins 16 caractères. L’inscription HTTP est toujours fermée. Le premier compte se crée depuis un terminal avec `npm run auth:bootstrap`; l’écran Aura standard ne reçoit jamais le code d’inscription. En développement, les OTP sont envoyés dans la console du serveur.
+Renseigner dans `.env` un `AUTH_SECRET` aléatoire d’au moins 32 caractères et un `AUTH_REGISTRATION_CODE` privé d’au moins 16 caractères. Le premier compte se crée depuis un terminal avec `npm run auth:bootstrap`. Pour partager l’application avec des amis, donne-leur ce code d’invitation : chacun crée son compte depuis « Créer un compte » sur l’écran de connexion, vérifie son email par OTP et dispose de sa propre cave. Le code n’est jamais envoyé dans le bundle React ; il est comparé côté serveur. En développement, les OTP sont envoyés dans la console du serveur.
+
+En touchant le **logo VINORA** en haut de l’écran, chacun ouvre sa page Profil : modifier son nom affiché, changer son mot de passe, activer les notifications, installer la PWA et se déconnecter pour laisser un autre compte prendre le relais sur le même appareil. La navigation garde trois onglets : Accueil, Scanner, Ma cave.
 
 Le scanner peut en option préremplir les années de garde via [grapeminds](https://grapeminds.eu/wine-api) : créer une clé gratuite et la mettre dans `GRAPEMINDS_API_KEY`. Sans clé, la recherche par nom renvoie une erreur explicite et la saisie manuelle reste disponible. L’EAN continue d’être résolu via Open Food Facts, qui ne fournit ni millésime ni fenêtre de garde. La lecture d’étiquette tourne dans le navigateur (Tesseract.js, sans clé). Ses ressources (worker, moteur WASM, modèles fra/eng, ~10 Mo) sont hébergées sur le même origine via `npm run ocr:assets`, automatiquement avant `npm run dev` et `npm run build` : le CSP de production reste strict et aucun CDN n’est nécessaire. Elles ne sont pas précachées par la PWA et sont chargées au premier usage.
 
@@ -23,7 +25,7 @@ L’application et l’API sont servies sur `http://localhost:3000`.
 
 ## Mode courses (scan multiple en supermarché)
 
-Depuis l’onglet Scanner, le bouton **Mode courses** garde la caméra ouverte : chaque EAN lu s’ajoute à une session et une vibration confirme la lecture. Un même EAN scanné plusieurs fois ne compte qu’une référence (le nombre de bouteilles vues est affiché à titre indicatif). Si l’EAN est déjà dans ta cave, la bouteille est marquée « Déjà en cave » au lieu d’être dupliquée.
+Depuis l’onglet Scanner, l’interrupteur **Mode courses** garde la caméra ouverte : chaque EAN lu s’ajoute à une session et une vibration confirme la lecture. Le mode de capture (EAN ou photo) se choisit dans les deux cartes juste au-dessus. Un même EAN scanné plusieurs fois ne compte qu’une référence (le nombre de bouteilles vues est affiché à titre indicatif). Si l’EAN est déjà dans ta cave, la bouteille est marquée « Déjà en cave » au lieu d’être dupliquée.
 
 Les scans sont d’abord enregistrés **localement** (IndexedDB) : ils survivent à une perte de réseau et à la fermeture de l’application. Le bouton **Enregistrer** envoie les références à l’API quand la connexion est disponible ; la synchronisation reprend aussi automatiquement au retour en ligne. Chaque référence utilise une clé d’idempotence stable, donc une coupure réseau au moment de l’envoi ne crée pas de doublon.
 

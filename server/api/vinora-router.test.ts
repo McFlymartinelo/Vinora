@@ -980,7 +980,7 @@ test("upload d’étiquette valide le contenu réel et sert l’image uniquement
   }
 })
 
-test("conseiller ne propose que du stock disponible dans une fenêtre de dégustation", async () => {
+test("conseiller classe le stock disponible et signale les fenêtres fermées", async () => {
   const app = await setup()
   try {
     const token = await app.tokenFor("advisor@example.test")
@@ -1019,10 +1019,22 @@ test("conseiller ne propose que du stock disponible dans une fenêtre de dégust
       body: JSON.stringify({ occasion: "Plateau de fromages" }),
     })
     assert.equal(response.status, 200)
-    const result = await response.json() as { recommendations: Array<{ name: string; quantityAvailable: number; drinkStatus: string; reasons: string[] }> }
-    assert.deepEqual(result.recommendations.map((wine) => wine.name), ["Blanc mûr", "Rouge bientôt"])
-    assert.ok(result.recommendations.every((wine) => wine.quantityAvailable > 0 && ["mature", "soon"].includes(wine.drinkStatus)))
-    assert.ok(result.recommendations[0]?.reasons.length)
+    const result = await response.json() as {
+      occasion: string
+      ideal: { dish: string; title: string; tags: string[]; matched: boolean }
+      discoveries: Array<{ name: string; reason: string; ownedWineId: number | null }>
+      ranked: Array<{ name: string; quantityAvailable: number; drinkStatus: string; score: number; matchTier: string; reason: string }>
+    }
+    assert.equal(result.occasion, "Plateau de fromages")
+    assert.equal(result.ideal.dish, "plateau")
+    assert.equal(result.ideal.matched, true)
+    assert.ok(result.ideal.tags.length >= 3)
+    assert.ok(result.discoveries.length >= 3)
+    assert.ok(result.discoveries.every((wine) => wine.reason.length))
+    assert.deepEqual(result.ranked.map((wine) => wine.name), ["Blanc mûr", "Blanc trop jeune", "Rouge bientôt"])
+    assert.ok(result.ranked.every((wine) => wine.quantityAvailable > 0 && typeof wine.score === "number"))
+    assert.ok(result.ranked[0]?.reason.length)
+    assert.equal(result.ranked.at(-1)?.matchTier, "possible")
   } finally {
     await app.close()
   }

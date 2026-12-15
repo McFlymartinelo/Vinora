@@ -1,0 +1,59 @@
+/* Écran Profil : une colonne de cartes, alignée sur le reste de l'application. */
+.vinora-profile {
+  display: grid;
+  gap: 16px;
+}
+
+.vinora-profile__heading {
+  display: grid;
+  gap: 4px;
+}
+
+.vinora-profile .vinora-profile__identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.vinora-profile .vinora-profile__avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  font-size: 20px;
+}
+
+.vinora-profile__identity-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.vinora-profile__identity-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.vinora-profile__form {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.vinora-profile__section {
+  display: grid;
+  gap: 12px;
+}
+
+.vinora-profile .aura-card > .aura-btn {
+  margin-top: 12px;
+}
+
+.vinora-profile__actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}

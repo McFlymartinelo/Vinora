@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { useNotify } from "../../aura/notify/react"
-import { Badge, Button, Card, EmptyState, Input, ListRow, Segmented, Sheet, Skeleton } from "../../aura/react"
+import { Badge, Button, Card, EmptyState, Input, ListRow, Sheet, Skeleton, Switch, cn } from "../../aura/react"
 import { BottleFormSheet, type BottleDraft } from "../bottles/BottleFormSheet"
 import { PurchaseFormSheet } from "../purchases/PurchaseFormSheet"
 import { prepareImage, readWineLabel } from "./read-label"
@@ -732,20 +732,48 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
         <p className="aura-eyebrow">AJOUTER À LA CAVE</p>
         <h1 className="aura-h1">Scanner un vin</h1>
         <p className="aura-muted">Scanne l’EAN ou photographie l’étiquette. Les informations proposées restent modifiables.</p>
-        <div className="vinora-scanner__mode-toggle">
-          <Button variant={shoppingMode ? "soft" : "outline"} onClick={toggleShoppingMode}>
-            {shoppingMode ? "Quitter le mode courses" : "Mode courses : scanner plusieurs bouteilles"}
-          </Button>
-          <Segmented
-            label="Mode de capture"
-            value={cameraMode}
-            onChange={setCameraMode}
-            options={[
-              { value: "ean", label: "Code-barres EAN" },
-              { value: "photo", label: "Photo bouteille" },
-            ]}
-          />
-        </div>
+        <Card variant="soft" className="vinora-scanner__modes">
+          <div className="vinora-scanner__modes-head">
+            <p className="aura-label">Mode de scan</p>
+            <p className="aura-muted">Une bouteille à la fois, ou une session courses.</p>
+          </div>
+          <div className="vinora-scanner__mode-cards" role="group" aria-label="Mode de capture">
+            <button
+              type="button"
+              aria-pressed={cameraMode === "ean"}
+              className={cn("vinora-scanner__mode-choice", cameraMode === "ean" && "is-active")}
+              onClick={() => setCameraMode("ean")}
+            >
+              <span className="vinora-scanner__mode-icon"><BarcodeGlyph /></span>
+              <span className="vinora-scanner__mode-name">Code-barres EAN</span>
+              <span className="vinora-scanner__mode-hint">Lecture rapide</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={cameraMode === "photo"}
+              className={cn("vinora-scanner__mode-choice", cameraMode === "photo" && "is-active")}
+              onClick={() => setCameraMode("photo")}
+            >
+              <span className="vinora-scanner__mode-icon"><BottleGlyph /></span>
+              <span className="vinora-scanner__mode-name">Photo bouteille</span>
+              <span className="vinora-scanner__mode-hint">Étiquette ou reconnaissance</span>
+            </button>
+          </div>
+          <div className="vinora-scanner__courses">
+            <div className="vinora-scanner__courses-copy">
+              <span className="vinora-scanner__mode-icon"><BasketGlyph /></span>
+              <div>
+                <p className="vinora-scanner__mode-name">Mode courses</p>
+                <p className="aura-muted">Enchaîne les bouteilles et enregistre à la fin.</p>
+              </div>
+            </div>
+            <Switch
+              checked={shoppingMode}
+              label="Mode courses"
+              onChange={(checked) => { if (checked !== shoppingMode) toggleShoppingMode() }}
+            />
+          </div>
+        </Card>
       </header>
 
       {shoppingMode ? (
@@ -1088,6 +1116,32 @@ function ScannerGlyph() {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" />
       <path d="M7 12h10M9 10v4m3-4v4m3-4v4" />
+    </svg>
+  )
+}
+
+function BarcodeGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+      <path d="M4 5v14M8 5v14M12 5v14M17 5v14M20 5v14" />
+    </svg>
+  )
+}
+
+function BottleGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M9 3h6v3l-1.5 2v3c0 2 3 3.5 3 6v1a3 3 0 0 1-3 3h-3a3 3 0 0 1-3-3v-1c0-2.5 3-4 3-6V8L9 6V3Z" />
+      <path d="M9 15c2 1 4 1 6 0" />
+    </svg>
+  )
+}
+
+function BasketGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m5 11 2-7h10l2 7M4 11h16l-2 9H6l-2-9Z" />
+      <path d="M9 15v2m6-2v2" />
     </svg>
   )
 }

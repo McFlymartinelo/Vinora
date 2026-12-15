@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f6f2e9"><title>VINORA — Maquette conseils de dégustation</title>
+<style>
+:root{--bg:#f6f2e9;--paper:#fffdf8;--ink:#302725;--muted:#817873;--line:#e9e1d6;--wine:#702f40;--dark:#542130;--olive:#667653;--gold:#bd9452;--amber:#a97b32;--serif:Georgia,'Times New Roman',serif;--sans:Inter,'Segoe UI',sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans)}button,input,select,textarea{font:inherit}button{cursor:pointer}
+.shell{max-width:1180px;margin:auto;padding:0 34px 50px}
+.topbar{height:76px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);position:sticky;top:0;background:#f6f2e9ed;backdrop-filter:blur(12px);z-index:5}
+.brand{display:flex;align-items:center;gap:10px;color:var(--wine);font-weight:750;letter-spacing:.18em;white-space:nowrap}
+.mark{width:37px;height:37px;border:1px solid #d5bdad;border-radius:50%;display:grid;place-items:center;font:italic 24px var(--serif);letter-spacing:0}
+.nav{display:flex;gap:7px;align-items:center}.nav button{border:0;background:transparent;color:var(--muted);padding:10px 12px;border-radius:9px}.nav button.active{background:#eee5dc;color:var(--wine);font-weight:650}
+.intro{padding:36px 0 20px}.eyebrow{font-size:11px;letter-spacing:.16em;color:var(--wine);font-weight:700;margin:0 0 9px}.intro h1,h1{font:400 clamp(30px,4vw,45px)/1.12 var(--serif);letter-spacing:-.03em;margin:0}.sub,.muted{color:var(--muted)}
+
+/* --- zone de saisie --- */
+.ask{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin-bottom:26px}
+.ask label{display:block;font-size:12px;color:var(--muted);margin-bottom:8px;font-weight:600}
+.ask-row{display:flex;gap:10px;flex-wrap:wrap}
+.field{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink)}
+.ask-row .field{flex:1 1 300px}
+.btn{border:1px solid var(--line);border-radius:9px;padding:10px 15px;background:var(--paper);color:var(--ink);font-weight:600;white-space:nowrap}
+.btn.primary{background:var(--wine);border-color:var(--wine);color:#fff}.btn.small{font-size:12px;padding:7px 11px}.btn.ghost{background:transparent}.btn:active{transform:translateY(1px)}
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:13px}
+.chip{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:6px 11px;font-size:12px}
+.chip:hover{border-color:#d5bdad;color:var(--wine)}.chip.active{background:#eee5dc;border-color:#d5bdad;color:var(--wine);font-weight:650}
+
+/* --- accord idéal --- */
+.ideal{background:var(--dark);color:#fffaf1;border-radius:15px;padding:26px 28px;position:relative;overflow:hidden;margin-bottom:10px}
+.ideal:after{content:'V';font:italic 250px/.8 var(--serif);position:absolute;right:4px;bottom:-58px;color:#ffffff0b}
+.ideal .eyebrow{color:#d8b27b;margin-bottom:11px}
+.ideal h2{font:400 30px/1.18 var(--serif);margin:0 0 6px;position:relative;z-index:1}
+.ideal-text{color:#e0d2cb;font-size:14px;margin:0;max-width:74ch;position:relative;z-index:1}
+.ideal-tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px;position:relative;z-index:1}
+.pill{border:1px solid #b98f69;border-radius:999px;padding:5px 11px;color:#e8c89b;font-size:12px}
+
+.section{margin-top:26px}.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
+.section-head h2{margin:0;font:400 22px var(--serif)}.section-head p{margin:4px 0 0;font-size:13px;color:var(--muted)}
+.count{font-size:12px;color:var(--olive);background:#eff1e9;border-radius:20px;padding:4px 10px;white-space:nowrap}
+
+/* --- vins à découvrir --- */
+.discoveries{display:grid;grid-template-columns:repeat(4,1fr);gap:13px}
+.discovery{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column}
+.discovery .flag{align-self:flex-start;font-size:10px;letter-spacing:.06em;color:var(--amber);background:#f6efe1;border-radius:20px;padding:4px 8px;text-transform:uppercase;font-weight:700}
+.discovery h3{font:400 18px/1.2 var(--serif);margin:12px 0 2px}
+.discovery .origin{font-size:11px;color:var(--muted);margin:0}
+.discovery .why{font-size:12px;color:#5b534e;margin:11px 0 14px;flex:1}
+.discovery .add{border:1px solid #d5bdad;background:#fffdf8;color:var(--wine);border-radius:8px;padding:8px 10px;font-size:12px;font-weight:650}
+.discovery .add.done{border-color:#c9d4bc;background:#eff1e9;color:var(--olive)}
+
+/* --- vins de la cave, ordonnés --- */
+.fits{background:var(--paper);border:1px solid var(--line);border-radius:13px;overflow:hidden}
+.fit-row{display:grid;grid-template-columns:38px 1fr 168px 112px auto;gap:16px;align-items:center;padding:14px 18px;border-top:1px solid var(--line)}
+.fit-row:first-child{border-top:0}
+.rank{font:400 26px var(--serif);color:#c9bab0;text-align:center}
+.fit-name{font-weight:650;font-size:14px}.fit-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.fit-reason{font-size:12px;color:#5b534e;margin-top:6px}
+.fit-meter{display:flex;flex-direction:column;gap:5px}
+.fit-label{font-size:12px;font-weight:650}.fit-label.s-good{color:var(--olive)}.fit-label.s-ok{color:var(--amber)}.fit-label.s-low{color:#8a6a6a}
+.track{height:6px;background:#eee7dd;border-radius:9px;overflow:hidden}.track i{display:block;height:100%;border-radius:9px;background:var(--olive)}.track.ok i{background:var(--gold)}.track.low i{background:#b08d8d}
+.stock{font-size:12px;color:var(--muted);text-align:right}.stock b{display:block;color:var(--ink);font-size:13px}
+.badge{display:inline-block;border-radius:30px;padding:4px 9px;background:#edf0e7;color:#566947;font-size:11px;white-space:nowrap}.badge.warn{background:#f4eee1;color:#8a6939}.badge.neutral{background:#efede9;color:#706963}
+.notice{padding:13px 15px;background:#f0eadf;border-radius:10px;color:#655b50;font-size:12px;margin:16px 0 0}
+.empty{padding:28px;text-align:center;color:var(--muted);background:var(--paper);border:1px dashed var(--line);border-radius:12px}
+.footer{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);color:#948a82;font-size:11px;display:flex;justify-content:space-between}
+.mobile-tabs{display:none}
+@media(max-width:900px){.discoveries{grid-template-columns:repeat(2,1fr)}.fit-row{grid-template-columns:30px 1fr 130px;gap:10px}.fit-row .stock{grid-column:2}.fit-row .act{grid-column:3;grid-row:1/3}.ideal h2{font-size:26px}}
+@media(max-width:760px){
+ .shell{padding:0 17px 90px}.topbar{height:65px}.nav{display:none}.intro{padding:26px 0 16px}
+ .ask{padding:16px}.ask-row .field{flex-basis:100%}.ask-row .btn{width:100%}
+ .ideal{padding:22px}.ideal h2{font-size:24px}.ideal:after{font-size:180px}
+ .section{margin-top:21px}.discoveries{grid-template-columns:1fr}
+ .fit-row{grid-template-columns:28px 1fr auto;padding:13px}
+ .fit-row .meter-wrap{grid-column:2/4}.fit-row .stock{grid-column:2;grid-row:3;text-align:left}.fit-row .act{grid-column:3;grid-row:3}
+ .footer{display:none}
+ .mobile-tabs{display:flex;position:fixed;z-index:6;bottom:0;left:0;right:0;height:68px;padding:7px 8px max(7px,env(safe-area-inset-bottom));background:#fffdf8ed;backdrop-filter:blur(12px);border-top:1px solid var(--line);justify-content:space-around}
+ .mobile-tabs button{border:0;background:none;color:#89817b;font-size:10px;display:grid;justify-items:center;gap:2px}.mobile-tabs button.active{color:var(--wine)}.mobile-tabs b{font-size:18px;font-weight:400}
+}
+</style></head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <div class="brand"><span class="mark">V</span><span>VINORA</span></div>
+    <nav class="nav" id="nav"></nav>
+  </header>
+  <main id="app"></main>
+  <footer class="footer"><span>VINORA — Votre cave, au bon moment.</span><span>Maquette interactive — données de démonstration</span></footer>
+</div>
+<nav class="mobile-tabs" id="mobile"></nav>
+
+<script>
+/* Données de démonstration (cohérentes avec maquette.html) */
+const seed=[
+ {id:1,name:'Château de la Rivière',domaine:'Château de la Rivière',appellation:'Fronsac',region:'Bordeaux',color:'Rouge',year:2018,from:2022,to:2028,qty:3},
+ {id:2,name:'Domaine des Amandiers',domaine:'Domaine des Amandiers',appellation:'Mâcon-Villages',region:'Bourgogne',color:'Blanc',year:2022,from:2024,to:2029,qty:6},
+ {id:3,name:'Les Hauts de la Garde',domaine:'Maison Garde',appellation:'Saint-Émilion',region:'Bordeaux',color:'Rouge',year:2016,from:2020,to:2027,qty:2},
+ {id:4,name:'Volnay, Les Santenots',domaine:'Domaine Martin',appellation:'Volnay',region:'Bourgogne',color:'Rouge',year:2019,from:2024,to:2030,qty:4},
+ {id:5,name:'Chinon, Les Gravières',domaine:'Domaine du Val',appellation:'Chinon',region:'Loire',color:'Rouge',year:2020,from:2023,to:2028,qty:5},
+ {id:6,name:'Domaine de la Roche',domaine:'Domaine de la Roche',appellation:'Côtes-du-Rhône',region:'Rhône',color:'Rouge',year:2021,from:2024,to:2028,qty:6},
+ {id:7,name:'Clos des Pins',domaine:'Clos des Pins',appellation:'Sancerre',region:'Loire',color:'Blanc',year:2020,from:2022,to:2026,qty:3},
+ {id:8,name:'Crémant des Coteaux',domaine:'Maison des Coteaux',appellation:'Crémant de Loire',region:'Loire',color:'Blanc',year:2022,from:2024,to:2027,qty:0}
+];
+
+/* Base de connaissances illustrative : accord idéal + exemples + règles de score */
+const dishes={
+ raclette:{
+  match:['raclette','raclé','fromage fondu'],
+  title:'Un blanc sec et aromatique',
+  text:"Avec une raclette, un Riesling ou un Gewürztraminer s'accorderait le mieux : l'acidité tranche le gras du fromage fondu, tandis que les notes fruitées et épicées répondent à son goût prononcé.",
+  tags:['Riesling','Gewürztraminer','Sylvaner'],
+  examples:[
+   {name:'Riesling d’Alsace',origin:'Alsace · blanc sec',why:'Acide et citronné, il coupe le gras avec netteté.'},
+   {name:'Gewürztraminer',origin:'Alsace · blanc aromatique',why:'Ses notes de litchi et d’épices enveloppent le fromage.'},
+   {name:'Sylvaner',origin:'Alsace · blanc sec',why:'Léger et croquant, il reste discret face au plat.'},
+   {name:'Sancerre blanc',origin:'Loire · blanc minéral',why:'Minéralité et fraîcheur équilibrent le sel.'}
+  ],
+  colors:{Blanc:55,'Blanc pétillant':48,Rouge:18,Rosé:25,Orange:30},
+  words:{'riesling':18,'gewurz':16,'sylvaner':14,'sancerre':12,'loire':10,'alsace':10,'mâcon':8,'bourgogne':5,'chinon':3,'rhône':-4,'fronsac':-7,'saint-émilion':-7},
+  fit:{high:'Blanc sec et vif : il joue le même rôle que le Riesling idéal.',mid:'Un blanc plus doux : l’accord reste frais, mais moins tranchant.',low:'Rouge structuré : correct, mais il ne coupe pas le gras comme le blanc idéal.'}
+ },
+ fondue:{
+  match:['fondue'],
+  title:'Un blanc sec et vif, ou un rouge léger',
+  text:"Pour une fondue, un Fendant (Valais) ou un blanc de Savoie s'impose : leur acidité soutient le fromage sans l'écraser. Un rouge léger de Loire fonctionne aussi.",
+  tags:['Fendant','Blanc de Savoie','Chinon'],
+  examples:[
+   {name:'Fendant du Valais',origin:'Suisse · blanc sec',why:'Le accord historique de la fondue, sec et minéral.'},
+   {name:'Apremont',origin:'Savoie · blanc sec',why:'Croquant et désaltérant, parfait sur le fromage fondu.'},
+   {name:'Chinon rouge',origin:'Loire · rouge léger',why:'Peu tannique, il ne domine pas le fromage.'},
+   {name:'Crémant de Savoie',origin:'Savoie · bulles',why:'Les bulles rafraîchissent le palais entre chaque bouchée.'}
+  ],
+  colors:{Blanc:55,'Blanc pétillant':46,Rouge:26,Rosé:30,Orange:26},
+  words:{'savoie':14,'fendant':14,'chinon':12,'loire':9,'sancerre':8,'mâcon':6,'rhône':-3,'fronsac':-6,'saint-émilion':-6},
+  fit:{high:'Blanc vif et minéral : très proche de l’accord savoyard.',mid:'Blanc souple ou pétillant : fraîcheur agréable sur le fromage.',low:'Rouge structuré : possible, mais plus lourd que l’idéal.'}
+ },
+ plateau:{
+  match:['plateau','fromages','fromage'],
+  title:'Un blanc sec pour les fromages frais, un rouge souple pour les affinés',
+  text:"Sur un plateau, mieux vaut jouer la polyvalence : un blanc sec et minéral pour les fromages frais et de chèvre, un rouge peu tannique pour les pâtes affinées.",
+  tags:['Sancerre','Chinon','Saint-Nicolas-de-Bourgueil'],
+  examples:[
+   {name:'Sancerre blanc',origin:'Loire · blanc minéral',why:'Idéal sur les chèvres frais et les fromages doux.'},
+   {name:'Chinon rouge',origin:'Loire · rouge souple',why:'Tanins fins, il respecte les pâtes affinées.'},
+   {name:'Mâcon-Villages',origin:'Bourgogne · blanc sec',why:'Rond et fruité, il s’adapte à beaucoup de fromages.'},
+   {name:'Crémant brut',origin:'Loire · bulles',why:'Nettoie le palais d’une bouchée à l’autre.'}
+  ],
+  colors:{Blanc:50,'Blanc pétillant':42,Rouge:34,Rosé:28,Orange:26},
+  words:{'sancerre':13,'chinon':11,'loire':10,'mâcon':9,'bourgogne':7,'volnay':5,'rhône':-2,'fronsac':-4,'saint-émilion':-5},
+  fit:{high:'Blanc minéral ou rouge souple : il couvre une large part du plateau.',mid:'Accord honnête sur une partie des fromages.',low:'Rouge trop charpenté : réservez-le aux pâtes les plus affinées.'}
+ },
+ poisson:{
+  match:['poisson','saumon','cabillaud','bar ','lotte','fruits de mer','crevette'],
+  title:'Un blanc sec et minéral',
+  text:"Sur un poisson grillé, un Muscadet ou un Chablis s'accorderait le mieux : leur tension minérale et leur fraîcheur accompagnent la chair sans la masquer.",
+  tags:['Muscadet','Chablis','Picpoul'],
+  examples:[
+   {name:'Muscadet Sèvre-et-Maine',origin:'Loire · blanc sec',why:'Minéral et salin, il répond au goût iodé.'},
+   {name:'Chablis',origin:'Bourgogne · blanc sec',why:'Sa trame minérale accompagne le poisson grillé.'},
+   {name:'Picpoul de Pinet',origin:'Languedoc · blanc sec',why:'Vif et citronné, idéal avec fruits de mer.'},
+   {name:'Sancerre blanc',origin:'Loire · blanc sec',why:'Fraîcheur et citron : accord net et simple.'}
+  ],
+  colors:{Blanc:56,'Blanc pétillant':38,Rouge:10,Rosé:30,Orange:24},
+  words:{'sancerre':14,'muscadet':14,'chablis':14,'loire':10,'bourgogne':8,'mâcon':7,'picpoul':10,'chinon':-2,'rhône':-6,'fronsac':-9,'saint-émilion':-9},
+  fit:{high:'Blanc minéral et tendu : très proche du Muscadet/Chablis idéal.',mid:'Blanc fruité plus rond : agréable, mais moins tranchant.',low:'Rouge : risque de dominer la chair du poisson.'}
+ },
+ viande:{
+  match:['viande','bœuf','boeuf','steak','agneau','canard','rôti','roti','gibier'],
+  title:'Un rouge structuré aux tanins fins',
+  text:"Sur une viande rouge, un Cabernet ou une Syrah s'accorderait le mieux : les tanins répondent à la chair et le fruit accompagne la cuisson.",
+  tags:['Cabernet','Syrah','Malbec'],
+  examples:[
+   {name:'Cabernet Sauvignon',origin:'Bordeaux / Napa · rouge',why:'Tanins fermes et fruit noir, accord de référence.'},
+   {name:'Syrah du Rhône',origin:'Rhône · rouge',why:'Épices et corps, parfait sur viande grillée.'},
+   {name:'Malbec',origin:'Cahors / Mendoza · rouge',why:'Fruité et souple, facile sur la viande.'},
+   {name:'Saint-Émilion',origin:'Bordeaux · rouge',why:'Rond et généreux, idéal sur un rôti.'}
+  ],
+  colors:{Rouge:56,'Blanc pétillant':18,Blanc:18,Rosé:26,Orange:24},
+  words:{'saint-émilion':15,'fronsac':13,'rhône':12,'volnay':8,'chinon':8,'bourgogne':5,'sancerre':-6,'loire':-3,'crémant':-5},
+  fit:{high:'Rouge structuré : il joue le même rôle que le Cabernet idéal.',mid:'Rouge souple ou blanc ample : accord correct selon la cuisson.',low:'Blanc vif : peu adapté à une viande rouge.'}
+ },
+ aperitif:{
+  match:['apéritif','aperitif','apéro','champagne','bulles','cocktail'],
+  title:'Des bulles fines et un blanc sec',
+  text:"Pour l'apéritif, un Champagne brut ou un Crémant s'accorderait le mieux : les bulles et l'acidité réveillent le palais sans lasser.",
+  tags:['Champagne brut','Crémant','Muscadet'],
+  examples:[
+   {name:'Champagne brut',origin:'Champagne · bulles',why:'Finesse et bulles, l’apéritif de référence.'},
+   {name:'Crémant de Loire',origin:'Loire · bulles',why:'Fraîcheur et prix doux, très polyvalent.'},
+   {name:'Prosecco Extra Dry',origin:'Vénétie · bulles',why:'Léger et fruité, facile à boire.'},
+   {name:'Muscadet',origin:'Loire · blanc sec',why:'Une alternative sans bulles, saline et désaltérante.'}
+  ],
+  colors:{'Blanc pétillant':58,Blanc:46,Rosé:30,Rouge:18,Orange:26},
+  words:{'crémant':16,'champagne':16,'muscadet':12,'sancerre':10,'loire':8,'mâcon':5,'fronsac':-6,'saint-émilion':-6},
+  fit:{high:'Bulles ou blanc très vif : parfait pour ouvrir le repas.',mid:'Blanc sec agréable : une bonne alternative sans bulles.',low:'Rouge structuré : un peu lourd pour un apéritif.'}
+ }
+};
+const order=['raclette','fondue','plateau','poisson','viande','aperitif'];
+const chips=['Raclette','Fondue','Plateau de fromages','Poisson grillé','Viande rouge','Apéritif'];
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let query='Raclette', shown=false, wishlist=new Set();
+
+function findDish(q){
+ const n=q.toLowerCase().trim();
+ for(const key of order){if(dishes[key].match.some(m=>n.includes(m)))return key}
+ return null;
+}
+function status(w){
+ const y=new Date().getFullYear();
+ if(y<w.from)return['Trop jeune','neutral'];
+ if(y>w.to)return['Dépassé','warn'];
+ if(y>=w.to-2)return['À boire bientôt','warn'];
+ return['À maturité',''];
+}
+function score(w,d){
+ const hay=`${w.name} ${w.domaine} ${w.appellation} ${w.region}`.toLowerCase();
+ let s=d.colors[w.color]??15;
+ for(const [k,v] of Object.entries(d.words))if(hay.includes(k))s+=v;
+ const st=status(w)[0];
+ if(st==='À maturité')s+=6;else if(st==='À boire bientôt')s+=3;else if(st==='Trop jeune')s-=12;else s-=9;
+ return Math.max(5,Math.min(99,Math.round(s)));
+}
+function tier(s){return s>=78?['Très bon accord','s-good','']:s>=58?['Bon accord','s-ok','ok']:['Accord possible','s-low','low']}
+
+function nav(){
+ $('#nav').innerHTML=[['conseils','Conseils'],['home','Accueil'],['cellar','Ma cave'],['scanner','Scanner']]
+  .map(([id,n])=>`<button class="${id==='conseils'?'active':''}" style="${id==='conseils'?'':'pointer-events:none;opacity:.55'}">${n}</button>`).join('');
+ $('#mobile').innerHTML=[['home','⌂','Accueil'],['cellar','▤','Ma cave'],['scanner','⊙','Scanner'],['conseils','◈','Conseils']]
+  .map(([id,ic,n])=>`<button class="${id==='conseils'?'active':''}"><b>${ic}</b>${n}</button>`).join('');
+}
+
+function results(key){
+ const d=dishes[key];
+ const ranked=seed.filter(w=>w.qty>0).map(w=>({w,s:score(w,d)})).sort((a,b)=>b.s-a.s).slice(0,4);
+ return `
+ <section class="ideal">
+   <p class="eyebrow">L’ACCORD IDÉAL</p>
+   <h2>Avec ${esc(query.trim()||'ce plat')}, misez sur ${esc(d.title.toLowerCase())}.</h2>
+   <p class="ideal-text">${esc(d.text)}</p>
+   <div class="ideal-tags">${d.tags.map(t=>`<span class="pill">${esc(t)}</span>`).join('')}</div>
+ </section>
+
+ <section class="section">
+   <div class="section-head">
+     <div><h2>À découvrir</h2><p>Ces vins existent, mais ne sont pas encore dans votre cave.</p></div>
+     <span class="count">${d.examples.length} suggestions</span>
+   </div>
+   <div class="discoveries">
+     ${d.examples.map((x,i)=>{
+       const keyWish=key+'-'+i, done=wishlist.has(keyWish);
+       return `<article class="discovery">
+         <span class="flag">Pas dans votre cave</span>
+         <h3>${esc(x.name)}</h3>
+         <p class="origin">${esc(x.origin)}</p>
+         <p class="why">${esc(x.why)}</p>
+         <button class="add ${done?'done':''}" onclick="toggleWish('${keyWish}')">${done?'✓ Dans ma liste':'+ Ajouter à ma liste'}</button>
+       </article>`}).join('')}
+   </div>
+ </section>
+
+ <section class="section">
+   <div class="section-head">
+     <div><h2>Dans votre cave</h2><p>Classés par proximité avec l’accord idéal, parmi les bouteilles disponibles.</p></div>
+     <span class="count">${ranked.length} bouteilles</span>
+   </div>
+   ${ranked.length?`<div class="fits">${ranked.map(({w,s},i)=>{
+     const [lab, Tone, track]=tier(s), [st, tone]=status(w);
+     return `<div class="fit-row">
+       <span class="rank">${i+1}</span>
+       <div>
+         <div class="fit-name">${esc(w.name)}</div>
+         <div class="fit-sub">${esc(w.appellation)} · ${w.year||'sans millésime'} · ${esc(w.region)}</div>
+         <div class="fit-reason">${esc(d.fit[Tone==='s-good'?'high':Tone==='s-ok'?'mid':'low'])}</div>
+       </div>
+       <div class="meter-wrap"><div class="fit-label ${Tone}">${lab}</div><div class="track ${track}"><i style="width:${s}%"></i></div></div>
+       <div class="stock"><b>${w.qty} bt.</b><span class="badge ${tone}">${st}</span></div>
+       <div class="act"><button class="btn small" onclick="alert('Maquette : ouverture de la fiche « ${esc(w.name).replace(/'/g,"\\'")} »')">Voir la fiche</button></div>
+     </div>`}).join('')}</div>`:'<div class="empty">Aucune bouteille disponible ne correspond. Les suggestions « À découvrir » ci-dessus peuvent guider votre prochain achat.</div>'}
+   <p class="notice">Scores indicatifs calculés localement : type de vin, origine et fenêtre de garde. Ils ne remplacent pas votre goût. Vos notes ne quittent pas l’appareil.</p>
+ </section>`;
+}
+
+function render(){
+ nav();
+ const key=findDish(query);
+ $('#app').innerHTML=`
+  <section class="intro">
+    <p class="eyebrow">CONSEILS DE DÉGUSTATION</p>
+    <h1>Quel vin avec ce plat ?</h1>
+    <p class="sub">L’accord idéal d’abord — puis les bouteilles de votre cave, du plus au moins adapté.</p>
+  </section>
+  <section class="ask">
+    <form onsubmit="event.preventDefault(); recommander()">
+      <label for="plat">Votre plat ou occasion</label>
+      <div class="ask-row">
+        <input class="field" id="plat" value="${esc(query)}" placeholder="Ex. raclette, poisson grillé…" oninput="query=this.value">
+        <button class="btn primary" type="submit">Trouver l’accord</button>
+      </div>
+    </form>
+    <div class="chips">${chips.map(c=>`<button class="chip ${query.toLowerCase()===c.toLowerCase()?'active':''}" onclick="choisir('${esc(c)}')">${esc(c)}</button>`).join('')}</div>
+  </section>
+  ${shown?(key?results(key):`<div class="empty">Maquette : ce plat n’est pas encore configuré. Essayez « Raclette », « Fondue », « Poisson grillé », « Viande rouge » ou « Apéritif ».</div>`):''}
+ `;
+}
+function choisir(c){query=c;shown=true;render()}
+function recommander(){shown=true;render()}
+function toggleWish(k){wishlist.has(k)?wishlist.delete(k):wishlist.add(k);render()}
+render();
+</script>
+</body></html>

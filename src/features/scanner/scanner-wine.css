@@ -249,8 +249,109 @@
   }
 }
 
-.vinora-scanner__mode-toggle {
-  margin-top: var(--aura-space-3);
+/* Sélecteur de scan : deux cartes de capture, puis le mode courses séparé
+   par un filet et un vrai espace — l'ancien bouton + segmented étaient collés. */
+.vinora-scanner__modes {
+  display: grid;
+  gap: var(--aura-space-4);
+  margin-top: var(--aura-space-2);
+}
+
+.vinora-scanner__modes-head {
+  display: grid;
+  gap: 2px;
+}
+
+.vinora-scanner__modes-head .aura-muted {
+  margin: 0;
+}
+
+.vinora-scanner__mode-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--aura-space-3);
+}
+
+.vinora-scanner__mode-choice {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 6px;
+  min-height: 116px;
+  padding: var(--aura-space-3);
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-r-lg);
+  background: var(--aura-surface);
+  color: var(--aura-ink);
+  text-align: left;
+  transition:
+    border-color var(--aura-dur-2) var(--aura-ease-out),
+    background-color var(--aura-dur-2) var(--aura-ease-out),
+    box-shadow var(--aura-dur-2) var(--aura-ease-out);
+}
+
+.vinora-scanner__mode-choice.is-active {
+  border-color: var(--aura-accent);
+  background: var(--aura-accent-soft);
+  box-shadow: var(--aura-shadow-1);
+}
+
+.vinora-scanner__mode-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--aura-r-md);
+  background: var(--aura-surface-3);
+  color: var(--aura-accent-strong);
+}
+
+.vinora-scanner__mode-choice.is-active .vinora-scanner__mode-icon {
+  background: var(--aura-surface);
+}
+
+.vinora-scanner__mode-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.vinora-scanner__mode-name {
+  font-size: var(--aura-text-sm);
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.vinora-scanner__mode-hint {
+  color: var(--aura-ink-3);
+  font-size: var(--aura-text-xs);
+  line-height: 1.3;
+}
+
+.vinora-scanner__courses {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--aura-space-3);
+  padding-top: var(--aura-space-4);
+  border-top: 1px solid var(--aura-line);
+}
+
+.vinora-scanner__courses-copy {
+  display: flex;
+  align-items: center;
+  gap: var(--aura-space-3);
+  min-width: 0;
+}
+
+.vinora-scanner__courses-copy > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.vinora-scanner__courses-copy .aura-muted {
+  margin: 0;
+  font-size: var(--aura-text-xs);
 }
 
 .vinora-shopping {

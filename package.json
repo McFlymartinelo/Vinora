@@ -25,7 +25,7 @@
     "test:shopping": "node --import tsx --test src/features/scanner/shopping-model.test.ts",
     "test:detection": "node --import tsx --test src/features/scanner/bottle-frame.test.ts",
     "test:backup": "node --import tsx --test server/backup/backup-service.test.ts",
-    "test:api": "node --import tsx --test server/api/vinora-router.test.ts server/api/orion-bridge.test.ts",
+    "test:api": "node --import tsx --test server/api/pairing-advisor.test.ts server/api/vinora-router.test.ts server/api/orion-bridge.test.ts",
     "test:security": "node --import tsx --test server/api/security.test.ts",
     "test:auth-bootstrap": "node --test server/auth/provision-owner.test.mjs",
     "test": "npm run test:aura && npm run test:database && npm run test:auth-bootstrap && npm run test:catalog && npm run test:alerts && npm run test:shopping && npm run test:detection && npm run test:backup && npm run test:api && npm run test:security",

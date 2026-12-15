@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { Badge, Button, Card, EmptyState, ListRow, Skeleton, Stat } from "../../aura/react"
-import { PushCard } from "../../aura/notify/react"
 import { PwaInstallCard } from "../../aura/react"
-import { announceInventoryChanged } from "../../shared/app-events"
 
 type DrinkStatus = "too_young" | "mature" | "soon" | "overdue"
 
@@ -213,10 +211,6 @@ export function DashboardPage({ onOpenStatistics, onOpenAdvisor }: { onOpenStati
         description="Installez l’application pour y accéder depuis votre écran d’accueil."
       />
 
-      <section className="vinora-dashboard__section" aria-labelledby="push-title">
-        <h2 className="aura-h3" id="push-title">Notifications</h2>
-        <PushCard appName="VINORA" apiBase="/api" onEnabled={announceInventoryChanged} />
-      </section>
     </div>
   )
 }

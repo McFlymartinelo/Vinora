@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useNotify } from "../../aura/notify/react"
 import { Badge, Button, EmptyState, ListRow, Skeleton, Sheet } from "../../aura/react"
+import { BackButton } from "../../BackButton"
 import { LocationFormSheet } from "./LocationFormSheet"
 
 interface LocationRow {
@@ -97,9 +98,9 @@ export function LocationManagerPage({ onBack, onChanged }: { onBack: () => void;
 
   return (
     <div className="aura-content vinora-locations">
+      <BackButton onClick={onBack} />
       <div className="vinora-inventory__heading">
         <div>
-          <Button variant="ghost" onClick={onBack}>← Ma cave</Button>
           <h1 className="aura-h1">Emplacements</h1>
         </div>
         <Button onClick={() => { setEditing(null); setFormOpen(true) }}>Ajouter</Button>

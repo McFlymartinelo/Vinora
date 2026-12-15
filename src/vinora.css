@@ -113,10 +113,8 @@
   font-weight: 700;
 }
 
-/* Les comptes sont provisionnés hors interface : aucune inscription publique. */
-.vinora-auth-shell .aura-auth__form:has(input[autocomplete="username"]) + .aura-auth__links > button:first-child {
-  display: none;
-}
+/* L'inscription est ouverte aux amis munis du code d'invitation privé :
+   le lien « Créer un compte » de l'écran Aura reste donc visible. */
 
 .vinora-loading {
   display: flex;
@@ -151,6 +149,27 @@
 
 .vinora-mark--appbar {
   height: 26px;
+}
+
+/* Logo de l'en-tête : cible tactile qui ouvre la page Profil. La marge
+   négative compense la taille du bouton pour garder le logo à sa place. */
+.vinora-logo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-inline: -9px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--aura-r-md);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.vinora-logo:hover {
+  background: var(--aura-accent-soft);
 }
 
 .vinora-dashboard {
@@ -258,7 +277,8 @@
   color: var(--aura-ink);
 }
 
-.vinora-inventory {
+.vinora-inventory,
+.vinora-locations {
   display: grid;
   gap: var(--aura-space-5);
 }
@@ -301,18 +321,20 @@
   gap: var(--aura-space-1);
 }
 
-/* Retour : une cible compacte, alignée sur le titre, avec une vraie flèche.
-   Partagé par les écrans secondaires (statistiques, conseiller…). */
+/* Retour unique : un seul composant (`src/BackButton.tsx`), toujours calé en
+   haut à gauche du contenu, quelle que soit la page secondaire. */
 .vinora-back {
-  min-height: 36px;
+  justify-self: start;
+  align-self: flex-start;
+  min-height: 44px;
   padding-inline: 0;
-  gap: var(--aura-space-2);
+  gap: 6px;
   font-size: var(--aura-text-sm);
   color: var(--aura-ink-2);
 }
 
-.vinora-back__arrow {
-  transform: rotate(180deg);
+.vinora-back__glyph {
+  color: var(--aura-accent-strong);
 }
 
 .vinora-statistics__heading h1 {
@@ -358,6 +380,9 @@
 .vinora-advisor {
   display: grid;
   gap: var(--aura-space-5);
+  /* Le cadre Aura reste étroit sur desktop : les colonnes s'adaptent à la
+     largeur réelle du contenu, pas à celle de la fenêtre. */
+  container-type: inline-size;
 }
 
 .vinora-advisor__heading {
@@ -374,64 +399,207 @@
   margin-top: calc(-1 * var(--aura-space-3));
 }
 
-.vinora-advisor__results {
+.vinora-advisor__form {
+  display: grid;
+  gap: var(--aura-space-3);
+  justify-items: start;
+}
+
+.vinora-advisor__form .aura-field,
+.vinora-advisor__form > .aura-btn {
+  width: 100%;
+}
+
+.vinora-advisor__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aura-space-2);
+}
+
+.vinora-advisor__section {
   display: grid;
   gap: var(--aura-space-3);
 }
 
-.vinora-advisor__results h2 {
+.vinora-advisor__section-desc {
   margin: 0;
 }
 
-.vinora-advisor__result {
+.vinora-advisor__loading {
   display: grid;
   gap: var(--aura-space-3);
+}
+
+.vinora-advisor__ideal {
+  display: grid;
+  gap: var(--aura-space-3);
+}
+
+.vinora-advisor__ideal h2,
+.vinora-advisor__ideal-text,
+.vinora-advisor__ideal-notice {
+  margin: 0;
+}
+
+.vinora-advisor__ideal-text,
+.vinora-advisor__ideal-notice {
+  max-width: 72ch;
+  color: inherit;
+  opacity: 0.86;
+}
+
+.vinora-advisor__ideal-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aura-space-2);
+  margin-top: var(--aura-space-1);
+}
+
+.vinora-advisor__ideal-tag {
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--aura-on-accent) 38%, transparent);
+  border-radius: var(--aura-r-full);
+  font-size: var(--aura-text-xs);
+  color: inherit;
+}
+
+.vinora-advisor__discoveries {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--aura-space-3);
+}
+
+.vinora-advisor__discovery {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--aura-space-2);
   padding: var(--aura-space-4);
 }
 
-.vinora-advisor__result-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--aura-space-3);
-}
-
-.vinora-advisor__result-title {
-  display: flex;
-  gap: var(--aura-space-3);
-  min-width: 0;
-}
-
-.vinora-advisor__result-heading .aura-badge {
-  margin-inline-start: auto;
-}
-
-.vinora-advisor__rank {
-  display: grid;
-  width: 28px;
-  height: 28px;
-  flex: none;
-  place-items: center;
-  border-radius: var(--aura-r-full);
-  background: var(--aura-accent-solid);
-  color: var(--aura-on-accent);
-  font-size: var(--aura-text-xs);
-  font-weight: 700;
-}
-
-.vinora-advisor__result-title .aura-h3,
-.vinora-advisor__result-title .aura-muted {
+.vinora-advisor__discovery-title,
+.vinora-advisor__discovery-origin,
+.vinora-advisor__discovery-reason {
   margin: 0;
 }
 
-.vinora-advisor__result-title .aura-muted {
-  margin-top: 2px;
+.vinora-advisor__discovery-title {
+  font-size: var(--aura-text-body);
+  overflow-wrap: anywhere;
 }
 
-.vinora-advisor__stock {
-  padding-block: var(--aura-space-2);
-  border-block: 1px solid var(--aura-line);
+.vinora-advisor__discovery-reason {
+  flex: 1;
+  color: var(--aura-ink-2);
+}
+
+.vinora-advisor__ranked {
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-r-md);
+  background: var(--aura-surface);
+  overflow: hidden;
+}
+
+.vinora-advisor__rank-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: var(--aura-space-3);
+  padding: var(--aura-space-4);
+  border-top: 1px solid var(--aura-line);
+}
+
+.vinora-advisor__rank-row:first-child {
+  border-top: 0;
+}
+
+.vinora-advisor__rank {
+  font-family: var(--aura-font-display);
+  font-size: 26px;
+  line-height: 1;
+  color: var(--aura-ink-3);
+  text-align: center;
+}
+
+.vinora-advisor__rank-main {
+  display: grid;
+  gap: var(--aura-space-1);
+  min-width: 0;
+}
+
+.vinora-advisor__rank-title,
+.vinora-advisor__rank-meta,
+.vinora-advisor__rank-reason {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.vinora-advisor__rank-title {
+  font-size: var(--aura-text-body);
+}
+
+.vinora-advisor__rank-reason {
+  color: var(--aura-ink-2);
+}
+
+.vinora-advisor__meter {
+  height: 6px;
+  margin-top: var(--aura-space-1);
+  border-radius: var(--aura-r-full);
+  background: var(--aura-surface-2);
+  overflow: hidden;
+}
+
+.vinora-advisor__meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--aura-success);
+}
+
+.vinora-advisor__meter i[data-tier="good"] {
+  background: var(--aura-accent-solid);
+}
+
+.vinora-advisor__meter i[data-tier="possible"] {
+  background: var(--aura-warn);
+}
+
+.vinora-advisor__rank-side {
+  display: grid;
+  grid-column: 2;
+  gap: var(--aura-space-2);
+  align-content: start;
+  justify-items: start;
+}
+
+.vinora-advisor__rank-side .aura-badge {
+  justify-self: start;
+}
+
+.vinora-advisor__disclaimer {
+  margin: 0;
+}
+
+@container (min-width: 620px) {
+  .vinora-advisor__discoveries {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 700px) {
+  .vinora-advisor__rank-row {
+    grid-template-columns: 32px minmax(0, 1fr) 196px;
+  }
+
+  .vinora-advisor__rank-side {
+    grid-column: auto;
+  }
+}
+
+@container (min-width: 980px) {
+  .vinora-advisor__discoveries {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .vinora-file-input {
@@ -466,32 +634,6 @@
   justify-items: center;
   gap: var(--aura-space-2);
   margin: 0;
-}
-
-.vinora-advisor__reasons {
-  display: grid;
-  gap: var(--aura-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--aura-ink-2);
-  font-size: var(--aura-text-sm);
-}
-
-.vinora-advisor__reasons li {
-  position: relative;
-  padding-inline-start: var(--aura-space-4);
-}
-
-.vinora-advisor__reasons li::before {
-  content: "";
-  position: absolute;
-  top: 0.55em;
-  inset-inline-start: 0;
-  width: 8px;
-  height: 8px;
-  border-radius: var(--aura-r-full);
-  background: var(--aura-accent-solid);
 }
 
 .vinora-inventory__heading h1,

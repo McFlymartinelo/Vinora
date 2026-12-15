@@ -77,7 +77,7 @@ Les valeurs colorimétriques personnalisées restent centralisées dans `src/vin
 | Dégustation | `Sheet` ou écran dédié selon la longueur : note de 0 à 10, commentaire et accompagnement facultatifs ; récapitulatif explicite avant décrémentation. |
 | Emplacements | Arbre lisible et filtrable, `ListRow` avec quantité ; formulaire léger, transfert avec origine/destination clairement affichées. |
 | Alertes | Groupes « À déguster », « À surveiller », « Encore trop jeune » et « Dépassé », chaque ligne ouvrant la fiche et indiquant la raison. |
-| Conseiller | Contexte en `Input`/`Textarea`, trois suggestions maximum, stock confirmé par l’API, explication concrète et limites affichées. Pas de boîte de dialogue façon assistant IA. |
+| Conseiller | Une seule carte héro « L’accord idéal » (type de vin, explication, cépages), puis grille « À découvrir » avec badges « Pas dans votre cave » / « Déjà dans votre cave », puis liste séparée « Dans votre cave » classée avec mention, barre d’affinité, stock et statut. Liste d’envies locale sur l’appareil. Pas de boîte de dialogue façon assistant IA. |
 | Statistiques | Une vue par sujet avec période sélectionnable ; graphiques Chart.js sobres, accompagnés d’un tableau ou résumé accessible. Aucun graphique 3D ou décoratif. |
 | Profil / réglages | Profil Auth Aura, marge de fin de garde, fuseau, préférences de notification, `PushCard`, thème et procédure d’installation PWA. |
 
@@ -127,7 +127,7 @@ Depuis une recommandation ou une fiche avec stock, l’utilisateur choisit éven
 
 ### Choisir une bouteille
 
-Le conseiller demande le contexte (plat, occasion, préférence) puis propose trois bouteilles disponibles ou moins si le stock est limité. Chaque résultat précise le statut de garde, le stock et une raison lisible. S’il n’y a aucune candidate, expliquer le filtre limitant plutôt que recommander une bouteille épuisée.
+Le conseiller demande le plat ou l’occasion (saisie libre ou raccourcis) puis affiche **l’accord idéal** avant tout résultat : « Avec ce plat, tel type de vin s’accorderait le mieux », avec une explication concrète et 3 à 4 vins qui existent même s’ils ne sont pas dans la cave. Il propose ensuite les bouteilles réellement disponibles, classées par affinité décroissante avec l’accord idéal ; chaque ligne porte une mention (Très bon / Bon / Possible), le stock, le statut de garde et une raison lisible. Une fenêtre fermée est signalée et ne reçoit jamais la meilleure mention. S’il n’y a aucune bouteille en stock, le dire explicitement et renvoyer vers les vins à découvrir plutôt que recommander une bouteille épuisée.
 
 ### Gérer une alerte
 

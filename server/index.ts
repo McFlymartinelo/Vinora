@@ -187,11 +187,10 @@ const authRouter = createExpressAuthRouter(auth, {
   clientIp,
 })
 
-// Aucun compte ne peut être créé via HTTP. Le premier propriétaire est ajouté
-// par `npm run auth:bootstrap`; le code d'inscription n'est jamais envoyé au client.
-app.post("/api/auth/register", express.json({ limit: "16kb" }), (_req, res) => {
-  res.status(403).json({ error: "La création de compte est fermée.", code: "registration_closed" })
-})
+// L'inscription est ouverte aux amis munis du code d'invitation privé
+// (AUTH_REGISTRATION_CODE). Ce code n'est jamais envoyé au client : il est
+// comparé côté serveur par Aura Auth et saisi par l'utilisateur. Le premier
+// compte reste provisionné par `npm run auth:bootstrap`.
 app.use("/api/auth", authRouter)
 
 const pushRouter = express.Router()

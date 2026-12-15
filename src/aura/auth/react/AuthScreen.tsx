@@ -20,6 +20,13 @@ export interface AuthScreenProps {
   tagline?: string
   logo?: ReactNode
   initialMode?: "signin" | "signup"
+  /**
+   * Libellé du champ « code d'inscription » affiché dans le formulaire
+   * d'inscription. Absent, le champ n'apparaît pas (le serveur peut alors
+   * exiger ce code par un autre canal). Le secret n'est jamais embarqué.
+   */
+  signupCodeLabel?: string
+  signupCodeHint?: string
   onSuccess?: (user: AuthUser) => void
 }
 
@@ -65,6 +72,8 @@ function AuthFlow({
   tagline,
   logo,
   initialMode = "signin",
+  signupCodeLabel,
+  signupCodeHint,
   onSuccess,
 }: Omit<AuthScreenProps, "client">) {
   const auth = useAuth()
@@ -132,6 +141,7 @@ function AuthFlow({
           email: values.email,
           password: values.password,
           displayName: values.displayName || undefined,
+          ...(signupCodeLabel ? { code: values.code.trim() } : {}),
         })
         setOtpFrom("signup")
         handleResult(result)
@@ -307,6 +317,16 @@ function AuthFlow({
                 value={values.password}
                 onChange={change("password")}
               />
+              {signupCodeLabel ? (
+                <Input
+                  label={signupCodeLabel}
+                  hint={signupCodeHint}
+                  autoComplete="off"
+                  required
+                  value={values.code}
+                  onChange={change("code")}
+                />
+              ) : null}
             </>
           ) : null}
 

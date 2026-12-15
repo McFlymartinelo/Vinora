@@ -81,7 +81,7 @@ export const openapiDocument = {
     },
     "/alerts": { get: { summary: "Alertes de maturité et de fin de garde", responses: { "200": { description: "Alertes" } } } },
     "/statistics": { get: { summary: "Agrégats financiers et distributions", responses: { "200": { description: "Statistiques" } } } },
-    "/recommendations": { post: { summary: "Trois suggestions à partir du stock disponible", responses: { "200": { description: "Suggestions" } } } },
+    "/recommendations": { post: { summary: "Accord idéal, vins à découvrir et bouteilles disponibles classées par affinité", responses: { "200": { description: "Conseils de dégustation : ideal, discoveries, ranked" } } } },
     "/catalog/barcode-lookup": { post: { summary: "Recherche EAN via Open Food Facts (suggestion non enregistrée)", responses: { "200": { description: "Suggestion" } } } },
     "/catalog/wine-search": { post: { summary: "Recherche d’un vin par nom via grapeminds (suggestions non enregistrées)", responses: { "200": { description: "Candidats" }, "503": { description: "Catalogue non configuré" } } } },
     "/catalog/wine-details": { post: { summary: "Fiche vin et fenêtre de garde via grapeminds (suggestion non enregistrée)", responses: { "200": { description: "Fiche et années de garde" }, "503": { description: "Catalogue non configuré" } } } },

@@ -15,6 +15,7 @@ import { lookupOpenFoodFacts } from "../integrations/open-food-facts.js"
 import { defaultVisualEmbedder, extractVisualEmbeddingCrops, VisualModelUnavailableError, type ImageEmbedder } from "../integrations/visual-embedder.js"
 import { normalizeVector, rankVisualEmbeddingsWithQueries, readVisualThreshold, vectorToBuffer } from "../integrations/visual-index.js"
 import { registerOpenApi } from "./openapi.js"
+import { buildDiscoveries, buildIdeal, findDishProfile, rankPairingWines, type DrinkStatus } from "./pairing-advisor.js"
 
 type Database = ReturnType<typeof openDatabase>["db"]
 
@@ -1342,13 +1343,24 @@ export function createVinoraRouter({
        WHERE w.user_id = ? AND w.archived_at IS NULL`,
       [user.id, user.id, user.id, user.id],
     ) as RecommendationCandidate[]
-    const recommendations = candidates
-      .map((candidate) => scoreRecommendation(candidate, input.occasion, currentYear, warningYears))
-      .filter((recommendation) => recommendation.drinkStatus === "mature" || recommendation.drinkStatus === "soon")
-      .sort((left, right) => right.score - left.score || left.name.localeCompare(right.name, "fr"))
-      .slice(0, 3)
-      .map(({ score: _score, ...recommendation }) => recommendation)
-    res.json({ occasion: input.occasion, recommendations })
+    const wines = candidates.map((candidate) => ({
+      ...candidate,
+      drinkStatus: classifyDrinkStatus(currentYear, candidate.drinkFromYear, candidate.drinkToYear, warningYears),
+    }))
+    const ownedWines = db.all(
+      `SELECT w.id, w.name, w.appellation, w.region, w.domaine,
+              (SELECT group_concat(g.grape_name, ' ')
+               FROM wine_grapes g WHERE g.wine_id = w.id AND g.user_id = w.user_id) AS grapes
+       FROM wines w WHERE w.user_id = ? AND w.archived_at IS NULL`,
+      [user.id],
+    ) as Array<{ id: number; name: string; appellation: string | null; region: string | null; domaine: string | null; grapes: string | null }>
+    const { profile } = findDishProfile(input.occasion)
+    res.json({
+      occasion: input.occasion,
+      ideal: buildIdeal(input.occasion),
+      discoveries: buildDiscoveries(profile, ownedWines),
+      ranked: rankPairingWines(wines, profile),
+    })
   }))
 
   return router
@@ -1642,7 +1654,7 @@ function encodeBottleCursor(sort: string, last: Record<string, unknown>) {
   return Buffer.from(JSON.stringify({ sort, value, id: Number(last.id) })).toString("base64url")
 }
 
-function classifyDrinkStatus(currentYear: number, from: number, to: number, warningYears: number) {
+function classifyDrinkStatus(currentYear: number, from: number, to: number, warningYears: number): DrinkStatus {
   if (currentYear < from) return "too_young"
   if (currentYear > to) return "overdue"
   if (currentYear >= to - warningYears) return "soon"
@@ -1656,84 +1668,6 @@ function currentYearForUser(db: Database, userId: number) {
     return Number(new Intl.DateTimeFormat("en", { timeZone: timezone, year: "numeric" }).format(new Date()))
   } catch {
     return Number(new Intl.DateTimeFormat("en", { timeZone: "Europe/Paris", year: "numeric" }).format(new Date()))
-  }
-}
-
-const STOP_WORDS = new Set(["avec", "pour", "dans", "fromage", "plateau", "soir", "boire", "vin", "bouteille", "fromages"])
-
-function normalizeSearchText(value: string) {
-  return value.toLocaleLowerCase("fr-FR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/g, "oe").replace(/æ/g, "ae")
-}
-
-function scoreRecommendation(
-  wine: RecommendationCandidate,
-  occasion: string,
-  currentYear: number,
-  warningYears: number,
-) {
-  const context = normalizeSearchText(occasion)
-  const status = classifyDrinkStatus(currentYear, wine.drinkFromYear, wine.drinkToYear, warningYears)
-  const reasons: string[] = []
-  let score = status === "mature" ? 5 : status === "soon" ? 4 : -20
-  if (status === "mature") reasons.push("Sa fenêtre de dégustation est ouverte.")
-  if (status === "soon") reasons.push("Sa fenêtre est ouverte et approche de sa fin.")
-
-  if (/fromage|cheese/.test(context)) {
-    if (["white", "rose"].includes(wine.color) || ["sparkling", "champagne"].includes(wine.wineType)) {
-      score += 3
-      reasons.push("Son profil blanc, rosé ou effervescent accompagne bien un plateau de fromages.")
-    } else if (wine.color === "red") {
-      score += 2
-      reasons.push("Un rouge disponible peut accompagner les fromages affinés.")
-    }
-  }
-  if (/poisson|fruits de mer|huitre|crustace|fish|seafood/.test(context)) {
-    if (["white", "rose"].includes(wine.color) || ["sparkling", "champagne"].includes(wine.wineType)) {
-      score += 4
-      reasons.push("Sa couleur et son style conviennent aux produits de la mer.")
-    }
-  }
-  if (/boeuf|agneau|gibier|grillade|viande rouge|red meat/.test(context) && wine.color === "red") {
-    score += 4
-    reasons.push("Ce rouge s’accorde naturellement avec une viande rouge ou grillée.")
-  }
-  if (/dessert|chocolat|patisserie/.test(context) && ["sweet", "fortified"].includes(wine.wineType)) {
-    score += 4
-    reasons.push("Son style doux ou muté peut accompagner un dessert.")
-  }
-
-  const tokens = context.split(/[^a-z0-9]+/).filter((token) => token.length >= 4 && !STOP_WORDS.has(token))
-  const searchable = normalizeSearchText([
-    wine.region,
-    wine.appellation,
-    wine.domaine,
-    wine.grapes,
-    wine.personalNotes,
-  ].filter(Boolean).join(" "))
-  const matched = [...new Set(tokens.filter((token) => searchable.includes(token)))]
-  if (matched.length > 0) {
-    score += Math.min(4, matched.length * 2)
-    reasons.push("Ta recherche correspond à ses notes, cépages ou à son origine.")
-  }
-  if (wine.ratingTenths != null && wine.ratingTenths >= 80) {
-    score += 2
-    reasons.push(`Tes dégustations précédentes lui donnent une moyenne de ${(wine.ratingTenths / 10).toFixed(1)}/10.`)
-  }
-  if (reasons.length === 0) reasons.push("Disponible et dans sa fenêtre de dégustation.")
-
-  return {
-    score,
-    id: wine.id,
-    name: wine.name,
-    domaine: wine.domaine,
-    appellation: wine.appellation,
-    region: wine.region,
-    color: wine.color,
-    wineType: wine.wineType,
-    vintageYear: wine.vintageYear,
-    quantityAvailable: wine.quantityAvailable,
-    drinkStatus: status,
-    reasons: reasons.slice(0, 3),
   }
 }
 

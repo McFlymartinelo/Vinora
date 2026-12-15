@@ -10,7 +10,8 @@ import {
   LinearScale,
   Tooltip,
 } from "chart.js"
-import { Badge, Button, Card, ChevronRightIcon, EmptyState, Input, ListRow, Skeleton, Stat } from "../../aura/react"
+import { Badge, Button, Card, EmptyState, Input, ListRow, Skeleton, Stat } from "../../aura/react"
+import { BackButton } from "../../BackButton"
 
 Chart.register(ArcElement, BarController, BarElement, CategoryScale, DoughnutController, Legend, LinearScale, Tooltip)
 
@@ -79,16 +80,8 @@ export function StatisticsPage({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="aura-content vinora-statistics">
+      <BackButton onClick={onBack} />
       <header className="vinora-statistics__heading">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="vinora-back"
-          icon={<ChevronRightIcon size={16} className="vinora-back__arrow" />}
-          onClick={onBack}
-        >
-          Accueil
-        </Button>
         <p className="aura-eyebrow">VOTRE CAVE</p>
         <h1 className="aura-h1">Statistiques</h1>
       </header>

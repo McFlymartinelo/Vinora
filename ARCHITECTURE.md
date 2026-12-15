@@ -15,7 +15,7 @@
 
 Le socle de Phase 2 démarre un serveur Express/TypeScript, sert React via Vite en développement et `dist/client` en production, initialise Auth/Notify Aura, applique des en-têtes HTTP et raccorde les providers Aura.
 
-Les migrations versionnées `0001_aura_auth.sql`, `0002_aura_notify.sql`, `0003_vinora_core.sql` et `0004_visual_index.sql` sont en place ; le bootstrap propriétaire utilise Auth Aura et l’inscription HTTP est fermée. La recherche visuelle indexe localement les photos d’étiquettes (encodeur CLIP ViT-B/32 quantifié via ONNX Runtime, vecteurs 512 dimensions dans SQLite) et reconnaît une bouteille déjà en cave avant de se replier sur l’OCR et le catalogue. Les routes de base bouteilles, achats, dégustations, transferts/corrections, emplacements, dashboard, alertes, catalogue EAN, statistiques, recommandations et photos privées sont raccordées. Le Dashboard React affiche les données réelles de son endpoint. L’inventaire propose recherche/filtres, ajout manuel, édition, archivage protégé et fiche détaillée ; le scanner caméra `html5-qrcode` et la recherche Open Food Facts renvoient des suggestions corrigeables. Les formulaires permettent l’achat initial/ultérieur, l’enregistrement d’une dégustation avec retrait atomique et les corrections/transferts idempotents. La gestion des emplacements permet création, édition, déplacement dans l’arbre et archivage uniquement à vide. Le client regroupe les prochaines échéances de maturité/fin de garde, les synchronise avec Aura Notify uniquement si les push sont actifs, puis les resynchronise après mutation et au retour en ligne. Les statistiques agrègent dépenses, stock, achats, consommations et distributions, avec graphiques modulaires et valeurs accessibles sans graphique. Le conseiller déterministe propose uniquement des bouteilles disponibles et dans leur fenêtre de garde.
+Les migrations versionnées `0001_aura_auth.sql`, `0002_aura_notify.sql`, `0003_vinora_core.sql` et `0004_visual_index.sql` sont en place ; le bootstrap propriétaire utilise Auth Aura et l’inscription HTTP est ouverte aux amis munis du code d’invitation privé (`AUTH_REGISTRATION_CODE`). La recherche visuelle indexe localement les photos d’étiquettes (encodeur CLIP ViT-B/32 quantifié via ONNX Runtime, vecteurs 512 dimensions dans SQLite) et reconnaît une bouteille déjà en cave avant de se replier sur l’OCR et le catalogue. Les routes de base bouteilles, achats, dégustations, transferts/corrections, emplacements, dashboard, alertes, catalogue EAN, statistiques, recommandations et photos privées sont raccordées. Le Dashboard React affiche les données réelles de son endpoint. L’inventaire propose recherche/filtres, ajout manuel, édition, archivage protégé et fiche détaillée ; le scanner caméra `html5-qrcode` et la recherche Open Food Facts renvoient des suggestions corrigeables. Les formulaires permettent l’achat initial/ultérieur, l’enregistrement d’une dégustation avec retrait atomique et les corrections/transferts idempotents. La gestion des emplacements permet création, édition, déplacement dans l’arbre et archivage uniquement à vide. Le client regroupe les prochaines échéances de maturité/fin de garde, les synchronise avec Aura Notify uniquement si les push sont actifs, puis les resynchronise après mutation et au retour en ligne. Les statistiques agrègent dépenses, stock, achats, consommations et distributions, avec graphiques modulaires et valeurs accessibles sans graphique. Le conseiller déterministe affiche d’abord l’accord idéal pour le plat (type de vin et vins à découvrir), puis classe les bouteilles disponibles par affinité avec cet accord ; une fenêtre fermée est signalée et ne reçoit jamais la meilleure mention.
 
 Restent pour la Phase 5 : configuration réelle des clés VAPID et essais de livraison push sur Android, vérification responsive/accessibilité/Lighthouse dans un navigateur, installation PWA et essais de bout en bout avec le compte propriétaire. Le contrat OpenAPI et les 14 tests de sécurité sont en place ; les sauvegardes/restauration et Docker sont livrés.
 
@@ -25,7 +25,7 @@ Restent pour la Phase 5 : configuration réelle des clés VAPID et essais de liv
 |---|---|---|
 | Front et API | Une origine, `/api` pour l’API ; Express sert le build en production et utilise Vite en middleware en développement. | Cookies Auth same-site, configuration simple derrière le proxy et aucun CORS applicatif à ouvrir. |
 | Auth | Auth Aura seulement, cookie de session `HttpOnly`, `Secure` en production, OTP et mailer configuré en production. | Ne pas maintenir une seconde implémentation d’authentification. |
-| Inscription | Pas d’inscription publique. Le premier propriétaire sera créé par une commande de provisionnement locale ; l’inscription HTTP exige le code privé pendant le bootstrap puis sera désactivée. | L’écran Auth Aura actuel ne demande pas le code d’inscription ; ne jamais placer ce secret dans le bundle React. |
+| Inscription | Le premier propriétaire est créé par une commande de provisionnement locale. L’inscription HTTP est ensuite ouverte aux seules personnes munies du code privé `AUTH_REGISTRATION_CODE`, saisi dans l’écran Auth Aura. | Chaque ami a son propre compte et donc sa cave isolée par `user_id` ; le secret reste côté serveur et n’est jamais embarqué dans le bundle React. |
 | Autorisation | Toutes les données métier ont un `user_id` provenant de la session ; toutes les requêtes de dépôt filtrent par cet identifiant. | Empêche les accès IDOR, même si la première version ne compte qu’un propriétaire. |
 | Base | SQLite synchrone `node:sqlite`, fichier sur volume persistant, FK activées, mode WAL, requêtes paramétrées. | Adapté au volume et à l’instance unique ; l’adaptateur SQLite Aura est déjà disponible. |
 | Migrations | SQL versionné, table `schema_migrations`, chaque migration appliquée dans une transaction. Pas de Prisma ni d’ORM. | Le schéma reste lisible et permet d’utiliser directement les transactions SQLite nécessaires au stock. |
@@ -177,7 +177,7 @@ Toutes les routes Vinora sont sous `/api`, JSON UTF-8, session obligatoire sauf 
 | `DELETE` | `/api/locations/:id` | Archivage logique si emplacement vide ; sinon `409`. |
 | `GET` | `/api/alerts` | Alertes calculées à partir des fenêtres, de la marge configurée et du stock positif. |
 | `GET` | `/api/statistics?from=&to=` | Agrégats protégés : dépenses, achats, consommations, régions, couleurs, millésimes, domaines et notes. |
-| `POST` | `/api/recommendations` | Trois suggestions issues du stock disponible et du contexte fourni ; aucune bouteille avec stock nul. |
+| `POST` | `/api/recommendations` | Accord idéal (`ideal`), vins à découvrir (`discoveries`, dont ceux déjà en cave sont signalés) et bouteilles disponibles classées (`ranked`) ; aucune bouteille avec stock nul, aucune donnée envoyée à un tiers. |
 | `POST` | `/api/catalog/barcode-lookup` | Recherche serveur Open Food Facts avec EAN validé, délai réseau, rate limit et résultat considéré comme non fiable/modifiable. |
 | `POST` | `/api/media` | Upload authentifié et borné de photo ; vérification du type réel, ré-encodage, stockage privé. |
 | `GET` | `/api/media/:id` | Servir une image uniquement après vérification de session et propriétaire. |
@@ -197,7 +197,7 @@ La clé VAPID publique peut être envoyée au client ; la clé privée reste ser
 
 ## 7. Organisation fonctionnelle et navigation
 
-La navigation mobile reste à cinq onglets maximum : **Accueil**, **Ma cave**, **Scanner** (action centrale), **Dégustations**, **Profil**. Alertes, statistiques et conseiller sont accessibles depuis l’accueil ou le profil sans ajouter d’onglets. Desktop conserve les mêmes destinations dans une navigation latérale ou supérieure.
+La navigation mobile reste à trois onglets : **Accueil**, **Scanner** (action centrale), **Ma cave**. Le **Profil** s’ouvre en touchant le logo dans l’en-tête, avec un bouton « Accueil » pour en revenir ; il n’occupe donc pas d’onglet. Alertes, statistiques et conseiller sont accessibles depuis l’accueil sans ajouter d’onglets. Desktop conserve les mêmes destinations dans une navigation latérale ou supérieure.
 
 | Écran | Contenu principal | Action primaire |
 |---|---|---|
@@ -207,18 +207,18 @@ La navigation mobile reste à cinq onglets maximum : **Accueil**, **Ma cave**, *
 | Fiche bouteille | Référence, stock par lot/emplacement, fenêtre, achats, mouvements et dégustations. | Déguster ou modifier. |
 | Dégustations | Historique et formulaire de consommation avec note, commentaire et accompagnement. | Enregistrer la dégustation. |
 | Emplacements | Arbre cave/étagère/casier/rangée/position et stock local. | Ajouter ou déplacer. |
-| Conseiller | Contexte libre (« plateau de fromages ») et trois résultats expliqués, tous en stock. | Sélectionner une proposition. |
+| Conseiller | Contexte libre ou raccourcis (« raclette », « poisson grillé ») ; bandeau « accord idéal », 4 vins à découvrir, puis bouteilles en stock classées avec mention, score et raison. | Sélectionner une proposition. |
 | Alertes | À maturité, bientôt à boire, dépassé ; action vers la fiche. | Ouvrir la bouteille concernée. |
 | Statistiques | Valeur, dépenses, achats/consommations et distributions. | Changer la période. |
-| Profil / réglages | Profil Auth, préférence d’alerte, marge de garde, fuseau, notifications et installation PWA. | Enregistrer les préférences. |
+| Profil / réglages | Identité Auth (email, vérification), nom affiché, mot de passe, notifications, installation PWA et déconnexion pour changer de profil. | Enregistrer les préférences. |
 
 ## 8. Parcours utilisateurs cibles
 
 ### Provision initiale et connexion
 
-1. L’opérateur provisionne le premier compte via un outil local à créer en Phase 4 ; aucun endpoint d’inscription ouverte.
-2. L’utilisateur se connecte avec Auth Aura et vérifie l’OTP email.
-3. Il active les push de manière explicite, depuis les réglages, lorsque HTTPS/VAPID/navigateur sont prêts.
+1. L’opérateur provisionne le premier compte via un outil local, puis partage le code d’invitation `AUTH_REGISTRATION_CODE` avec les amis autorisés.
+2. Chaque ami crée son compte depuis « Créer un compte » avec ce code, puis se connecte avec Auth Aura et vérifie l’OTP email. Les données sont filtrées par `user_id` : chaque profil voit sa seule cave.
+3. Il active les push de manière explicite, depuis la page Profil ouverte par le logo, lorsque HTTPS/VAPID/navigateur sont prêts. Un bouton « Se déconnecter » permet de changer de profil sur le même appareil.
 
 ### Ajouter une nouvelle référence et un achat
 
