@@ -20,6 +20,7 @@ const expectedMinBytes = 50_000_000
 
 const sources = [
   "https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/onnx/vision_model_quantized.onnx",
+  "https://hf-mirror.com/Xenova/clip-vit-base-patch32/resolve/main/onnx/vision_model_quantized.onnx",
 ]
 
 await mkdir(destination, { recursive: true })
@@ -38,7 +39,7 @@ for (const [index, url] of sources.entries()) {
     if (buffer.length < expectedMinBytes) continue
     await writeFile(target, buffer)
     downloaded = true
-    console.log(`Modèle visuel téléchargé (${(buffer.length / 1_000_000).toFixed(1)} Mo) : ${fileName}${index > 0 ? " (version non quantifiée)" : ""}.`)
+    console.log(`Modèle visuel téléchargé (${(buffer.length / 1_000_000).toFixed(1)} Mo) : ${fileName}${index > 0 ? " (miroir)" : ""}.`)
     break
   } catch {
     // On essaie la source suivante.

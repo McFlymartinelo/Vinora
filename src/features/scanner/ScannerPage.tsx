@@ -4,7 +4,13 @@ import { BottleFormSheet, type BottleDraft } from "../bottles/BottleFormSheet"
 import { PurchaseFormSheet } from "../purchases/PurchaseFormSheet"
 import { readWineLabel } from "./read-label"
 import { LabelCropSheet } from "./LabelCropSheet"
-import { confirmVisualMatch, searchWineByPhoto, type VisualCandidate } from "./visual-search"
+import {
+  confirmVisualMatch,
+  getVisualSearchStatus,
+  searchWineByPhoto,
+  type VisualCandidate,
+  type VisualSearchStatus,
+} from "./visual-search"
 import "./scanner-wine.css"
 
 interface LookupResult {
@@ -75,11 +81,16 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
   const [labelPhotoFile, setLabelPhotoFile] = useState<File | null>(null)
   const [formLabelFile, setFormLabelFile] = useState<File | null>(null)
   const [visualMatch, setVisualMatch] = useState<VisualCandidate | null>(null)
+  const [visualStatus, setVisualStatus] = useState<VisualSearchStatus | null>(null)
+  const [visualNote, setVisualNote] = useState<string | null>(null)
   const [purchaseMatch, setPurchaseMatch] = useState<VisualCandidate | null>(null)
   const labelInputRef = useRef<HTMLInputElement>(null)
   const barcodePhotoInputRef = useRef<HTMLInputElement>(null)
 
   const searchEan = useCallback(async (value: string) => {
+    setFormLabelFile(null)
+    setVisualMatch(null)
+    setVisualNote(null)
     setEan(value)
     setLookup(null)
     setLookupError(null)
@@ -249,6 +260,7 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
   const handleLabel = useCallback(async (file: File) => {
     setFormLabelFile(file)
     setVisualMatch(null)
+    setVisualNote(null)
     setOcrText(null)
     setCandidates([])
     setWineError(null)
@@ -256,15 +268,28 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
     setOcrHint("Analyse de l’étiquette…")
     try {
       const visual = await searchWineByPhoto(file)
+      void getVisualSearchStatus().then(setVisualStatus).catch(() => {})
       if (visual.matched && visual.candidates[0]) {
         setVisualMatch(visual.candidates[0])
         setOcrHint(null)
         setReadingLabel(false)
         return
       }
+      const thresholdPct = Math.round(visual.threshold * 100)
+      if (!visual.available) {
+        setVisualNote("Recherche visuelle indisponible sur ce serveur → lecture OCR.")
+      } else if (visual.candidates[0]) {
+        setVisualNote(
+          `Recherche visuelle : meilleur score ${Math.round(visual.candidates[0].score * 100)} %, sous le seuil de ${thresholdPct} % → lecture OCR.`,
+        )
+      } else {
+        setVisualNote(`Recherche visuelle : aucune étiquette indexée ne correspond (seuil ${thresholdPct} %) → lecture OCR.`)
+      }
     } catch {
       // La recherche visuelle est un accélérateur : en cas d'échec ou
       // d'indisponibilité, on reprend le parcours OCR + catalogue existant.
+      setVisualNote("Recherche visuelle indisponible → lecture OCR.")
+      void getVisualSearchStatus().then(setVisualStatus).catch(() => {})
     }
     await runOcrFallback(file)
   }, [runOcrFallback])
@@ -281,6 +306,7 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
   const rejectVisualMatch = useCallback(() => {
     const file = formLabelFile
     setVisualMatch(null)
+    setVisualNote("Correspondance refusée → lecture OCR.")
     if (file) void runOcrFallback(file)
   }, [formLabelFile, runOcrFallback])
 
@@ -353,6 +379,14 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
   }, [acceptBarcode, cameraActive, hostId])
 
   useEffect(() => {
+    let active = true
+    void getVisualSearchStatus()
+      .then((status) => { if (active) setVisualStatus(status) })
+      .catch(() => { if (active) setVisualStatus(null) })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
     const controller = new AbortController()
     void fetch("/api/locations", { credentials: "same-origin", signal: controller.signal })
       .then(async (response) => response.ok ? response.json() as Promise<{ data: Array<{ id: number; name: string; parentId: number | null }> }> : null)
@@ -368,7 +402,8 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
   }
 
   function openManualForm() {
-    setFormLabelFile(null)
+    // On conserve formLabelFile : si l'utilisateur vient de photographier une
+    // étiquette, la saisie manuelle doit quand même l'indexer.
     setVisualMatch(null)
     setDraft({ name: wineQuery.trim() || undefined, barcodeEan: ean || null })
     setFormOpen(true)
@@ -393,6 +428,12 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
         <h1 className="aura-h1">Scanner un vin</h1>
         <p className="aura-muted">Scanne l’EAN ou photographie l’étiquette. Les informations proposées restent modifiables.</p>
       </header>
+
+      {visualStatus || visualNote ? (
+        <p className="aura-hint vinora-visual-status" role="status">
+          {visualNote ?? formatVisualStatus(visualStatus!)}
+        </p>
+      ) : null}
 
       {visualMatch ? (
         <Card variant="flat" className="vinora-visual-match">
@@ -665,6 +706,20 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
       ) : null}
     </div>
   )
+}
+
+function formatVisualStatus(status: VisualSearchStatus): string {
+  const threshold = Math.round(status.threshold * 100)
+  if (!status.available) {
+    return "Recherche visuelle indisponible sur ce serveur : l’OCR reste utilisé."
+  }
+  if (status.indexedWines === 0) {
+    const pending = status.pendingPhotos > 0
+      ? ` ${status.pendingPhotos} photo${status.pendingPhotos === 1 ? "" : "s"} en attente d’indexation.`
+      : ""
+    return `Recherche visuelle prête (seuil ${threshold} %) : aucune étiquette indexée pour l’instant.${pending}`
+  }
+  return `Recherche visuelle active : ${status.indexedWines} vin${status.indexedWines === 1 ? "" : "s"} · ${status.indexedPhotos} photo${status.indexedPhotos === 1 ? "" : "s"} indexée${status.indexedPhotos === 1 ? "" : "s"} · seuil ${threshold} %.`
 }
 
 function normalizeGtin(raw: string): string | null {

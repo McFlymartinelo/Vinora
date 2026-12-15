@@ -981,8 +981,8 @@ test("recherche visuelle : indexe les photos, reconnaît une bouteille et isole 
     modelId: "test-visual",
     dimensions: 4,
     async embed(buffer) {
-      const metadata = await sharp(buffer).metadata()
-      return metadata.width === 32
+      const { data } = await sharp(buffer).removeAlpha().resize(1, 1, { fit: "cover" }).raw().toBuffer({ resolveWithObject: true })
+      return data[0]! < 160
         ? Float32Array.from([1, 0, 0, 0])
         : Float32Array.from([0, 1, 0, 0])
     },
@@ -1000,8 +1000,10 @@ test("recherche visuelle : indexe les photos, reconnaît une bouteille et isole 
       body: visualPhotoForm(imageA),
     })
     assert.equal(upload.status, 201)
-    const uploaded = await upload.json() as { asset: { id: number }; visualIndexed: boolean }
+    const uploaded = await upload.json() as { asset: { id: number }; visualIndexed: boolean; visualEmbeddingsCount: number }
     assert.equal(uploaded.visualIndexed, true)
+    assert.equal(uploaded.visualEmbeddingsCount, 3)
+    assert.equal(app.db.get("SELECT count(*) AS count FROM visual_embeddings WHERE media_asset_id = ?", [uploaded.asset.id])?.count, 3)
     const embeddingRow = app.db.get(
       "SELECT user_id, media_asset_id, wine_id, dimensions, model FROM visual_embeddings WHERE media_asset_id = ?",
       [uploaded.asset.id],
@@ -1024,6 +1026,19 @@ test("recherche visuelle : indexe les photos, reconnaît une bouteille et isole 
     })
     assert.equal(created.status, 201)
     const bottle = await created.json() as { id: number }
+
+    const statusResponse = await fetch(`${app.baseUrl}/catalog/visual-search/status`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(statusResponse.status, 200)
+    const status = await statusResponse.json() as {
+      available: boolean; threshold: number; indexedPhotos: number; indexedWines: number; pendingPhotos: number
+    }
+    assert.equal(status.available, true)
+    assert.equal(status.threshold, 0.88)
+    assert.equal(status.indexedPhotos, 1)
+    assert.equal(status.indexedWines, 1)
+    assert.equal(status.pendingPhotos, 0)
 
     const search = await fetch(`${app.baseUrl}/catalog/visual-search`, {
       method: "POST",
@@ -1098,6 +1113,9 @@ test("recherche visuelle : décrit un repli propre quand le modèle est indispon
     async embed() {
       throw new VisualModelUnavailableError()
     },
+    async checkAvailability() {
+      throw new VisualModelUnavailableError()
+    },
   }
   const app = await setup(undefined, mediaDirectory, undefined, embedder)
   try {
@@ -1111,6 +1129,15 @@ test("recherche visuelle : décrit un repli propre quand le modèle est indispon
     assert.equal(upload.status, 201)
     const uploaded = await upload.json() as { asset: { id: number }; visualIndexed: boolean }
     assert.equal(uploaded.visualIndexed, false)
+
+    const statusResponse = await fetch(`${app.baseUrl}/catalog/visual-search/status`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(statusResponse.status, 200)
+    const status = await statusResponse.json() as { available: boolean; threshold: number; pendingPhotos: number }
+    assert.equal(status.available, false)
+    assert.equal(status.threshold, 0.88)
+    assert.equal(status.pendingPhotos, 1)
 
     const search = await fetch(`${app.baseUrl}/catalog/visual-search`, {
       method: "POST",

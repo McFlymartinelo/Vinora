@@ -15,6 +15,8 @@ export interface ImageEmbedder {
   readonly modelId: string
   readonly dimensions: number
   embed(image: Buffer): Promise<Float32Array>
+  /** Vérifie que le modèle peut réellement être chargé (facultatif). */
+  checkAvailability?(): Promise<void>
 }
 
 export class VisualModelUnavailableError extends Error {
@@ -24,9 +26,13 @@ export class VisualModelUnavailableError extends Error {
   }
 }
 
-export const VISUAL_MODEL_ID = "clip-vit-base-patch32-vision-q8"
+// Le suffixe de version invalide automatiquement les empreintes calculées sur
+// l'image entière d'une photo de bouteille (peu robustes face à un recadrage
+// serré de l'étiquette) : elles sont recalculées avec les recadrages ci-dessous.
+export const VISUAL_MODEL_ID = "clip-vit-base-patch32-vision-q8-crops3"
 export const VISUAL_DIMENSIONS = 512
 export const VISUAL_MODEL_FILE = "clip-vit-base-patch32-vision-quantized.onnx"
+export const VISUAL_EMBEDDING_CROPS = 3
 
 const INPUT_SIZE = 224
 // Moyennes et écarts-types CLIP (RGB, ordre 0..1).
@@ -48,6 +54,46 @@ interface OrtModule {
 
 export function resolveVisionModelPath(): string {
   return resolve(process.env.VISION_MODEL_PATH ?? `./vision-assets/${VISUAL_MODEL_FILE}`)
+}
+
+/**
+ * Produit les recadrages indexés pour une photo :
+ * 1. l'image entière ;
+ * 2. une zone centrale large (étiquette sur une photo d'étiquette) ;
+ * 3. une zone centrale basse plus serrée (étiquette sur une photo de bouteille).
+ *
+ * Le scan, lui, envoie déjà l'étiquette recadrée : l'un des recadrages de
+ * l'index correspond alors naturellement à la photo scannée.
+ */
+export async function extractVisualEmbeddingCrops(image: Buffer): Promise<Buffer[]> {
+  const prepared = await sharp(image, { failOn: "error", limitInputPixels: 40_000_000 })
+    .rotate()
+    .flatten({ background: "#ffffff" })
+    .jpeg({ quality: 92 })
+    .toBuffer()
+  const metadata = await sharp(prepared).metadata()
+  const width = metadata.width ?? 0
+  const height = metadata.height ?? 0
+  if (width < 1 || height < 1) throw new Error("Image inutilisable pour l’empreinte visuelle.")
+
+  const crops: Buffer[] = [prepared]
+  const regions = [
+    { width: 0.72, height: 0.68, centerX: 0.5, centerY: 0.52 },
+    { width: 0.55, height: 0.5, centerX: 0.5, centerY: 0.62 },
+  ]
+  for (const region of regions) {
+    const cropWidth = Math.max(1, Math.min(width, Math.round(width * region.width)))
+    const cropHeight = Math.max(1, Math.min(height, Math.round(height * region.height)))
+    const left = Math.max(0, Math.min(width - cropWidth, Math.round(width * region.centerX - cropWidth / 2)))
+    const top = Math.max(0, Math.min(height - cropHeight, Math.round(height * region.centerY - cropHeight / 2)))
+    crops.push(
+      await sharp(prepared)
+        .extract({ left, top, width: cropWidth, height: cropHeight })
+        .jpeg({ quality: 90 })
+        .toBuffer(),
+    )
+  }
+  return crops
 }
 
 async function preprocess(image: Buffer): Promise<Float32Array> {
@@ -129,5 +175,8 @@ export const defaultVisualEmbedder: ImageEmbedder = {
   async embed(image: Buffer): Promise<Float32Array> {
     const embedder = await getVisionEmbedder()
     return embedder.embed(image)
+  },
+  async checkAvailability(): Promise<void> {
+    await getVisionEmbedder()
   },
 }

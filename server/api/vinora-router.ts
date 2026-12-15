@@ -12,7 +12,7 @@ import { openDatabase } from "../db/migrations.js"
 import { getWineDetails, GrapeMindsError, searchWine } from "../integrations/grapeminds.js"
 import { readLabelImage } from "../integrations/label-reader.js"
 import { lookupOpenFoodFacts } from "../integrations/open-food-facts.js"
-import { defaultVisualEmbedder, VisualModelUnavailableError, type ImageEmbedder } from "../integrations/visual-embedder.js"
+import { defaultVisualEmbedder, extractVisualEmbeddingCrops, VisualModelUnavailableError, type ImageEmbedder } from "../integrations/visual-embedder.js"
 import { normalizeVector, rankVisualEmbeddings, readVisualThreshold, vectorToBuffer } from "../integrations/visual-index.js"
 import { registerOpenApi } from "./openapi.js"
 
@@ -312,6 +312,46 @@ export function createVinoraRouter({
     })
   }
 
+  router.get("/catalog/visual-search/status", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    let available = true
+    if (visualEmbedder.checkAvailability) {
+      try {
+        await visualEmbedder.checkAvailability()
+      } catch {
+        available = false
+      }
+    }
+    const threshold = readVisualThreshold()
+    const indexed = db.get(
+      `SELECT
+         (SELECT count(DISTINCT ve.media_asset_id) FROM visual_embeddings ve
+          WHERE ve.user_id = ? AND ve.model = ? AND ve.dimensions = ? AND ve.media_asset_id IS NOT NULL) AS indexedPhotos,
+         (SELECT count(DISTINCT w.id) FROM visual_embeddings ve
+          JOIN wines w ON w.user_id = ve.user_id AND w.archived_at IS NULL
+            AND (w.id = ve.wine_id OR (ve.wine_id IS NULL AND w.label_asset_id = ve.media_asset_id))
+          WHERE ve.user_id = ? AND ve.model = ? AND ve.dimensions = ?) AS indexedWines,
+         (SELECT count(*) FROM media_assets ma
+          WHERE ma.user_id = ? AND NOT EXISTS (
+            SELECT 1 FROM visual_embeddings ve
+            WHERE ve.user_id = ma.user_id AND ve.media_asset_id = ma.id AND ve.model = ?
+          )) AS pendingPhotos`,
+      [
+        user.id, visualEmbedder.modelId, visualEmbedder.dimensions,
+        user.id, visualEmbedder.modelId, visualEmbedder.dimensions,
+        user.id, visualEmbedder.modelId,
+      ],
+    ) as { indexedPhotos: number; indexedWines: number; pendingPhotos: number }
+    res.json({
+      available,
+      model: visualEmbedder.modelId,
+      threshold,
+      indexedPhotos: Number(indexed.indexedPhotos),
+      indexedWines: Number(indexed.indexedWines),
+      pendingPhotos: Number(indexed.pendingPhotos),
+    })
+  }))
+
   router.post("/catalog/visual-search", visualSearchLimit, asyncRoute(async (req, res) => {
     const user = await requireUser(req, auth)
     const original = await readSingleImage(req)
@@ -326,7 +366,7 @@ export function createVinoraRouter({
         res.json({ available: false, matched: false, threshold, candidates: [] })
         return
       }
-      console.error("Échec de l’empreinte visuelle", error)
+      console.error("Échec de l’empreinte visuelle", error instanceof Error ? error.message : error)
       throw new ApiError(400, "Impossible d’analyser cette image.", "invalid_image")
     }
     const rows = db.all(
@@ -455,21 +495,34 @@ export function createVinoraRouter({
           createHash("sha256").update(converted.data).digest("hex"), now],
       ).lastInsertRowid)
       let visualIndexed = false
+      let visualEmbeddingsCount = 0
       try {
-        const vector = normalizeVector(await visualEmbedder.embed(converted.data))
-        if (vector.length === visualEmbedder.dimensions) {
-          db.run(
-            `INSERT INTO visual_embeddings (user_id, media_asset_id, embedding, dimensions, model, created_at)
-             VALUES (?, ?, ?, ?, ?, ?)`,
-            [user.id, id, vectorToBuffer(vector), vector.length, visualEmbedder.modelId, now],
-          )
+        const crops = await extractVisualEmbeddingCrops(converted.data)
+        const vectors: Float32Array[] = []
+        for (const crop of crops) {
+          const vector = normalizeVector(await visualEmbedder.embed(crop))
+          if (vector.length === visualEmbedder.dimensions) vectors.push(vector)
+        }
+        if (vectors.length > 0) {
+          withTransaction(db, () => {
+            for (const vector of vectors) {
+              db.run(
+                `INSERT INTO visual_embeddings (user_id, media_asset_id, embedding, dimensions, model, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?)`,
+                [user.id, id, vectorToBuffer(vector), vector.length, visualEmbedder.modelId, now],
+              )
+            }
+          })
           visualIndexed = true
+          visualEmbeddingsCount = vectors.length
         }
       } catch (error) {
         // L'upload de la photo reste valide même si le modèle visuel est absent.
-        if (!(error instanceof VisualModelUnavailableError)) console.error("Indexation visuelle de la photo impossible", error)
+        if (!(error instanceof VisualModelUnavailableError)) {
+          console.error("Indexation visuelle de la photo impossible", error instanceof Error ? error.message : error)
+        }
       }
-      res.status(201).json({ asset: { id, mimeType: "image/webp", sizeBytes: converted.data.length, width: converted.info.width, height: converted.info.height }, visualIndexed })
+      res.status(201).json({ asset: { id, mimeType: "image/webp", sizeBytes: converted.data.length, width: converted.info.width, height: converted.info.height }, visualIndexed, visualEmbeddingsCount })
     } catch (error) {
       await unlink(temporaryPath).catch(() => {})
       if (finalStored) await unlink(finalPath).catch(() => {})

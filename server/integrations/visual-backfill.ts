@@ -1,11 +1,17 @@
 /**
  * Indexe à la demande les photos d'étiquettes déjà stockées avant l'ajout de
- * la recherche visuelle. Appelé en arrière-plan au démarrage : chaque photo
- * est lue depuis le volume privé, son empreinte est calculée puis insérée.
+ * la recherche visuelle (ou avant le changement de version du modèle). Appelé
+ * en arrière-plan au démarrage : chaque photo est lue depuis le volume privé,
+ * ses recadrages sont transformés en empreintes puis insérés.
  */
 import { readFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
-import { defaultVisualEmbedder, VisualModelUnavailableError, type ImageEmbedder } from "./visual-embedder.js"
+import {
+  defaultVisualEmbedder,
+  extractVisualEmbeddingCrops,
+  VisualModelUnavailableError,
+  type ImageEmbedder,
+} from "./visual-embedder.js"
 import { normalizeVector, vectorToBuffer } from "./visual-index.js"
 
 type Database = {
@@ -49,20 +55,28 @@ export async function backfillVisualEmbeddings({
       continue
     }
     try {
-      const vector = normalizeVector(await embedder.embed(image))
-      if (vector.length !== embedder.dimensions) continue
-      db.run(
-        `INSERT INTO visual_embeddings (user_id, media_asset_id, embedding, dimensions, model, created_at)
-         SELECT ?, ?, ?, ?, ?, ?
-         WHERE NOT EXISTS (
-           SELECT 1 FROM visual_embeddings
-           WHERE user_id = ? AND media_asset_id = ? AND model = ?
-         )`,
-        [
-          row.user_id, row.id, vectorToBuffer(vector), vector.length, embedder.modelId, new Date().toISOString(),
-          row.user_id, row.id, embedder.modelId,
-        ],
-      )
+      const crops = await extractVisualEmbeddingCrops(image)
+      const vectors: Float32Array[] = []
+      for (const crop of crops) {
+        const vector = normalizeVector(await embedder.embed(crop))
+        if (vector.length === embedder.dimensions) vectors.push(vector)
+      }
+      if (vectors.length === 0) continue
+      const now = new Date().toISOString()
+      for (const vector of vectors) {
+        db.run(
+          `INSERT INTO visual_embeddings (user_id, media_asset_id, embedding, dimensions, model, created_at)
+           SELECT ?, ?, ?, ?, ?, ?
+           WHERE NOT EXISTS (
+             SELECT 1 FROM visual_embeddings
+             WHERE user_id = ? AND media_asset_id = ? AND model = ?
+           )`,
+          [
+            row.user_id, row.id, vectorToBuffer(vector), vector.length, embedder.modelId, now,
+            row.user_id, row.id, embedder.modelId,
+          ],
+        )
+      }
       indexed += 1
     } catch (error) {
       if (error instanceof VisualModelUnavailableError) return indexed

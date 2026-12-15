@@ -30,6 +30,28 @@ export interface VisualSearchResult {
   elapsedMs?: number
 }
 
+export interface VisualSearchStatus {
+  available: boolean
+  model: string
+  threshold: number
+  indexedPhotos: number
+  indexedWines: number
+  pendingPhotos: number
+}
+
+export async function getVisualSearchStatus(): Promise<VisualSearchStatus> {
+  const response = await fetch("/api/catalog/visual-search/status", {
+    method: "GET",
+    credentials: "same-origin",
+    headers: { Accept: "application/json" },
+  })
+  const payload = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    throw new Error(typeof payload.error === "string" ? payload.error : "Statut de la recherche visuelle indisponible.")
+  }
+  return payload as VisualSearchStatus
+}
+
 function photoForm(file: File): FormData {
   const form = new FormData()
   form.set("photo", file)

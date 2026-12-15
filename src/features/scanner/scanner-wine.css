@@ -148,6 +148,14 @@
   margin: 0;
 }
 
+.vinora-visual-status {
+  margin: 0 0 var(--aura-space-3);
+  padding: var(--aura-space-2) var(--aura-space-3);
+  border-radius: var(--aura-r-sm);
+  background: var(--aura-surface-2);
+  color: var(--aura-ink-2);
+}
+
 .vinora-visual-match {
   display: grid;
   gap: var(--aura-space-3);

@@ -61,6 +61,7 @@ export function BottleFormSheet({
   const [saving, setSaving] = useState(false)
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
   const [photoAsset, setPhotoAsset] = useState<PhotoAsset | null>(initial?.labelAssetId ? { id: initial.labelAssetId, mimeType: "image/webp", width: 0, height: 0 } : null)
+  const [photoIndexed, setPhotoIndexed] = useState<boolean | null>(null)
   const [error, setError] = useState<string | null>(null)
   const autoUploadedFileRef = useRef<File | null>(null)
   const { notify } = useNotify()
@@ -75,7 +76,13 @@ export function BottleFormSheet({
       const result = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(typeof result.error === "string" ? result.error : "Impossible d’enregistrer la photo.")
       setPhotoAsset(result.asset as PhotoAsset)
-      notify({ message: "Étiquette enregistrée.", tone: "success" })
+      setPhotoIndexed(typeof result.visualIndexed === "boolean" ? result.visualIndexed : null)
+      notify({
+        message: result.visualIndexed === false
+          ? "Étiquette enregistrée (indexation visuelle indisponible)."
+          : "Étiquette enregistrée et ajoutée à l’index visuel.",
+        tone: "success",
+      })
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Impossible d’enregistrer la photo.")
     } finally {
@@ -98,7 +105,7 @@ export function BottleFormSheet({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (saving) return
+    if (saving || uploadingPhoto) return
     setError(null)
     setSaving(true)
     const form = new FormData(event.currentTarget)
@@ -196,7 +203,7 @@ export function BottleFormSheet({
       footer={(
         <>
           <Button variant="ghost" onClick={onClose} disabled={saving}>Annuler</Button>
-          <Button type="submit" form="bottle-form" loading={saving}>
+          <Button type="submit" form="bottle-form" loading={saving} disabled={uploadingPhoto}>
             {initial ? "Enregistrer" : "Ajouter"}
           </Button>
         </>
@@ -279,10 +286,14 @@ export function BottleFormSheet({
           />
           {uploadingPhoto ? <p className="aura-hint" role="status">Traitement de la photo…</p> : null}
           {photoAsset ? (
-            <div className="vinora-form__photo-preview">
-              <img src={`/api/media/${photoAsset.id}`} alt="Aperçu de l’étiquette importée" loading="lazy" />
-              <Button variant="ghost" size="sm" onClick={() => setPhotoAsset(null)}>Retirer la photo</Button>
-            </div>
+            <>
+              <div className="vinora-form__photo-preview">
+                <img src={`/api/media/${photoAsset.id}`} alt="Aperçu de l’étiquette importée" loading="lazy" />
+                <Button variant="ghost" size="sm" onClick={() => { setPhotoAsset(null); setPhotoIndexed(null) }}>Retirer la photo</Button>
+              </div>
+              {photoIndexed === true ? <p className="aura-hint" role="status">Étiquette indexée pour la recherche visuelle.</p> : null}
+              {photoIndexed === false ? <p className="aura-hint" role="status">Photo enregistrée, mais non indexée (recherche visuelle indisponible).</p> : null}
+            </>
           ) : null}
         </fieldset>
 

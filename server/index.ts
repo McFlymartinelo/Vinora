@@ -11,6 +11,7 @@ import { noCache, setPwaCacheHeaders } from "../src/aura/pwa/cache-headers.snipp
 import { openDatabase } from "./db/migrations.js"
 import { createVinoraRouter } from "./api/vinora-router.js"
 import { backfillVisualEmbeddings } from "./integrations/visual-backfill.js"
+import { getVisionEmbedder } from "./integrations/visual-embedder.js"
 
 if (existsSync(resolve(process.cwd(), ".env"))) process.loadEnvFile(resolve(process.cwd(), ".env"))
 
@@ -267,12 +268,19 @@ if (isProduction) {
 
 const server = app.listen(port, "0.0.0.0", () => {
   console.log(`VINORA disponible sur http://localhost:${port}`)
-  // Indexation silencieuse des photos déjà présentes avant la recherche visuelle.
-  void backfillVisualEmbeddings({ db, mediaDirectory })
-    .then((indexed) => {
-      if (indexed > 0) console.log(`Recherche visuelle : ${indexed} photo${indexed === 1 ? "" : "s"} indexée${indexed === 1 ? "" : "s"}.`)
+  // Diagnostic clair dans les logs et indexation des photos existantes.
+  void getVisionEmbedder()
+    .then((embedder) => {
+      console.log(`Recherche visuelle prête (${embedder.modelId}).`)
+      return backfillVisualEmbeddings({ db, mediaDirectory })
+        .then((indexed) => {
+          if (indexed > 0) console.log(`Recherche visuelle : ${indexed} photo${indexed === 1 ? "" : "s"} indexée${indexed === 1 ? "" : "s"}.`)
+        })
     })
-    .catch(() => {})
+    .catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : "modèle indisponible"
+      console.warn(`Recherche visuelle indisponible : ${message} L’OCR reste actif.`)
+    })
 })
 
 if (sender) {
