@@ -33,6 +33,18 @@ export interface ShoppingScan {
   photo?: Blob | null
   /** Ressource privée créée côté serveur après envoi de la photo. */
   labelAssetId?: number | null
+  /** Champs d'enrichissement récupérés à la synchro pour les scans sans EAN. */
+  appellation?: string | null
+  region?: string | null
+  country?: string | null
+  catalogId?: number | null
+  peakStartYear?: number | null
+  peakEndYear?: number | null
+  servingTempC?: number | null
+  decantingMinutes?: number | null
+  foodPairings?: string[]
+  sommelierNote?: string | null
+  alcoholByVolume?: number | null
 }
 
 const PLACEHOLDER = "Vin à identifier"
@@ -122,7 +134,7 @@ export function idempotencyKey(scan: ShoppingScan): string {
 
 export function toBottlePayload(scan: ShoppingScan): Record<string, unknown> {
   const name = scan.name.trim()
-  return {
+  const payload: Record<string, unknown> = {
     name: name && !isPlaceholder(name) ? name.slice(0, 180) : placeholderName(scan.ean),
     producer: scan.producer?.trim() || null,
     color: scan.color,
@@ -134,6 +146,18 @@ export function toBottlePayload(scan: ShoppingScan): Record<string, unknown> {
     grapes: scan.grapes,
     labelAssetId: scan.labelAssetId ?? null,
   }
+  if (scan.appellation) payload.appellation = scan.appellation
+  if (scan.region) payload.region = scan.region
+  if (scan.country) payload.country = scan.country
+  if (scan.catalogId != null) payload.catalogId = scan.catalogId
+  if (scan.peakStartYear != null) payload.peakStartYear = scan.peakStartYear
+  if (scan.peakEndYear != null) payload.peakEndYear = scan.peakEndYear
+  if (scan.servingTempC != null) payload.servingTempC = scan.servingTempC
+  if (scan.decantingMinutes != null) payload.decantingMinutes = scan.decantingMinutes
+  if (scan.foodPairings && scan.foodPairings.length > 0) payload.foodPairings = scan.foodPairings
+  if (scan.sommelierNote) payload.sommelierNote = scan.sommelierNote
+  if (scan.alcoholByVolume != null) payload.alcoholByVolume = scan.alcoholByVolume
+  return payload
 }
 
 export function scanCounts(scans: ShoppingScan[]): { pending: number; done: number; error: number; existing: number; bottles: number } {

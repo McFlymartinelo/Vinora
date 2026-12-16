@@ -1,0 +1,278 @@
+.vinora-dataset {
+  display: grid;
+  gap: var(--aura-space-4);
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+
+.vinora-dataset__heading {
+  display: grid;
+  gap: var(--aura-space-2);
+}
+
+.vinora-dataset__heading h1,
+.vinora-dataset__heading p {
+  margin: 0;
+}
+
+.vinora-dataset__topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--aura-space-2);
+}
+
+.vinora-dataset__summary {
+  display: grid;
+  gap: var(--aura-space-3);
+}
+
+.vinora-dataset__counter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--aura-space-2);
+  margin: 0;
+}
+
+.vinora-dataset__counter strong {
+  font-family: var(--aura-font-display);
+  font-size: 32px;
+  line-height: 1;
+}
+
+.vinora-dataset__counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aura-space-1) var(--aura-space-3);
+  color: var(--aura-ink-3);
+  font-size: var(--aura-text-sm);
+}
+
+.vinora-dataset__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aura-space-2);
+}
+
+.vinora-dataset__notice,
+.vinora-dataset__error {
+  margin: 0;
+}
+
+.vinora-dataset__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--aura-space-3);
+}
+
+.vinora-dataset__angle {
+  display: grid;
+  gap: var(--aura-space-2);
+  padding: var(--aura-space-3);
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-r-md);
+  background: var(--aura-surface);
+}
+
+.vinora-dataset__angle.is-done {
+  border-color: var(--aura-success);
+  background: var(--aura-success-soft);
+}
+
+.vinora-dataset__angle h3 {
+  margin: 0;
+  font-size: var(--aura-text-body);
+}
+
+.vinora-dataset__angle p {
+  margin: 0;
+}
+
+.vinora-dataset__angle-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--aura-space-2);
+}
+
+.vinora-dataset__price {
+  display: grid;
+  gap: var(--aura-space-3);
+}
+
+.vinora-dataset__items {
+  display: grid;
+  gap: var(--aura-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vinora-dataset__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--aura-space-3);
+  padding: var(--aura-space-3);
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-r-md);
+  background: var(--aura-surface);
+}
+
+.vinora-dataset__thumb {
+  width: 64px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: var(--aura-r-xs);
+  border: 1px solid var(--aura-line);
+  background: var(--aura-surface-2);
+}
+
+.vinora-dataset__item-body {
+  display: grid;
+  gap: var(--aura-space-1);
+  min-width: 0;
+}
+
+.vinora-dataset__item-title {
+  margin: 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.vinora-dataset__item-meta {
+  margin: 0;
+  color: var(--aura-ink-3);
+  font-size: var(--aura-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.vinora-dataset__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aura-space-1);
+}
+
+.vinora-dataset__item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  gap: var(--aura-space-2);
+}
+
+.vinora-dataset__empty {
+  padding-block: var(--aura-space-4);
+}
+
+/* Annotateur de boîtes */
+.vinora-dataset-annotator__layout {
+  display: grid;
+  gap: var(--aura-space-3);
+}
+
+.vinora-dataset-annotator__stage {
+  position: relative;
+  width: 100%;
+  line-height: 0;
+  overflow: hidden;
+  border-radius: var(--aura-r-md);
+  background: var(--aura-canvas);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.vinora-dataset-annotator__stage img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.vinora-dataset-annotator__box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #6fd08c;
+  border-radius: var(--aura-r-xs);
+  background: color-mix(in srgb, #6fd08c 12%, transparent);
+  cursor: grab;
+  touch-action: none;
+}
+
+.vinora-dataset-annotator__box:active {
+  cursor: grabbing;
+}
+
+.vinora-dataset-annotator__box.is-selected,
+.vinora-dataset-annotator__box:focus-visible {
+  outline: none;
+  border-color: var(--aura-accent-solid);
+  box-shadow: 0 0 0 3px var(--aura-accent-soft);
+}
+
+.vinora-dataset-annotator__label {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  max-width: calc(100% - 4px);
+  padding: 1px 5px;
+  overflow: hidden;
+  border-radius: var(--aura-r-xs);
+  background: color-mix(in srgb, var(--aura-ink) 72%, transparent);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.vinora-dataset-annotator__handle {
+  position: absolute;
+  right: -10px;
+  bottom: -10px;
+  width: 36px;
+  height: 36px;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.vinora-dataset-annotator__handle::after {
+  content: "";
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--aura-accent-solid);
+  border-radius: 50%;
+  background: var(--aura-surface);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--aura-ink) 45%, transparent);
+}
+
+.vinora-dataset-annotator__toolbar {
+  display: grid;
+  gap: var(--aura-space-2);
+}
+
+.vinora-dataset-annotator__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aura-space-2);
+}
+
+.vinora-dataset-edit .aura-sheet__footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--aura-space-2);
+}
+
+@media (max-width: 420px) {
+  .vinora-dataset__grid {
+    grid-template-columns: 1fr;
+  }
+}

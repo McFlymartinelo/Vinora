@@ -67,6 +67,32 @@ test("le nom provisoire n'est jamais envoyé comme vrai nom", () => {
   assert.ok(key.length >= 16 && key.length <= 128)
 })
 
+test("le payload transmet la fiche enrichie récupérée pour un scan sans EAN", () => {
+  const enriched = {
+    ...scan({ ean: null, name: "Cuvée photo", photo: null }),
+    appellation: "Margaux",
+    region: "Bordeaux",
+    country: "France",
+    catalogId: 42,
+    peakStartYear: 2026,
+    peakEndYear: 2032,
+    servingTempC: 17,
+    decantingMinutes: 60,
+    foodPairings: ["Viandes rouges"],
+    sommelierNote: "Carafer une heure.",
+    alcoholByVolume: 13.5,
+  }
+  const payload = toBottlePayload(enriched)
+  assert.equal(payload.name, "Cuvée photo")
+  assert.equal(payload.appellation, "Margaux")
+  assert.equal(payload.region, "Bordeaux")
+  assert.equal(payload.catalogId, 42)
+  assert.equal(payload.peakStartYear, 2026)
+  assert.equal(payload.servingTempC, 17)
+  assert.deepEqual(payload.foodPairings, ["Viandes rouges"])
+  assert.equal(payload.alcoholByVolume, 13.5)
+})
+
 test("les compteurs distinguent attente, erreurs et enregistrements", () => {
   const counts = scanCounts([
     scan({ status: "pending", count: 2 }),

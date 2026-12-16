@@ -70,7 +70,10 @@ type ScanMode = "ean" | "label" | "courses"
 
 const BOTTLE_COLORS = ["red", "white", "rose", "orange", "other"] as const
 
-export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) {
+export function ScannerPage({ onCreated, onOpenDataset }: {
+  onCreated: (id: number) => void
+  onOpenDataset?: () => void
+}) {
   const hostId = `vinora-reader-${useId().replace(/:/g, "")}`
   const [cameraActive, setCameraActive] = useState(false)
   const [cameraError, setCameraError] = useState<string | null>(null)
@@ -187,7 +190,8 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
       if (!skipVisual) {
         const visual = await searchWineByPhoto(file)
         const candidate = visual.matched ? visual.candidates[0] : undefined
-        if (candidate) {
+        if (candidate && candidate.source === "shared") {
+          // Catalogue visuel partagé : suggestion à vérifier, sans toucher à la cave.
           updateScans((current) => mergeScan(current, {
             ...base,
             name: candidate.name,
@@ -195,17 +199,33 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
             color: candidate.color,
             wineType: candidate.wineType,
             vintageYear: candidate.vintageYear,
-            drinkFromYear: candidate.drinkFromYear,
-            drinkToYear: candidate.drinkToYear,
+            drinkFromYear: candidate.drinkFromYear ?? base.drinkFromYear,
+            drinkToYear: candidate.drinkToYear ?? base.drinkToYear,
+            note: `Reconnue via le catalogue partagé (${Math.round(candidate.score * 100)} %) : à vérifier.`,
+          }))
+          setShoppingNotice(`${candidate.name} reconnue dans le catalogue partagé : vérifie la fiche avant d’enregistrer.`)
+          return
+        }
+        if (candidate && candidate.wineId != null) {
+          const matchedWineId = candidate.wineId
+          updateScans((current) => mergeScan(current, {
+            ...base,
+            name: candidate.name,
+            producer: candidate.producer,
+            color: candidate.color,
+            wineType: candidate.wineType,
+            vintageYear: candidate.vintageYear,
+            drinkFromYear: candidate.drinkFromYear ?? base.drinkFromYear,
+            drinkToYear: candidate.drinkToYear ?? base.drinkToYear,
             status: "existing",
-            wineId: candidate.wineId,
+            wineId: matchedWineId,
             note: `Reconnue sur la photo : ${candidate.name} · déjà dans ta cave.`,
           }))
-          void confirmVisualMatch(photo, candidate.wineId).catch(() => {})
+          void confirmVisualMatch(photo, matchedWineId).catch(() => {})
           setShoppingNotice(`${candidate.name} reconnue dans ta cave.`)
           return
         }
-        const near = visual.candidates.find((entry) => entry.score >= 0.72)
+        const near = visual.candidates.find((entry) => entry.source === "personal" && entry.wineId != null && entry.score >= 0.72)
         if (near) {
           setNearMatch({ candidate: near, photo })
           setShoppingNotice(`Correspondance possible (${Math.round(near.score * 100)} %) : confirme d’un clic.`)
@@ -589,7 +609,7 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
     try {
       const visual = await searchWineByPhoto(file)
       void getVisualSearchStatus().then(setVisualStatus).catch(() => {})
-      if (visual.matched && visual.candidates[0]) {
+      if (visual.matched && visual.candidates[0]?.source === "personal" && visual.candidates[0].wineId != null) {
         setVisualMatch(visual.candidates[0])
         setOcrHint(null)
         setReadingLabel(false)
@@ -615,6 +635,7 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
   }, [runOcrFallback])
 
   const acceptVisualMatch = useCallback((candidate: VisualCandidate, action: "open" | "purchase") => {
+    if (candidate.wineId == null) return
     if (formLabelFile) void confirmVisualMatch(formLabelFile, candidate.wineId).catch(() => {})
     if (action === "open") {
       onCreated(candidate.wineId)
@@ -776,20 +797,23 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
   function acceptNearMatch() {
     if (!nearMatch) return
     const { candidate, photo } = nearMatch
+    if (candidate.wineId == null) return
+    const matchedWineId = candidate.wineId
+    const base = createScan({ ean: null, photo })
     updateScans((current) => mergeScan(current, {
-      ...createScan({ ean: null, photo }),
+      ...base,
       name: candidate.name,
       producer: candidate.producer,
       color: candidate.color,
       wineType: candidate.wineType,
       vintageYear: candidate.vintageYear,
-      drinkFromYear: candidate.drinkFromYear,
-      drinkToYear: candidate.drinkToYear,
+      drinkFromYear: candidate.drinkFromYear ?? base.drinkFromYear,
+      drinkToYear: candidate.drinkToYear ?? base.drinkToYear,
       status: "existing",
-      wineId: candidate.wineId,
+      wineId: matchedWineId,
       note: `Reconnue après validation (${Math.round(candidate.score * 100)} %).`,
     }))
-    void confirmVisualMatch(photo, candidate.wineId).catch(() => {})
+    void confirmVisualMatch(photo, matchedWineId).catch(() => {})
     setNearMatch(null)
     setShoppingNotice(`${candidate.name} ajoutée à la session.`)
   }
@@ -835,6 +859,7 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
   }, [handleBottlePhoto, handleLabel, shoppingMode])
 
   const scanMode: ScanMode = shoppingMode ? "courses" : cameraMode === "photo" ? "label" : "ean"
+  const purchaseWineId = purchaseMatch?.wineId ?? null
 
   function changeScanMode(next: ScanMode) {
     if (next === scanMode) return
@@ -905,6 +930,11 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
             { value: "courses", label: "Courses" },
           ]}
         />
+        {onOpenDataset ? (
+          <div>
+            <Button size="sm" variant="outline" onClick={onOpenDataset}>Collecte dataset</Button>
+          </div>
+        ) : null}
       </header>
 
       <input
@@ -1247,16 +1277,15 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
         draftLabelFile={formLabelFile}
       />
 
-      {purchaseMatch ? (
+      {purchaseMatch && purchaseWineId != null ? (
         <PurchaseFormSheet
           open
           onClose={() => setPurchaseMatch(null)}
           onSaved={() => {
-            const wineId = purchaseMatch.wineId
             setPurchaseMatch(null)
-            onCreated(wineId)
+            onCreated(purchaseWineId)
           }}
-          wineId={purchaseMatch.wineId}
+          wineId={purchaseWineId}
           wineName={purchaseMatch.name}
           locations={locations}
         />

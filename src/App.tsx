@@ -7,6 +7,8 @@ import { InventoryPage } from "./features/bottles/InventoryPage"
 import { ProfilePage } from "./features/profile/ProfilePage"
 import { ScannerPage } from "./features/scanner/ScannerPage"
 import { ShoppingAutoSync } from "./features/scanner/ShoppingAutoSync"
+import { DatasetAutoSync } from "./features/dataset/DatasetAutoSync"
+import { DatasetPage } from "./features/dataset/DatasetPage"
 import { AlertScheduleSync } from "./features/alerts/AlertScheduleSync"
 import { AdvisorPage } from "./features/recommendations/AdvisorPage"
 
@@ -18,6 +20,7 @@ export function App() {
   const [focusedBottleId, setFocusedBottleId] = useState<number | null>(null)
   const [cellarView, setCellarView] = useState<"config" | "locations" | null>(null)
   const [cellarStatus, setCellarStatus] = useState<"too_young" | "mature" | "soon" | "overdue" | null>(null)
+  const [datasetOpen, setDatasetOpen] = useState(false)
 
   if (status === "loading") {
     return (
@@ -50,6 +53,7 @@ export function App() {
     <div className="aura-app">
       <AlertScheduleSync />
       <ShoppingAutoSync />
+      <DatasetAutoSync />
       <div className="aura-frame">
         {tab === "scanner" ? null : <AppBar
           leading={
@@ -66,7 +70,7 @@ export function App() {
           title="VINORA"
           subtitle={user?.displayName ? `Bonjour, ${user.displayName}` : "Votre cave à vin"}
         />}
-        <Screen className={tab === "scanner" ? "vinora-screen--scanner" : undefined}>
+        <Screen className={tab === "scanner" && !datasetOpen ? "vinora-screen--scanner" : undefined}>
           {tab === "home" ? <DashboardPage
               onOpenStatistics={() => setTab("stats")}
               onOpenAdvisor={() => setTab("advisor")}
@@ -86,11 +90,16 @@ export function App() {
               onOpenCellarConfig={() => { setCellarStatus(null); setFocusedBottleId(null); setCellarView("config"); setTab("cellar") }}
               onOpenLocations={() => { setCellarStatus(null); setFocusedBottleId(null); setCellarView("locations"); setTab("cellar") }}
             />
-          ) : <ScannerPage onCreated={(id) => { setFocusedBottleId(id); setTab("cellar") }} />}
+          ) : datasetOpen ? (
+            <DatasetPage onBack={() => setDatasetOpen(false)} />
+          ) : <ScannerPage
+            onOpenDataset={() => setDatasetOpen(true)}
+            onCreated={(id) => { setFocusedBottleId(id); setTab("cellar") }}
+          />}
         </Screen>
         <BottomTabs
           value={tab === "stats" || tab === "advisor" || tab === "profile" ? "home" : tab}
-          onChange={(id) => { setTab(id); setCellarStatus(null); setCellarView(null); if (id !== "cellar") setFocusedBottleId(null) }}
+          onChange={(id) => { setTab(id); setCellarStatus(null); setCellarView(null); if (id !== "scanner") setDatasetOpen(false); if (id !== "cellar") setFocusedBottleId(null) }}
           items={[
             { id: "home", label: "Accueil", icon: <HomeGlyph /> },
             { id: "scanner", label: "Scanner", icon: <ScannerTabGlyph />, cta: true },

@@ -496,6 +496,15 @@
   border-radius: 8px;
 }
 
+.vinora-capture__box--active {
+  border-color: var(--aura-accent-solid);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--aura-accent-solid) 35%, transparent);
+}
+
+.vinora-capture__quality {
+  margin: 0;
+}
+
 .vinora-scanner__identify-cta {
   margin-top: 0.75rem;
   display: grid;

@@ -4,7 +4,10 @@
  */
 
 export interface VisualCandidate {
-  wineId: number
+  wineId: number | null
+  /** Index personnel prioritaire, ou catalogue visuel partagé anonyme. */
+  source: "personal" | "shared"
+  sharedReferenceId?: number | null
   name: string
   domaine: string | null
   producer: string | null
@@ -15,8 +18,8 @@ export interface VisualCandidate {
   wineType: "still" | "sparkling" | "champagne" | "fortified" | "sweet" | "other"
   vintageYear: number | null
   barcodeEan: string | null
-  drinkFromYear: number
-  drinkToYear: number
+  drinkFromYear: number | null
+  drinkToYear: number | null
   labelAssetId: number | null
   quantityAvailable: number
   score: number
@@ -37,6 +40,7 @@ export interface VisualSearchStatus {
   indexedPhotos: number
   indexedWines: number
   pendingPhotos: number
+  sharedReferences?: number
 }
 
 export async function getVisualSearchStatus(): Promise<VisualSearchStatus> {
@@ -69,11 +73,21 @@ export async function searchWineByPhoto(file: File): Promise<VisualSearchResult>
   if (!response.ok) {
     throw new Error(typeof payload.error === "string" ? payload.error : "Recherche visuelle impossible.")
   }
+  const candidates = Array.isArray(payload.candidates)
+    ? (payload.candidates as Array<Record<string, unknown>>).map((candidate): VisualCandidate => ({
+        ...(candidate as unknown as VisualCandidate),
+        wineId: typeof candidate.wineId === "number" ? candidate.wineId : null,
+        source: candidate.source === "shared" ? "shared" : "personal",
+        sharedReferenceId: typeof candidate.sharedReferenceId === "number" ? candidate.sharedReferenceId : null,
+        drinkFromYear: typeof candidate.drinkFromYear === "number" ? candidate.drinkFromYear : null,
+        drinkToYear: typeof candidate.drinkToYear === "number" ? candidate.drinkToYear : null,
+      }))
+    : []
   return {
     available: payload.available === true,
     matched: payload.matched === true,
     threshold: typeof payload.threshold === "number" ? payload.threshold : 0,
-    candidates: Array.isArray(payload.candidates) ? payload.candidates as VisualCandidate[] : [],
+    candidates,
     elapsedMs: typeof payload.elapsedMs === "number" ? payload.elapsedMs : undefined,
   }
 }

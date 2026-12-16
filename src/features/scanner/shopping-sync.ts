@@ -4,8 +4,126 @@
  * côté serveur ne crée donc pas de doublon lors de la reprise.
  */
 import { announceInventoryChanged } from "../../shared/app-events"
-import { idempotencyKey, isPlaceholder, toBottlePayload, type ShoppingScan } from "./shopping-model"
+import { idempotencyKey, isPlaceholder, toBottlePayload, type BottleColor, type ShoppingScan, type WineType } from "./shopping-model"
 import { loadScans, saveScan } from "./shopping-store"
+
+interface IdentifyEnrichmentResponse {
+  identified?: {
+    winery?: string | null
+    name?: string | null
+    appellation?: string | null
+    region?: string | null
+    country?: string | null
+    color?: string | null
+    vintage?: number | null
+  }
+  catalog?: {
+    id?: number
+    name?: string
+    winery?: string
+    appellation?: string
+    region?: string
+    country?: string
+    color?: string
+    wineType?: string
+    vintage?: number | null
+    grapes?: string[]
+    drinkFromYear?: number
+    drinkUntilYear?: number
+    peakStartYear?: number
+    peakEndYear?: number
+    servingTempC?: number
+    decantingMinutes?: number
+    foodPairings?: string[]
+    sommelierNote?: string
+    alcoholByVolume?: number | null
+  } | null
+}
+
+const LEGACY_WINE_TYPES: readonly WineType[] = ["still", "sparkling", "champagne", "fortified", "sweet", "other"]
+
+function isWineType(value: unknown): value is WineType {
+  return typeof value === "string" && (LEGACY_WINE_TYPES as readonly string[]).includes(value)
+}
+
+function legacyFromCatalogColor(color: unknown): { color: BottleColor; wineType?: WineType } | null {
+  switch (String(color ?? "").toUpperCase()) {
+    case "RED": return { color: "red" }
+    case "WHITE": return { color: "white" }
+    case "ROSE": return { color: "rose" }
+    case "SPARKLING": return { color: "white", wineType: "sparkling" }
+    case "SWEET": return { color: "white", wineType: "sweet" }
+    default: return null
+  }
+}
+
+/**
+ * Un scan sans EAN mais avec photo est identifié/enrichi au moment de la
+ * synchronisation : Vision/OCR propose un nom, puis le pipeline complet
+ * remplit la fiche catalogue (couleur, garde, service) avant création.
+ */
+async function enrichPhotoScan(current: ShoppingScan): Promise<ShoppingScan> {
+  if (current.ean || !current.photo) return current
+  try {
+    const form = new FormData()
+    form.set("photo", current.photo, "bouteille.jpg")
+    if (!isPlaceholder(current.name)) form.set("query", current.name)
+    const response = await fetch("/api/wines/identify", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+      body: form,
+    })
+    if (!response.ok) return current
+    const payload = await response.json().catch(() => ({})) as IdentifyEnrichmentResponse
+    const next: ShoppingScan = { ...current }
+    const identified = payload.identified
+    if (identified) {
+      if (isPlaceholder(next.name) && identified.name && !isPlaceholder(identified.name)) {
+        next.name = identified.name.slice(0, 180)
+      }
+      if (!next.producer && identified.winery) next.producer = identified.winery
+      if (identified.appellation) next.appellation = identified.appellation
+      if (identified.region) next.region = identified.region
+      if (identified.country) next.country = identified.country
+      if (identified.color) {
+        const mapped = legacyFromCatalogColor(identified.color)
+        if (mapped) {
+          next.color = mapped.color
+          if (mapped.wineType && next.wineType === "still") next.wineType = mapped.wineType
+        }
+      }
+      if (identified.vintage) next.vintageYear = identified.vintage
+    }
+    const catalog = payload.catalog
+    if (catalog && catalog.name) {
+      next.name = catalog.name.slice(0, 180)
+      if (catalog.winery) next.producer = catalog.winery
+      if (catalog.appellation) next.appellation = catalog.appellation
+      if (catalog.region) next.region = catalog.region
+      if (catalog.country) next.country = catalog.country
+      const mapped = legacyFromCatalogColor(catalog.color)
+      if (mapped) next.color = mapped.color
+      if (isWineType(catalog.wineType)) next.wineType = catalog.wineType
+      else if (mapped?.wineType) next.wineType = mapped.wineType
+      if (catalog.vintage != null) next.vintageYear = catalog.vintage
+      if (catalog.drinkFromYear != null) next.drinkFromYear = catalog.drinkFromYear
+      if (catalog.drinkUntilYear != null) next.drinkToYear = Math.max(next.drinkFromYear, catalog.drinkUntilYear)
+      if (Array.isArray(catalog.grapes)) next.grapes = catalog.grapes.slice(0, 20)
+      if (typeof catalog.id === "number") next.catalogId = catalog.id
+      if (catalog.peakStartYear != null) next.peakStartYear = catalog.peakStartYear
+      if (catalog.peakEndYear != null) next.peakEndYear = catalog.peakEndYear
+      if (catalog.servingTempC != null) next.servingTempC = catalog.servingTempC
+      if (catalog.decantingMinutes != null) next.decantingMinutes = catalog.decantingMinutes
+      if (Array.isArray(catalog.foodPairings)) next.foodPairings = catalog.foodPairings
+      if (catalog.sommelierNote) next.sommelierNote = catalog.sommelierNote
+      if (catalog.alcoholByVolume != null) next.alcoholByVolume = catalog.alcoholByVolume
+    }
+    return next
+  } catch {
+    return current
+  }
+}
 
 export interface SyncResult {
   synced: number
@@ -46,6 +164,11 @@ async function run(): Promise<SyncResult> {
 
   for (const queued of pending) {
     let current = queued
+    // Un scan sans EAN dispose d'une photo : on déclenche l'identification et
+    // l'enrichissement dès la synchro (nom, couleur, garde, service).
+    if (!current.ean && current.photo) {
+      current = await enrichPhotoScan(current)
+    }
     // Un nom provisoire ne doit jamais devenir une vraie référence : on
     // retente le catalogue une dernière fois, puis on demande une correction.
     if (isPlaceholder(current.name)) {
