@@ -1,0 +1,16 @@
+{"queryId":"query-wine-a","query":"images/wine-a-query.png","referenceId":"wine-a","reference":"images/wine-a.png","same":true}
+{"queryId":"query-wine-a","query":"images/wine-a-query.png","referenceId":"wine-b","reference":"images/wine-b.png","same":false}
+{"queryId":"query-wine-a","query":"images/wine-a-query.png","referenceId":"wine-c","reference":"images/wine-c.png","same":false}
+{"queryId":"query-wine-a","query":"images/wine-a-query.png","referenceId":"wine-d","reference":"images/wine-d.png","same":false}
+{"queryId":"query-wine-b","query":"images/wine-b-query.png","referenceId":"wine-a","reference":"images/wine-a.png","same":false}
+{"queryId":"query-wine-b","query":"images/wine-b-query.png","referenceId":"wine-b","reference":"images/wine-b.png","same":true}
+{"queryId":"query-wine-b","query":"images/wine-b-query.png","referenceId":"wine-c","reference":"images/wine-c.png","same":false}
+{"queryId":"query-wine-b","query":"images/wine-b-query.png","referenceId":"wine-d","reference":"images/wine-d.png","same":false}
+{"queryId":"query-wine-c","query":"images/wine-c-query.png","referenceId":"wine-a","reference":"images/wine-a.png","same":false}
+{"queryId":"query-wine-c","query":"images/wine-c-query.png","referenceId":"wine-b","reference":"images/wine-b.png","same":false}
+{"queryId":"query-wine-c","query":"images/wine-c-query.png","referenceId":"wine-c","reference":"images/wine-c.png","same":true}
+{"queryId":"query-wine-c","query":"images/wine-c-query.png","referenceId":"wine-d","reference":"images/wine-d.png","same":false}
+{"queryId":"query-wine-d","query":"images/wine-d-query.png","referenceId":"wine-a","reference":"images/wine-a.png","same":false}
+{"queryId":"query-wine-d","query":"images/wine-d-query.png","referenceId":"wine-b","reference":"images/wine-b.png","same":false}
+{"queryId":"query-wine-d","query":"images/wine-d-query.png","referenceId":"wine-c","reference":"images/wine-c.png","same":false}
+{"queryId":"query-wine-d","query":"images/wine-d-query.png","referenceId":"wine-d","reference":"images/wine-d.png","same":true}

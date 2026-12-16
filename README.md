@@ -43,6 +43,24 @@ L'OCR a été renforcé : redressement, agrandissement et contraste avant Tesser
 
 `npm run test:shopping` et `npm run test:detection` couvrent la file locale et la logique du cadre.
 
+La photo finale est prise en meilleure résolution via `ImageCapture.takePhoto()` quand le navigateur le permet (le flux vidéo reste à 1280×720 pour la détection). Un contrôle qualité local (`src/features/scanner/image-quality.ts`) analyse netteté (variance du Laplacien), exposition, reflets saturés et résolution : les photos inutilisables sont refusées, les photos moyennes sont signalées avant envoi. Sans EAN, un scan photo est identifié et enrichi au moment de la synchronisation (nom, couleur, garde, service).
+
+## Collecte dataset (entraînement détecteur / identification)
+
+Depuis l’onglet Scanner, le bouton **Collecte dataset** ouvre un mode de capture guidée en magasin (face, contre-étiquette, goulot, bouteille entière, photo de rayon avec boîtes annotables au doigt). **Rien n’est ajouté à la cave** : les échantillons sont stockés dans une file locale IndexedDB puis envoyés à `/api/dataset/` avec idempotence, pré-labellisés automatiquement (`auto`, jamais `confirmed` sans validation explicite) et exportables en ZIP (`manifest.jsonl` + images + annotations COCO ou YOLO). Les photos sont ré-encodées sans EXIF/GPS et l’export est réservé au propriétaire.
+
+Le détecteur de bouteilles est remplaçable (`BottleDetector`) : COCO-SSD multi-bouteilles par défaut, sans cadre fixe obligatoire. Le catalogue visuel partagé anonyme est alimenté uniquement par les échantillons de bouteille confirmés, avec l’index personnel prioritaire. La clé de cache catalogue normalise accents, casse, ponctuation et abréviations (`Ch.` → `Château`), et une fiche issue d’un repli IA est ré-enrichie dès que l’IA redevient disponible.
+
+Évaluation et calibrage du seuil visuel (`VISUAL_MATCH_THRESHOLD`, 0,95 par défaut après calibrage, à recalibrer sur de vraies photos) :
+
+```bash
+npm run eval:identify            # pipeline avec fakes hors-ligne
+npm run eval:identify -- --live  # vrai LLM Vision + enrichissement + Open Food Facts
+npm run eval:visual              # top-1/top-3 + courbe score → précision
+```
+
+Détails du format et des décisions : [`docs/dataset.md`](docs/dataset.md) et [`eval/README.md`](eval/README.md).
+
 ## Intégration Orion (compteur de bouteilles)
 
 Pour afficher le nombre de bouteilles de la cave dans la fiche **Cave à vin**
