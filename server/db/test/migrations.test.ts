@@ -256,6 +256,23 @@ test("annule intégralement une migration qui échoue", () => {
   }
 })
 
+test("accepte le même fichier de migration en LF puis en CRLF (checkout Windows)", () => {
+  const directory = temporaryDirectory()
+  const migrationsDirectory = join(directory, "migrations")
+  mkdirSync(migrationsDirectory)
+  const file = join(migrationsDirectory, "0001_line_endings.sql")
+  writeFileSync(file, "CREATE TABLE test_line_endings (id INTEGER PRIMARY KEY);\n")
+  const { db } = openDatabase({ file: ":memory:", migrationsDirectory })
+  try {
+    writeFileSync(file, "CREATE TABLE test_line_endings (id INTEGER PRIMARY KEY);\r\n")
+    assert.deepEqual(runMigrations(db, { directory: migrationsDirectory }), { applied: 0, total: 1 })
+    assert.equal(db.get("SELECT count(*) AS count FROM test_line_endings")?.count, 0)
+  } finally {
+    db.close()
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
 test("refuse de réécrire un fichier de migration déjà appliqué", () => {
   const directory = temporaryDirectory()
   const migrationsDirectory = join(directory, "migrations")

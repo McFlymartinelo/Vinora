@@ -37,7 +37,11 @@ export function runMigrations(db: Database, options: RunMigrationsOptions = {}) 
     let applied = 0
     for (const file of files) {
       const sql = readFileSync(resolve(directory, file), "utf8")
-      const checksum = createHash("sha256").update(sql).digest("hex")
+      // Normalise les fins de ligne avant l'empreinte : sur Windows, un
+      // checkout Git (core.autocrlf) peut passer le même fichier en CRLF alors
+      // que la migration a été appliquée avec des LF.
+      const normalizedSql = sql.replace(/\r\n/g, "\n")
+      const checksum = createHash("sha256").update(normalizedSql).digest("hex")
       const existing = db.get(
         "SELECT checksum_sha256 FROM schema_migrations WHERE version = ?",
         [file],
@@ -52,7 +56,7 @@ export function runMigrations(db: Database, options: RunMigrationsOptions = {}) 
 
       db.exec("BEGIN IMMEDIATE")
       try {
-        db.exec(sql)
+        db.exec(normalizedSql)
         db.run(
           "INSERT INTO schema_migrations (version, checksum_sha256, applied_at) VALUES (?, ?, ?)",
           [file, checksum, now()],
