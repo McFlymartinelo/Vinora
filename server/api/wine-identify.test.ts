@@ -224,6 +224,97 @@ test("identify : extraction Vision, règles déterministes, cache partagé et fi
   }
 })
 
+test("identify : ré-enrichit une fiche fallback dès que l'IA redevient disponible", async () => {
+  let calls = 0
+  const app = await setup({
+    enrichWine: async () => {
+      calls += 1
+      if (calls === 1) throw new Error("panne IA passagère")
+      return enrichmentPayload()
+    },
+  })
+  try {
+    const body = JSON.stringify({
+      query: "Château Test",
+      winery: "Domaine Test",
+      appellation: "Bordeaux",
+      color: "RED",
+      vintage: 2019,
+    })
+    const first = await request(app.baseUrl, app.token, "/wines/identify", { method: "POST", body })
+    assert.equal(first.status, 200)
+    const firstPayload = await first.json() as { fallback: boolean; aiUsed: boolean; catalog: { id: number } }
+    assert.equal(firstPayload.fallback, true)
+    assert.equal(firstPayload.aiUsed, false)
+    assert.equal(app.db.get("SELECT source FROM wine_catalog WHERE id = ?", [firstPayload.catalog.id])?.source, "fallback")
+
+    const second = await request(app.baseUrl, app.token, "/wines/identify", { method: "POST", body })
+    assert.equal(second.status, 200)
+    const secondPayload = await second.json() as { fallback: boolean; aiUsed: boolean; cached: boolean; catalog: { id: number } }
+    assert.equal(calls, 2)
+    assert.equal(secondPayload.fallback, false)
+    assert.equal(secondPayload.aiUsed, true)
+    assert.equal(app.db.get("SELECT source FROM wine_catalog WHERE id = ?", [firstPayload.catalog.id])?.source, "ai")
+  } finally {
+    await app.close()
+  }
+})
+
+test("identify : pays et région viennent de la Vision, la saisie manuelle garde priorité", async () => {
+  const app = await setup({
+    extractLabel: async () => ({
+      winery: "Domaine Test",
+      name: "Château Test",
+      appellation: "Bordeaux",
+      region: "Bordeaux",
+      country: "France",
+      vintage: 2019,
+      color: "RED",
+      alcoholByVolume: 13.5,
+    }),
+    enrichWine: async (input) => enrichmentPayload({
+      region: input.identification.region || "Région IA",
+      country: input.identification.country || "Pays IA",
+    }),
+  })
+  try {
+    const image = await sharp({ create: { width: 32, height: 32, channels: 3, background: "#ffffff" } }).png().toBuffer()
+    const extractForm = new FormData()
+    extractForm.set("photo", new Blob([image], { type: "image/png" }), "label.png")
+    extractForm.set("extractOnly", "true")
+    const extracted = await fetch(`${app.baseUrl}/wines/identify`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${app.token}` },
+      body: extractForm,
+    })
+    assert.equal(extracted.status, 200)
+    const extractPayload = await extracted.json() as { identified: { region: string; country: string } }
+    assert.equal(extractPayload.identified.region, "Bordeaux")
+    assert.equal(extractPayload.identified.country, "France")
+
+    const manual = await request(app.baseUrl, app.token, "/wines/identify", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Château Test",
+        winery: "Domaine Test",
+        appellation: "Bordeaux",
+        region: "Bourgogne",
+        country: "Italie",
+        color: "RED",
+        vintage: 2019,
+      }),
+    })
+    assert.equal(manual.status, 200)
+    const manualPayload = await manual.json() as { identified: { region: string; country: string }; catalog: { region: string; country: string } }
+    assert.equal(manualPayload.identified.region, "Bourgogne")
+    assert.equal(manualPayload.identified.country, "Italie")
+    assert.equal(manualPayload.catalog.region, "Bourgogne")
+    assert.equal(manualPayload.catalog.country, "Italie")
+  } finally {
+    await app.close()
+  }
+})
+
 test("identify : fallback déterministe si l'IA est indisponible", async () => {
   const app = await setup({
     enrichWine: async () => { throw new Error("panne IA") },

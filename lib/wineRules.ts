@@ -106,6 +106,25 @@ export function normalizeAppellation(value: unknown): string {
   return value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 180)
 }
 
+/**
+ * Normalise un fragment de clé de cache : accents/casse/ponctuation via
+ * `foldWineText`, puis abréviations fréquentes (« Ch. » → « chateau ») pour
+ * éviter les doublons quand une étiquette écrit « Ch. Margaux » et une autre
+ * « Château Margaux ».
+ */
+export function normalizeWineCacheText(value: unknown): string {
+  return foldWineText(value)
+    .split(" ")
+    .filter(Boolean)
+    .map((token) => {
+      if (token === "ch" || token === "chateaux") return "chateau"
+      if (token === "st") return "saint"
+      if (token === "ste") return "sainte"
+      return token
+    })
+    .join(" ")
+}
+
 export function buildWineCacheKey(input: {
   winery?: string | null
   name?: string | null
@@ -116,9 +135,9 @@ export function buildWineCacheKey(input: {
   const color = normalizeWineColor(input.color, `${input.name ?? ""} ${input.appellation ?? ""}`)
   const vintage = normalizeVintage(input.vintage)
   return [
-    foldWineText(input.winery) || "-",
-    foldWineText(input.name) || "-",
-    foldWineText(normalizeAppellation(input.appellation)) || "-",
+    normalizeWineCacheText(input.winery) || "-",
+    normalizeWineCacheText(input.name) || "-",
+    normalizeWineCacheText(normalizeAppellation(input.appellation)) || "-",
     vintage == null ? "nv" : String(vintage),
     color,
   ].join("|")

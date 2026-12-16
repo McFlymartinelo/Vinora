@@ -24,6 +24,8 @@ export interface VisionLabelExtraction {
   winery: string | null
   name: string | null
   appellation: string | null
+  region?: string | null
+  country?: string | null
   vintage: number | null
   color: string | null
   alcoholByVolume: number | null
@@ -57,11 +59,13 @@ type FetchLike = typeof fetch
 const VISION_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["winery", "name", "appellation", "vintage", "color", "alcoholByVolume"],
+  required: ["winery", "name", "appellation", "region", "country", "vintage", "color", "alcoholByVolume"],
   properties: {
     winery: { type: ["string", "null"] },
     name: { type: ["string", "null"] },
     appellation: { type: ["string", "null"] },
+    region: { type: ["string", "null"] },
+    country: { type: ["string", "null"] },
     vintage: { type: ["integer", "null"] },
     color: { type: ["string", "null"], enum: [...WINE_COLORS, null] },
     alcoholByVolume: { type: ["number", "null"] },
@@ -100,6 +104,8 @@ const visionResponseSchema = z.object({
   winery: z.string().nullable().optional(),
   name: z.string().nullable().optional(),
   appellation: z.string().nullable().optional(),
+  region: z.string().nullable().optional(),
+  country: z.string().nullable().optional(),
   vintage: z.union([z.number(), z.string()]).nullable().optional(),
   color: z.string().nullable().optional(),
   alcoholByVolume: z.union([z.number(), z.string()]).nullable().optional(),
@@ -168,7 +174,7 @@ export function buildVisionSystemPrompt(): string {
     "Tu es un assistant d'identification d'étiquettes de vin.",
     "Tu dois extraire UNIQUEMENT les informations réellement VISIBLES sur la photo de l'étiquette.",
     "N'invente rien, ne complète pas avec tes connaissances : si une information n'est pas lisible, retourne null.",
-    "Champs attendus : winery (domaine/producteur), name (nom de la cuvée ou du vin), appellation, vintage (millésime entier ou null), color (RED, WHITE, ROSE, SPARKLING ou SWEET, ou null), alcoholByVolume (degré alcoolique en % vol, nombre ou null).",
+    "Champs attendus : winery (domaine/producteur), name (nom de la cuvée ou du vin), appellation, region (région viticole, ex. Bordeaux, Bourgogne), country (pays, ex. France), vintage (millésime entier ou null), color (RED, WHITE, ROSE, SPARKLING ou SWEET, ou null), alcoholByVolume (degré alcoolique en % vol, nombre ou null).",
     "Ignore les mentions légales, contenance, sulfites, code-barres et textes publicitaires.",
     "Réponds STRICTEMENT en JSON conforme au schéma fourni, sans markdown ni texte additionnel.",
   ].join(" ")
@@ -329,6 +335,8 @@ export async function extractLabelWithVision(
     winery: cleanNullable(data.winery, 180),
     name: cleanNullable(data.name, 180),
     appellation: cleanNullable(data.appellation, 180),
+    region: cleanNullable(data.region, 120),
+    country: cleanNullable(data.country, 100),
     vintage: Number.isSafeInteger(vintageNumber) && vintageNumber! >= 1800 && vintageNumber! <= 2200 ? vintageNumber : null,
     color: data.color ? normalizeWineColor(data.color) : null,
     alcoholByVolume: Number.isFinite(abvNumber) && abvNumber! >= 0 && abvNumber! <= 30 ? abvNumber : null,

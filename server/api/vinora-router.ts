@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto"
 import { createReadStream } from "node:fs"
-import { mkdir, rename, stat, unlink, writeFile } from "node:fs/promises"
+import { mkdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import Busboy from "busboy"
 import express, { Router, type NextFunction, type Request, type Response } from "express"
@@ -14,11 +14,24 @@ import { readLabelImage } from "../integrations/label-reader.js"
 import { lookupOpenFoodFacts } from "../integrations/open-food-facts.js"
 import { extractLabelWithVision, enrichWineWithAI, type VisionLabelExtraction, type WineEnrichmentRequest } from "../integrations/wine-ai.js"
 import { getWineCatalogById, identifyWine, parseStringArray, type IdentifyWineInput, type WineCatalogRecord } from "../modules/wine-identification.js"
-import { getCellarStatus, getPreparationAdvice, normalizeWineColor, type WineType } from "../../lib/wineRules.js"
+import { WINE_COLORS, buildWineCacheKey, foldWineText, getCellarStatus, getPreparationAdvice, normalizeWineColor, type WineColor, type WineType } from "../../lib/wineRules.js"
 import { defaultVisualEmbedder, extractVisualEmbeddingCrops, VisualModelUnavailableError, type ImageEmbedder } from "../integrations/visual-embedder.js"
 import { normalizeVector, rankVisualEmbeddingsWithQueries, readVisualThreshold, vectorToBuffer } from "../integrations/visual-index.js"
 import { registerOpenApi } from "./openapi.js"
 import { buildDiscoveries, buildIdeal, findDishProfile, rankPairingWines, type DrinkStatus } from "./pairing-advisor.js"
+import {
+  buildCocoJson,
+  buildManifestEntries,
+  buildManifestJsonl,
+  buildYoloFiles,
+  rowToDatasetSample,
+  rowToDatasetSession,
+  type DatasetBox,
+  type DatasetQuality,
+  type ExportImageInfo,
+  type ExportableSample,
+} from "../modules/dataset-export.js"
+import { createZip, type ZipEntry } from "../modules/zip.js"
 
 type Database = ReturnType<typeof openDatabase>["db"]
 
@@ -221,6 +234,53 @@ const identifySchema = z.object({
   alcoholByVolume: z.number().min(0).max(30).nullable().optional(),
   grapes: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
   image: z.string().max(20_000_000).optional(),
+}).strict()
+
+const datasetKinds = ["shelf", "label", "back_label", "neck", "full_bottle"] as const
+const datasetBoxSchema = z.object({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  width: z.number().positive().max(1),
+  height: z.number().positive().max(1),
+  label: z.string().trim().min(1).max(80).optional(),
+  score: z.number().min(0).max(1).optional(),
+}).strict()
+const datasetQualitySchema = z.record(
+  z.string().max(60),
+  z.union([
+    z.number().finite(),
+    z.string().max(300),
+    z.boolean(),
+    z.array(z.string().max(200)).max(20),
+    z.null(),
+  ]),
+).refine((value) => JSON.stringify(value).length <= 4000, "Métadonnées de qualité trop volumineuses.")
+
+const datasetSessionSchema = z.object({
+  storeLabel: optionalText(180),
+  notes: optionalText(2000),
+}).strict()
+
+const datasetPatchSchema = z.object({
+  kind: z.enum(datasetKinds).optional(),
+  ean: ean,
+  winery: optionalText(180),
+  name: optionalText(180),
+  appellation: optionalText(180),
+  vintage: year.nullable().optional(),
+  color: z.enum(WINE_COLORS).nullable().optional(),
+  boxes: z.array(datasetBoxSchema).max(200).optional(),
+  quality: datasetQualitySchema.nullable().optional(),
+  labelStatus: z.enum(["unlabeled", "auto", "confirmed"]).optional(),
+}).strict().refine((value) => Object.values(value).some((entry) => entry !== undefined), {
+  message: "Aucun champ à modifier.",
+})
+
+const datasetExportQuerySchema = z.object({
+  sessionId: z.coerce.number().int().positive().optional(),
+  status: z.enum(["all", "unlabeled", "auto", "confirmed"]).default("all"),
+  annotations: z.enum(["coco", "yolo"]).default("coco"),
+  split: z.enum(["train", "val", "test"]).default("train"),
 }).strict()
 
 export function createVinoraRouter({
@@ -549,6 +609,96 @@ export function createVinoraRouter({
     })
   }
 
+  async function removeSharedEmbeddingsForHash(sourceHash: string) {
+    // Une même photo peut servir à plusieurs échantillons : on ne retire
+    // l'empreinte partagée que si aucun échantillon confirmé exploitable ne
+    // pointe encore vers cette image.
+    const stillIndexed = db.get(
+      `SELECT 1 AS found
+       FROM dataset_samples s
+       JOIN media_assets ma ON ma.id = s.media_asset_id AND ma.user_id = s.user_id
+       WHERE ma.sha256 = ? AND s.label_status = 'confirmed' AND s.kind <> 'shelf'
+         AND length(trim(COALESCE(s.name, ''))) > 0
+       LIMIT 1`,
+      [sourceHash],
+    )
+    if (stillIndexed) return
+    db.run("DELETE FROM shared_visual_embeddings WHERE model = ? AND source_hash = ?", [visualEmbedder.modelId, sourceHash])
+    db.run("DELETE FROM shared_visual_references WHERE id NOT IN (SELECT DISTINCT reference_id FROM shared_visual_embeddings)")
+  }
+
+  /**
+   * Alimente le catalogue visuel partagé uniquement depuis un échantillon de
+   * collecte confirmé : aucune référence utilisateur, session ou image privée
+   * n'est copiée dans les tables partagées (seule l'empreinte + identité vin).
+   */
+  async function syncSharedVisualSample(userId: number, sampleId: number) {
+    const row = db.get(
+      `SELECT s.*, ma.storage_key, ma.sha256
+       FROM dataset_samples s
+       JOIN media_assets ma ON ma.id = s.media_asset_id AND ma.user_id = s.user_id
+       WHERE s.id = ? AND s.user_id = ?`,
+      [sampleId, userId],
+    ) as Record<string, unknown> | undefined
+    if (!row) return
+    const sourceHash = String(row.sha256 ?? "")
+    if (!/^[0-9a-f]{64}$/.test(sourceHash)) return
+    const name = typeof row.name === "string" ? row.name.trim().slice(0, 180) : ""
+    const shouldIndex = row.label_status === "confirmed" && row.kind !== "shelf" && name.length > 0
+    if (!shouldIndex) {
+      await removeSharedEmbeddingsForHash(sourceHash)
+      return
+    }
+    try {
+      const storageKey = String(row.storage_key ?? "")
+      if (!/^[0-9a-f-]{36}\.webp$/.test(storageKey)) return
+      const image = await readFile(join(mediaDirectory, storageKey))
+      const crops = await extractVisualEmbeddingCrops(image)
+      const vectors: Float32Array[] = []
+      for (const crop of crops) {
+        const vector = normalizeVector(await visualEmbedder.embed(crop))
+        if (vector.length === visualEmbedder.dimensions) vectors.push(vector)
+      }
+      if (vectors.length === 0) return
+      const winery = typeof row.winery === "string" ? row.winery.trim().slice(0, 180) : ""
+      const appellation = typeof row.appellation === "string" ? row.appellation.trim().slice(0, 180) : ""
+      const vintage = row.vintage == null ? null : Number(row.vintage)
+      const color = datasetColorFromWineColor(row.color)
+      const referenceKey = buildWineCacheKey({ winery, name, appellation, vintage, color })
+      const now = new Date().toISOString()
+      withTransaction(db, () => {
+        db.run(
+          `INSERT INTO shared_visual_references (reference_key, winery, name, appellation, vintage, color, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(reference_key) DO UPDATE SET
+             winery = excluded.winery,
+             name = excluded.name,
+             appellation = excluded.appellation,
+             vintage = excluded.vintage,
+             color = excluded.color,
+             updated_at = excluded.updated_at`,
+          [referenceKey, winery, name, appellation, vintage, color, now, now],
+        )
+        const reference = db.get("SELECT id FROM shared_visual_references WHERE reference_key = ?", [referenceKey]) as { id: number }
+        db.run("DELETE FROM shared_visual_embeddings WHERE model = ? AND source_hash = ?", [visualEmbedder.modelId, sourceHash])
+        vectors.forEach((vector, cropIndex) => {
+          db.run(
+            `INSERT OR IGNORE INTO shared_visual_embeddings
+               (reference_id, embedding, dimensions, model, source_hash, crop_index, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            [reference.id, vectorToBuffer(vector), vector.length, visualEmbedder.modelId, sourceHash, cropIndex, now],
+          )
+        })
+      })
+      db.run("DELETE FROM shared_visual_references WHERE id NOT IN (SELECT DISTINCT reference_id FROM shared_visual_embeddings)")
+    } catch (error) {
+      // Modèle visuel absent : la collecte et la confirmation restent valides.
+      if (!(error instanceof VisualModelUnavailableError)) {
+        console.error("Indexation visuelle partagée impossible", error instanceof Error ? error.message : error)
+      }
+    }
+  }
+
   router.get("/catalog/visual-search/status", asyncRoute(async (req, res) => {
     const user = await requireUser(req, auth)
     let available = true
@@ -572,13 +722,14 @@ export function createVinoraRouter({
           WHERE ma.user_id = ? AND NOT EXISTS (
             SELECT 1 FROM visual_embeddings ve
             WHERE ve.user_id = ma.user_id AND ve.media_asset_id = ma.id AND ve.model = ?
-          )) AS pendingPhotos`,
+          )) AS pendingPhotos,
+         (SELECT count(*) FROM shared_visual_references) AS sharedReferences`,
       [
         user.id, visualEmbedder.modelId, visualEmbedder.dimensions,
         user.id, visualEmbedder.modelId, visualEmbedder.dimensions,
         user.id, visualEmbedder.modelId,
       ],
-    ) as { indexedPhotos: number; indexedWines: number; pendingPhotos: number }
+    ) as { indexedPhotos: number; indexedWines: number; pendingPhotos: number; sharedReferences: number }
     res.json({
       available,
       model: visualEmbedder.modelId,
@@ -586,6 +737,7 @@ export function createVinoraRouter({
       indexedPhotos: Number(indexed.indexedPhotos),
       indexedWines: Number(indexed.indexedWines),
       pendingPhotos: Number(indexed.pendingPhotos),
+      sharedReferences: Number(indexed.sharedReferences),
     })
   }))
 
@@ -629,8 +781,10 @@ export function createVinoraRouter({
       quantityAvailable: number;
     }>
     const ranked = rankVisualEmbeddingsWithQueries(queryVectors, rows).slice(0, 3)
-    const candidates = ranked.map(({ row, score }) => ({
+    const candidates: Array<Record<string, unknown>> = ranked.map(({ row, score }) => ({
       wineId: row.wineId,
+      source: "personal",
+      sharedReferenceId: null,
       name: row.name,
       domaine: row.domaine,
       producer: row.producer,
@@ -647,11 +801,55 @@ export function createVinoraRouter({
       quantityAvailable: row.quantityAvailable,
       score: Math.round(score * 10_000) / 10_000,
     }))
+    // L'index personnel est prioritaire : on ne consulte le catalogue partagé
+    // que si aucune bouteille de la cave ne dépasse le seuil.
+    const personalMatched = Boolean(candidates[0] && Number(candidates[0].score) >= threshold)
+    if (!personalMatched) {
+      const sharedRows = db.all(
+        `SELECT se.reference_id AS wineId, se.embedding, se.dimensions,
+                sr.id AS sharedReferenceId, sr.name, sr.winery, sr.appellation, sr.vintage, sr.color AS wineColor
+         FROM shared_visual_embeddings se
+         JOIN shared_visual_references sr ON sr.id = se.reference_id
+         WHERE se.model = ? AND se.dimensions = ?`,
+        [visualEmbedder.modelId, queryVectors[0]!.length],
+      ) as Array<{
+        wineId: number; embedding: Uint8Array; dimensions: number; sharedReferenceId: number;
+        name: string; winery: string; appellation: string; vintage: number | null; wineColor: string | null;
+      }>
+      const sharedRanked = rankVisualEmbeddingsWithQueries(queryVectors, sharedRows).slice(0, 3)
+      for (const { row, score } of sharedRanked) {
+        const legacy = sharedWineColorToLegacy(row.wineColor)
+        candidates.push({
+          wineId: null,
+          source: "shared",
+          sharedReferenceId: row.sharedReferenceId,
+          name: row.name,
+          domaine: row.winery || null,
+          producer: row.winery || null,
+          appellation: row.appellation || null,
+          region: null,
+          country: null,
+          color: legacy.color,
+          wineType: legacy.wineType,
+          vintageYear: row.vintage,
+          barcodeEan: null,
+          drinkFromYear: null,
+          drinkToYear: null,
+          labelAssetId: null,
+          quantityAvailable: 0,
+          score: Math.round(score * 10_000) / 10_000,
+        })
+      }
+      candidates.sort((left, right) => (
+        Number(right.score) - Number(left.score)
+        || (left.source === "personal" ? -1 : 1)
+      ))
+    }
     res.json({
       available: true,
-      matched: Boolean(candidates[0] && candidates[0].score >= threshold),
+      matched: Boolean(candidates[0] && Number(candidates[0].score) >= threshold),
       threshold,
-      candidates,
+      candidates: candidates.slice(0, 6),
       elapsedMs: Math.round(performance.now() - startedAt),
     })
   }))
@@ -795,6 +993,398 @@ export function createVinoraRouter({
     res.setHeader("Cache-Control", "private, max-age=3600")
     res.setHeader("X-Content-Type-Options", "nosniff")
     createReadStream(path).on("error", next).pipe(res)
+  }))
+
+  // -------------------------------------------------------------------------
+  // Mode « collecte dataset » : rien n'écrit dans la cave de l'utilisateur.
+  // -------------------------------------------------------------------------
+  const datasetLimit = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 180,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    handler: (_req, res) => res.status(429).json({ error: "Trop de requêtes de collecte dataset.", code: "rate_limited" }),
+  })
+  const datasetUploadLimit = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 120,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    handler: (_req, res) => res.status(429).json({ error: "Trop d’échantillons envoyés.", code: "rate_limited" }),
+  })
+  const datasetExportLimit = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 12,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    handler: (_req, res) => res.status(429).json({ error: "Trop d’exports de dataset.", code: "rate_limited" }),
+  })
+  router.use("/dataset", datasetLimit)
+
+  const getDatasetSession = (userId: number, sessionId: number) => {
+    const row = db.get(
+      `SELECT ds.*, (SELECT count(*) FROM dataset_samples s WHERE s.session_id = ds.id AND s.user_id = ds.user_id) AS sample_count
+       FROM dataset_sessions ds WHERE ds.id = ? AND ds.user_id = ?`,
+      [sessionId, userId],
+    ) as Record<string, unknown> | undefined
+    return row ? rowToDatasetSession(row) : null
+  }
+
+  router.post("/dataset/sessions", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const input = parse(datasetSessionSchema, req.body)
+    const keyHeader = req.get("idempotency-key")
+    const key = keyHeader ? requireIdempotencyKey(keyHeader) : null
+    const requestHash = key ? createHash("sha256").update(JSON.stringify(input)).digest("hex") : null
+    if (key && requestHash) {
+      const previous = readIdempotencyResponse(db, user.id, key, requestHash)
+      if (previous) return res.status(200).json(previous)
+    }
+    const now = new Date().toISOString()
+    const body = withTransaction(db, () => {
+      const id = db.run(
+        "INSERT INTO dataset_sessions (user_id, store_label, started_at, notes) VALUES (?, ?, ?, ?)",
+        [user.id, cleanDatasetField(input.storeLabel, 180), now, cleanDatasetField(input.notes, 2000)],
+      ).lastInsertRowid
+      const responseBody = { session: getDatasetSession(user.id, id) }
+      if (key && requestHash) storeIdempotencyResponse(db, user.id, key, requestHash, responseBody, now)
+      return responseBody
+    })
+    res.status(201).json(body)
+  }))
+
+  router.get("/dataset/sessions", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const limit = parseLimit(req.query.limit)
+    const rows = db.all(
+      `SELECT ds.*, (SELECT count(*) FROM dataset_samples s WHERE s.session_id = ds.id AND s.user_id = ds.user_id) AS sample_count
+       FROM dataset_sessions ds WHERE ds.user_id = ?
+       ORDER BY ds.started_at DESC, ds.id DESC LIMIT ?`,
+      [user.id, limit],
+    ) as Record<string, unknown>[]
+    res.json({ data: rows.map((row) => rowToDatasetSession(row)) })
+  }))
+
+  router.patch("/dataset/sessions/:id/close", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const id = parseId(req.params.id)
+    if (!db.get("SELECT id FROM dataset_sessions WHERE id = ? AND user_id = ?", [id, user.id])) {
+      throw new ApiError(404, "Session de collecte introuvable.", "not_found")
+    }
+    const now = new Date().toISOString()
+    db.run(
+      "UPDATE dataset_sessions SET ended_at = COALESCE(ended_at, ?) WHERE id = ? AND user_id = ?",
+      [now, id, user.id],
+    )
+    res.json({ session: getDatasetSession(user.id, id) })
+  }))
+
+  router.get("/dataset/samples", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const query = parse(z.object({
+      sessionId: z.coerce.number().int().positive().optional(),
+      status: z.enum(["unlabeled", "auto", "confirmed"]).optional(),
+      kind: z.enum(datasetKinds).optional(),
+      limit: z.coerce.number().int().min(1).max(200).optional(),
+    }).strict(), req.query)
+    const conditions = ["s.user_id = ?"]
+    const params: unknown[] = [user.id]
+    if (query.sessionId != null) {
+      if (!db.get("SELECT id FROM dataset_sessions WHERE id = ? AND user_id = ?", [query.sessionId, user.id])) {
+        throw new ApiError(404, "Session de collecte introuvable.", "not_found")
+      }
+      conditions.push("s.session_id = ?")
+      params.push(query.sessionId)
+    }
+    if (query.status) { conditions.push("s.label_status = ?"); params.push(query.status) }
+    if (query.kind) { conditions.push("s.kind = ?"); params.push(query.kind) }
+    const rows = db.all(
+      `SELECT s.* FROM dataset_samples s WHERE ${conditions.join(" AND ")}
+       ORDER BY s.created_at DESC, s.id DESC LIMIT ?`,
+      [...params, query.limit ?? 100],
+    ) as Record<string, unknown>[]
+    res.json({ data: rows.map((row) => rowToDatasetSample(row)) })
+  }))
+
+  router.post("/dataset/sessions/:sessionId/samples", datasetUploadLimit, asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const sessionId = parseId(req.params.sessionId)
+    if (!db.get("SELECT id FROM dataset_sessions WHERE id = ? AND user_id = ?", [sessionId, user.id])) {
+      throw new ApiError(404, "Session de collecte introuvable.", "not_found")
+    }
+    const upload = await readDatasetMultipart(req)
+    if (!upload.image) throw new ApiError(400, "Aucun fichier photo reçu.", "missing_file")
+    const fields = parseDatasetUploadFields(upload.fields)
+    await ensureValidImage(upload.image)
+
+    const keyHeader = req.get("idempotency-key")
+    const key = keyHeader ? requireIdempotencyKey(keyHeader) : null
+    const requestHash = key
+      ? createHash("sha256").update(JSON.stringify({
+          sessionId,
+          fields,
+          imageSha256: createHash("sha256").update(upload.image).digest("hex"),
+        })).digest("hex")
+      : null
+    if (key && requestHash) {
+      const previous = readIdempotencyResponse(db, user.id, key, requestHash)
+      if (previous) return res.status(200).json(previous)
+    }
+
+    let converted: { data: Buffer; info: OutputInfo }
+    try {
+      converted = await sharp(upload.image, { failOn: "error", limitInputPixels: 40_000_000 })
+        .rotate()
+        .flatten({ background: "#ffffff" })
+        .resize({ width: 2048, height: 2048, fit: "inside", withoutEnlargement: true })
+        .webp({ quality: 86 })
+        .toBuffer({ resolveWithObject: true })
+    } catch {
+      throw new ApiError(400, "Impossible de traiter cette image.", "invalid_image")
+    }
+    if (converted.data.length > 8_000_000) {
+      throw new ApiError(413, "L’image convertie dépasse la taille maximale.", "image_too_large")
+    }
+
+    let eanValue = fields.ean
+    let winery = fields.winery
+    let name = fields.name
+    let appellation = fields.appellation
+    let vintage = fields.vintage
+    let color = fields.color
+    let autoLabeled = false
+    if (fields.autoLabel) {
+      try {
+        const extraction = await identifyWine({
+          db,
+          userId: user.id,
+          input: {
+            barcode: fields.ean ?? undefined,
+            winery: fields.winery,
+            name: fields.name,
+            appellation: fields.appellation,
+            vintage: fields.vintage,
+            color: fields.color,
+            extractOnly: true,
+          },
+          currentYear: currentYearForUser(db, user.id),
+          cellarTempC: readUserSettings(db, user.id).cellarTempC,
+          image: converted.data,
+          imageMimeType: "image/webp",
+          lookupBarcode,
+          readLabel,
+          extractLabel,
+          enrichWine,
+        })
+        const identified = extraction.identification
+        const hasText = Boolean(
+          cleanDatasetField(identified.winery, 180)
+          || cleanDatasetField(identified.name, 180)
+          || cleanDatasetField(identified.appellation, 180)
+          || identified.vintage != null,
+        )
+        winery = winery ?? cleanDatasetField(identified.winery, 180)
+        name = name ?? cleanDatasetField(identified.name, 180)
+        appellation = appellation ?? cleanDatasetField(identified.appellation, 180)
+        vintage = vintage ?? (identified.vintage ?? null)
+        if (color == null && hasText) color = datasetColorFromWineColor(identified.color)
+        autoLabeled = hasText || Boolean(winery || name || appellation || vintage || color)
+      } catch {
+        // Le pré-label automatique est best-effort : l'échantillon reste créé.
+      }
+    }
+
+    const hasLabel = Boolean(eanValue || winery || name || appellation || vintage != null || color)
+    const labelStatus = hasLabel ? "auto" : "unlabeled"
+    const now = new Date().toISOString()
+    let written: { storageKey: string; finalPath: string; temporaryPath: string }
+    try {
+      written = await writeMediaFile(mediaDirectory, converted.data)
+    } catch {
+      throw new ApiError(500, "Impossible d’enregistrer la photo.", "media_write_failed")
+    }
+    try {
+      const body = withTransaction(db, () => {
+        const mediaAssetId = db.run(
+          `INSERT INTO media_assets (user_id, storage_key, mime_type, size_bytes, width, height, sha256, created_at)
+           VALUES (?, ?, 'image/webp', ?, ?, ?, ?, ?)`,
+          [user.id, written.storageKey, converted.data.length, converted.info.width, converted.info.height,
+            createHash("sha256").update(converted.data).digest("hex"), now],
+        ).lastInsertRowid
+        const sampleId = db.run(
+          `INSERT INTO dataset_samples
+             (session_id, user_id, media_asset_id, kind, ean, winery, name, appellation, vintage, color,
+              boxes_json, label_status, quality_json, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [sessionId, user.id, mediaAssetId, fields.kind, eanValue, winery, name, appellation, vintage, color,
+            JSON.stringify(fields.boxes), labelStatus, fields.quality == null ? null : JSON.stringify(fields.quality), now],
+        ).lastInsertRowid
+        const row = db.get("SELECT * FROM dataset_samples WHERE id = ? AND user_id = ?", [sampleId, user.id]) as Record<string, unknown>
+        const responseBody = { sample: rowToDatasetSample(row), autoLabeled }
+        if (key && requestHash) storeIdempotencyResponse(db, user.id, key, requestHash, responseBody, now)
+        return responseBody
+      })
+      res.status(201).json(body)
+    } catch (error) {
+      await unlink(written.temporaryPath).catch(() => {})
+      await unlink(written.finalPath).catch(() => {})
+      throw error
+    }
+  }))
+
+  router.patch("/dataset/samples/:id", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const id = parseId(req.params.id)
+    const existing = db.get("SELECT * FROM dataset_samples WHERE id = ? AND user_id = ?", [id, user.id]) as Record<string, unknown> | undefined
+    if (!existing) throw new ApiError(404, "Échantillon introuvable.", "not_found")
+    const input = parse(datasetPatchSchema, req.body)
+    const sets: string[] = []
+    const params: unknown[] = []
+    const assign = (column: string, value: unknown) => {
+      sets.push(`${column} = ?`)
+      params.push(value)
+    }
+    if (input.kind !== undefined) assign("kind", input.kind)
+    if (input.ean !== undefined) assign("ean", input.ean ?? null)
+    if (input.winery !== undefined) assign("winery", cleanDatasetField(input.winery, 180))
+    if (input.name !== undefined) assign("name", cleanDatasetField(input.name, 180))
+    if (input.appellation !== undefined) assign("appellation", cleanDatasetField(input.appellation, 180))
+    if (input.vintage !== undefined) assign("vintage", input.vintage ?? null)
+    if (input.color !== undefined) assign("color", input.color ?? null)
+    if (input.boxes !== undefined) assign("boxes_json", JSON.stringify(input.boxes))
+    if (input.quality !== undefined) assign("quality_json", input.quality == null ? null : JSON.stringify(input.quality))
+    const identityChanged = ["ean", "winery", "name", "appellation", "vintage", "color"].some((field) => (
+      (input as Record<string, unknown>)[field] !== undefined
+    ))
+    let nextStatus = input.labelStatus ?? String(existing.label_status)
+    if (input.labelStatus === undefined && identityChanged && existing.label_status === "unlabeled") nextStatus = "auto"
+    if (input.labelStatus !== undefined || nextStatus !== existing.label_status) assign("label_status", nextStatus)
+    if (sets.length > 0) {
+      db.run(`UPDATE dataset_samples SET ${sets.join(", ")} WHERE id = ? AND user_id = ?`, [...params, id, user.id])
+    }
+    if (nextStatus === "confirmed" || existing.label_status === "confirmed") {
+      await syncSharedVisualSample(user.id, id)
+    }
+    const row = db.get("SELECT * FROM dataset_samples WHERE id = ? AND user_id = ?", [id, user.id]) as Record<string, unknown>
+    res.json({ sample: rowToDatasetSample(row) })
+  }))
+
+  router.post("/dataset/samples/:id/confirm", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const id = parseId(req.params.id)
+    if (!db.get("SELECT id FROM dataset_samples WHERE id = ? AND user_id = ?", [id, user.id])) {
+      throw new ApiError(404, "Échantillon introuvable.", "not_found")
+    }
+    db.run("UPDATE dataset_samples SET label_status = 'confirmed' WHERE id = ? AND user_id = ?", [id, user.id])
+    await syncSharedVisualSample(user.id, id)
+    const row = db.get("SELECT * FROM dataset_samples WHERE id = ? AND user_id = ?", [id, user.id]) as Record<string, unknown>
+    res.json({ sample: rowToDatasetSample(row) })
+  }))
+
+  router.delete("/dataset/samples/:id", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const id = parseId(req.params.id)
+    const sample = db.get(
+      `SELECT s.id, s.media_asset_id, ma.storage_key, ma.sha256
+       FROM dataset_samples s
+       JOIN media_assets ma ON ma.id = s.media_asset_id AND ma.user_id = s.user_id
+       WHERE s.id = ? AND s.user_id = ?`,
+      [id, user.id],
+    ) as { id: number; media_asset_id: number; storage_key: string; sha256: string } | undefined
+    if (!sample) throw new ApiError(404, "Échantillon introuvable.", "not_found")
+    let removeAsset = false
+    withTransaction(db, () => {
+      db.run("DELETE FROM dataset_samples WHERE id = ? AND user_id = ?", [id, user.id])
+      const stillUsed = db.get(
+        `SELECT 1 AS found FROM dataset_samples WHERE media_asset_id = ? AND user_id = ?
+         UNION ALL
+         SELECT 1 FROM visual_embeddings WHERE media_asset_id = ? AND user_id = ?
+         UNION ALL
+         SELECT 1 FROM wines WHERE label_asset_id = ? AND user_id = ?
+         LIMIT 1`,
+        [sample.media_asset_id, user.id, sample.media_asset_id, user.id, sample.media_asset_id, user.id],
+      )
+      if (!stillUsed) {
+        db.run("DELETE FROM media_assets WHERE id = ? AND user_id = ?", [sample.media_asset_id, user.id])
+        removeAsset = true
+      }
+    })
+    if (/^[0-9a-f]{64}$/.test(sample.sha256)) await removeSharedEmbeddingsForHash(sample.sha256)
+    if (removeAsset && /^[0-9a-f-]{36}\.webp$/.test(sample.storage_key)) {
+      await unlink(join(mediaDirectory, sample.storage_key)).catch(() => {})
+    }
+    res.status(204).end()
+  }))
+
+  router.get("/dataset/export", datasetExportLimit, asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const query = parse(datasetExportQuerySchema, req.query)
+    const conditions = ["s.user_id = ?"]
+    const params: unknown[] = [user.id]
+    if (query.sessionId != null) {
+      if (!db.get("SELECT id FROM dataset_sessions WHERE id = ? AND user_id = ?", [query.sessionId, user.id])) {
+        throw new ApiError(404, "Session de collecte introuvable.", "not_found")
+      }
+      conditions.push("s.session_id = ?")
+      params.push(query.sessionId)
+    }
+    if (query.status !== "all") {
+      conditions.push("s.label_status = ?")
+      params.push(query.status)
+    }
+    const rows = db.all(
+      `SELECT s.*, ma.storage_key, ma.width AS asset_width, ma.height AS asset_height
+       FROM dataset_samples s
+       JOIN media_assets ma ON ma.id = s.media_asset_id AND ma.user_id = s.user_id
+       WHERE ${conditions.join(" AND ")}
+       ORDER BY s.id ASC`,
+      params,
+    ) as Record<string, unknown>[]
+    const valid: Array<{ sample: ExportableSample; data: Buffer; width: number; height: number }> = []
+    for (const row of rows) {
+      const storageKey = String(row.storage_key ?? "")
+      if (!/^[0-9a-f-]{36}\.webp$/.test(storageKey)) continue
+      try {
+        const data = await readFile(join(mediaDirectory, storageKey))
+        const sample = rowToDatasetSample(row)
+        valid.push({ sample, data, width: Number(row.asset_width), height: Number(row.asset_height) })
+      } catch {
+        // Photo absente du disque : on n'exporte pas une entrée sans image.
+      }
+    }
+    const samples = valid.map((entry) => entry.sample)
+    const manifest = buildManifestEntries(samples, query.split)
+    const imageInfo = new Map<number, ExportImageInfo>()
+    const zipEntries: ZipEntry[] = [{
+      name: "manifest.jsonl",
+      data: buildManifestJsonl(manifest.map((entry) => entry.entry)),
+    }]
+    valid.forEach((entry, index) => {
+      const imagePath = manifest[index]!.imagePath
+      imageInfo.set(entry.sample.id, {
+        width: entry.width,
+        height: entry.height,
+        fileName: imagePath,
+        data: entry.data,
+      })
+      zipEntries.push({ name: imagePath, data: entry.data })
+    })
+    if (query.annotations === "coco") {
+      zipEntries.push({
+        name: "annotations/coco.json",
+        data: JSON.stringify(buildCocoJson(samples, manifest, imageInfo), null, 2),
+      })
+    } else {
+      for (const file of buildYoloFiles(samples, manifest).files) {
+        zipEntries.push({ name: file.name, data: file.content })
+      }
+    }
+    const archive = createZip(zipEntries)
+    res.setHeader("Content-Type", "application/zip")
+    res.setHeader("Content-Disposition", `attachment; filename="vinora-dataset-${new Date().toISOString().slice(0, 10)}.zip"`)
+    res.setHeader("Cache-Control", "no-store")
+    res.setHeader("Content-Length", String(archive.length))
+    res.send(archive)
   }))
 
   router.get("/bottles", asyncRoute(async (req, res) => {
@@ -1898,6 +2488,194 @@ async function prepareWineLabelImage(original: Buffer): Promise<{ buffer: Buffer
   } catch {
     throw new ApiError(400, "Impossible de traiter cette image.", "invalid_image")
   }
+}
+
+function cleanDatasetField(value: unknown, max: number): string | null {
+  if (typeof value !== "string") return null
+  const clean = value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max)
+  return clean || null
+}
+
+function parseDatasetColorInput(value: unknown): WineColor | null {
+  if (typeof value !== "string" || !value.trim()) return null
+  const folded = foldWineText(value)
+  const aliases: Record<string, WineColor> = {
+    red: "RED",
+    rouge: "RED",
+    white: "WHITE",
+    blanc: "WHITE",
+    rose: "ROSE",
+    sparkling: "SPARKLING",
+    effervescent: "SPARKLING",
+    champagne: "SPARKLING",
+    sweet: "SWEET",
+    doux: "SWEET",
+    moelleux: "SWEET",
+  }
+  const color = aliases[folded]
+  if (!color) throw new ApiError(400, "Couleur de vin invalide.", "validation_error")
+  return color
+}
+
+function datasetColorFromWineColor(value: unknown): WineColor | null {
+  if (typeof value !== "string") return null
+  return (WINE_COLORS as readonly string[]).includes(value) ? value as WineColor : null
+}
+
+function sharedWineColorToLegacy(color: string | null): {
+  color: "red" | "white" | "rose" | "orange" | "other"
+  wineType: "still" | "sparkling" | "champagne" | "fortified" | "sweet" | "other"
+} {
+  switch (color) {
+    case "RED": return { color: "red", wineType: "still" }
+    case "WHITE": return { color: "white", wineType: "still" }
+    case "ROSE": return { color: "rose", wineType: "still" }
+    case "SPARKLING": return { color: "white", wineType: "sparkling" }
+    case "SWEET": return { color: "white", wineType: "sweet" }
+    default: return { color: "other", wineType: "still" }
+  }
+}
+
+function parseDatasetUploadFields(fields: Record<string, string>): {
+  kind: typeof datasetKinds[number]
+  ean: string | null
+  winery: string | null
+  name: string | null
+  appellation: string | null
+  vintage: number | null
+  color: WineColor | null
+  boxes: DatasetBox[]
+  quality: DatasetQuality | null
+  autoLabel: boolean
+} {
+  const kindResult = z.enum(datasetKinds).safeParse(fields.kind?.trim())
+  if (!kindResult.success) throw new ApiError(400, "Type d’échantillon invalide.", "validation_error")
+  let eanValue: string | null = null
+  if (fields.ean?.trim()) {
+    const eanResult = z.string().trim().regex(/^(?:\d{8}|\d{13,14})$/).refine(isValidEan, "EAN invalide.").safeParse(fields.ean.trim())
+    if (!eanResult.success) throw new ApiError(400, "EAN invalide.", "validation_error")
+    eanValue = eanResult.data
+  }
+  let vintage: number | null = null
+  if (fields.vintage?.trim()) {
+    const parsed = Number(fields.vintage.trim())
+    if (!Number.isInteger(parsed) || parsed < 1800 || parsed > 2200) {
+      throw new ApiError(400, "Millésime invalide.", "validation_error")
+    }
+    vintage = parsed
+  }
+  let boxes: DatasetBox[] = []
+  if (fields.boxes?.trim()) {
+    if (fields.boxes.length > 20_000) throw new ApiError(400, "Boîtes trop volumineuses.", "validation_error")
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(fields.boxes)
+    } catch {
+      throw new ApiError(400, "Boîtes invalides.", "validation_error")
+    }
+    boxes = parse(z.array(datasetBoxSchema).max(200), parsed) as DatasetBox[]
+  }
+  let quality: DatasetQuality | null = null
+  if (fields.quality?.trim()) {
+    if (fields.quality.length > 4000) throw new ApiError(400, "Métadonnées de qualité trop volumineuses.", "validation_error")
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(fields.quality)
+    } catch {
+      throw new ApiError(400, "Métadonnées de qualité invalides.", "validation_error")
+    }
+    quality = parse(datasetQualitySchema, parsed) as DatasetQuality
+  }
+  return {
+    kind: kindResult.data,
+    ean: eanValue,
+    winery: cleanDatasetField(fields.winery, 180),
+    name: cleanDatasetField(fields.name, 180),
+    appellation: cleanDatasetField(fields.appellation, 180),
+    vintage,
+    color: parseDatasetColorInput(fields.color),
+    boxes,
+    quality,
+    autoLabel: fields.autoLabel === "true" || fields.autoLabel === "1",
+  }
+}
+
+function readDatasetMultipart(req: Request): Promise<{ image: Buffer | null; fields: Record<string, string> }> {
+  if (!req.is("multipart/form-data")) {
+    throw new ApiError(415, "Envoie une image au format multipart/form-data.", "invalid_upload")
+  }
+  const contentLength = Number(req.get("content-length") ?? 0)
+  if (contentLength > MAX_LABEL_BYTES + 512_000) {
+    throw new ApiError(413, "L’image dépasse la taille maximale.", "image_too_large")
+  }
+  return new Promise((resolveUpload, rejectUpload) => {
+    let parser: ReturnType<typeof Busboy>
+    try {
+      parser = Busboy({
+        headers: req.headers,
+        limits: { fileSize: MAX_LABEL_BYTES, files: 1, fields: 20, parts: 24 },
+      })
+    } catch {
+      rejectUpload(new ApiError(400, "Formulaire d’envoi invalide.", "invalid_upload"))
+      return
+    }
+    let fileSeen = false
+    let failure: ApiError | null = null
+    const chunks: Buffer[] = []
+    const fields: Record<string, string> = {}
+    const rejectOnce = (error: ApiError) => { failure ??= error }
+    parser.on("field", (name, value) => {
+      if (Object.keys(fields).length >= 20 || value.length > 100_000) {
+        rejectOnce(new ApiError(400, "Champ de formulaire invalide.", "invalid_upload"))
+        return
+      }
+      if (!/^[a-zA-Z][a-zA-Z0-9]*$/.test(name)) {
+        rejectOnce(new ApiError(400, "Champ de formulaire invalide.", "invalid_upload"))
+        return
+      }
+      fields[name] = value
+    })
+    parser.on("file", (fieldName, stream) => {
+      if (fileSeen || (fieldName !== "photo" && fieldName !== "image")) {
+        rejectOnce(new ApiError(400, "Un seul fichier nommé photo est accepté.", "invalid_upload"))
+        stream.resume()
+        return
+      }
+      fileSeen = true
+      stream.on("limit", () => rejectOnce(new ApiError(413, "L’image dépasse la taille maximale.", "image_too_large")))
+      stream.on("data", (chunk: Buffer) => {
+        if (!failure) chunks.push(Buffer.from(chunk))
+      })
+      stream.on("end", () => {
+        if (stream.truncated) rejectOnce(new ApiError(413, "L’image dépasse la taille maximale.", "image_too_large"))
+      })
+    })
+    parser.on("filesLimit", () => rejectOnce(new ApiError(400, "Un seul fichier image est accepté.", "invalid_upload")))
+    parser.on("fieldsLimit", () => rejectOnce(new ApiError(400, "Trop de champs de formulaire.", "invalid_upload")))
+    parser.on("partsLimit", () => rejectOnce(new ApiError(400, "Formulaire d’envoi invalide.", "invalid_upload")))
+    parser.on("error", () => rejectOnce(new ApiError(400, "Formulaire d’envoi invalide.", "invalid_upload")))
+    parser.on("close", () => {
+      if (failure) return rejectUpload(failure)
+      resolveUpload({ image: fileSeen ? Buffer.concat(chunks) : null, fields })
+    })
+    req.once("aborted", () => rejectOnce(new ApiError(400, "Envoi interrompu.", "upload_aborted")))
+    req.pipe(parser)
+  })
+}
+
+async function writeMediaFile(mediaDirectory: string, data: Buffer): Promise<{ storageKey: string; finalPath: string; temporaryPath: string }> {
+  await mkdir(mediaDirectory, { recursive: true })
+  const storageKey = `${randomUUID()}.webp`
+  const temporaryPath = join(mediaDirectory, `.${storageKey}.tmp`)
+  const finalPath = join(mediaDirectory, storageKey)
+  try {
+    await writeFile(temporaryPath, data, { flag: "wx", mode: 0o600 })
+    await rename(temporaryPath, finalPath)
+  } catch (error) {
+    await unlink(temporaryPath).catch(() => {})
+    throw error
+  }
+  return { storageKey, finalPath, temporaryPath }
 }
 
 function legacyServingTemp(color: string, wineType: string): number {

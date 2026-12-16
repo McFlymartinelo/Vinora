@@ -247,10 +247,17 @@ export async function identifyWine(deps: IdentifyWineDependencies) {
   const appellation = manualAppellation
     || normalizeAppellation(vision?.appellation)
     || normalizeAppellation(ocr?.appellation)
-  const region = manualRegion || cleanText(ocr?.region, 120)
-  const country = manualCountry
+  // Priorité de fusion : saisie manuelle > Vision > EAN (Open Food Facts) > OCR.
+  const visionRegion = cleanText(vision?.region, 120)
+  const visionCountry = cleanText(vision?.country, 100)
+  const eanOrigin = cleanText(eanSuggestion?.originHint, 120)
+  const region = manualRegion || visionRegion || eanOrigin || cleanText(ocr?.region, 120)
+  const country = manualCountry || visionCountry || eanOrigin.slice(0, 100)
   const explicitColor = input.color ? normalizeWineColor(input.color, name) : vision?.color ? normalizeWineColor(vision.color, name) : null
-  const colorHint = [name, query, appellation, region, vision?.name, eanSuggestion?.name].filter(Boolean).join(" ")
+  const colorHint = [
+    name, query, appellation, region, vision?.name, eanSuggestion?.name,
+    ocr?.name, ocr?.appellation, ocr?.region,
+  ].filter(Boolean).join(" ")
   const inferredColor = explicitColor ?? normalizeWineColor(null, colorHint)
   const manualVintage = input.vintage
   const vintage = manualVintage !== undefined && manualVintage !== null
@@ -316,19 +323,46 @@ export async function identifyWine(deps: IdentifyWineDependencies) {
     color: explicitColor ?? inferredColor,
   })
   const cached = findCatalogByKey(db, cacheKey)
-  if (cached) {
+  if (cached && cached.source !== "fallback") {
     return {
       identified: identification,
       identification,
       catalog: decorateCatalog(cached, currentYear, cellarTempC),
       cached: true,
       aiUsed: false,
-      fallback: cached.source === "fallback",
+      fallback: false,
       requiresManualReview: false,
       sources: { ...sources, cache: true },
       warnings,
     }
   }
+  // Une fiche issue d'un ancien repli est ré-enrichie dès que l'IA répond :
+  // on repart de ses champs pour compléter l'identification incomplète.
+  const fallbackCache = cached?.source === "fallback" ? cached : null
+  const effectiveIdentification = fallbackCache
+    ? {
+        ...identification,
+        winery: winery || fallbackCache.winery,
+        name: name || fallbackCache.name,
+        appellation: appellation || fallbackCache.appellation,
+        region: region || fallbackCache.region,
+        country: country || fallbackCache.country,
+        color: explicitColor ?? fallbackCache.color,
+        vintage: vintage ?? fallbackCache.vintage,
+        alcoholByVolume: alcoholByVolume ?? fallbackCache.alcoholByVolume,
+      }
+    : identification
+  const cachedFallbackResult = () => ({
+    identified: effectiveIdentification,
+    identification: effectiveIdentification,
+    catalog: decorateCatalog(fallbackCache!, currentYear, cellarTempC),
+    cached: true,
+    aiUsed: false,
+    fallback: true,
+    requiresManualReview: true,
+    sources: { ...sources, cache: true },
+    warnings: [...new Set(warnings)],
+  })
 
   // 5. Enrichissement IA structuré (ou fallback déterministe).
   const purchaseYear = input.purchaseDate && /^\d{4}-\d{2}-\d{2}$/.test(input.purchaseDate)
@@ -336,14 +370,14 @@ export async function identifyWine(deps: IdentifyWineDependencies) {
     : currentYear
   const enrichmentRequest: WineEnrichmentRequest = {
     identification: {
-      winery,
-      name,
-      appellation,
-      region,
-      country,
-      color: inferredColor,
-      vintage,
-      alcoholByVolume,
+      winery: effectiveIdentification.winery,
+      name: effectiveIdentification.name,
+      appellation: effectiveIdentification.appellation,
+      region: effectiveIdentification.region,
+      country: effectiveIdentification.country,
+      color: effectiveIdentification.color,
+      vintage: effectiveIdentification.vintage,
+      alcoholByVolume: effectiveIdentification.alcoholByVolume,
     },
     currentYear,
     cellarTempC,
@@ -353,15 +387,15 @@ export async function identifyWine(deps: IdentifyWineDependencies) {
   }
 
   let candidate: WineCatalogCandidate = {
-    name,
-    winery,
-    appellation,
-    region,
-    country,
-    color: explicitColor ?? undefined,
-    vintage,
+    name: effectiveIdentification.name,
+    winery: effectiveIdentification.winery,
+    appellation: effectiveIdentification.appellation,
+    region: effectiveIdentification.region,
+    country: effectiveIdentification.country,
+    color: explicitColor ?? fallbackCache?.color ?? undefined,
+    vintage: effectiveIdentification.vintage,
     grapes,
-    alcoholByVolume,
+    alcoholByVolume: effectiveIdentification.alcoholByVolume,
   }
   let aiUsed = false
   let fallback = true
@@ -383,14 +417,14 @@ export async function identifyWine(deps: IdentifyWineDependencies) {
       }
       candidate = {
         // Les données identifiées/manuelles priment sur une éventuelle dérive IA.
-        name: cleanText(record.name, 180) || name,
-        winery: cleanText(record.winery, 180) || winery,
-        appellation: normalizeAppellation(record.appellation) || appellation,
-        region: cleanText(record.region, 120) || region,
-        country: cleanText(record.country, 100) || country,
-        color: explicitColor ?? (typeof record.color === "string" ? record.color : undefined),
-        vintage,
-        grapes: Array.isArray(record.grapes) && record.grapes.length > 0 ? record.grapes as string[] : grapes,
+        name: effectiveIdentification.name || cleanText(record.name, 180),
+        winery: effectiveIdentification.winery || cleanText(record.winery, 180),
+        appellation: effectiveIdentification.appellation || normalizeAppellation(record.appellation),
+        region: effectiveIdentification.region || cleanText(record.region, 120),
+        country: effectiveIdentification.country || cleanText(record.country, 100),
+        color: explicitColor ?? (effectiveIdentification.color || (typeof record.color === "string" ? record.color : undefined)),
+        vintage: effectiveIdentification.vintage,
+        grapes: grapes.length > 0 ? grapes : Array.isArray(record.grapes) ? record.grapes as string[] : undefined,
         drinkFromYear: numberField(record.drinkFromYear),
         peakStartYear: numberField(record.peakStartYear),
         peakEndYear: numberField(record.peakEndYear),
@@ -410,6 +444,7 @@ export async function identifyWine(deps: IdentifyWineDependencies) {
       warnings.push("ai_unavailable")
     }
   }
+  if (!aiUsed && fallbackCache) return cachedFallbackResult()
 
   const ruled = applyWineRules(candidate, {
     currentYear,
@@ -425,19 +460,23 @@ export async function identifyWine(deps: IdentifyWineDependencies) {
 
   return {
     identified: {
-      ...identification,
+      ...effectiveIdentification,
       color: stored.color,
       winery: stored.winery,
       name: stored.name,
       appellation: stored.appellation,
+      region: stored.region,
+      country: stored.country,
       vintage: stored.vintage,
     },
     identification: {
-      ...identification,
+      ...effectiveIdentification,
       color: stored.color,
       winery: stored.winery,
       name: stored.name,
       appellation: stored.appellation,
+      region: stored.region,
+      country: stored.country,
       vintage: stored.vintage,
     },
     catalog: decorateCatalog(stored, currentYear, cellarTempC),

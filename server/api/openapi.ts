@@ -33,6 +33,36 @@ export const openapiDocument = {
           drinkStatus: { type: "string", enum: ["too_young", "mature", "soon", "overdue"] },
         },
       },
+      DatasetSession: {
+        type: "object",
+        properties: {
+          id: { type: "integer" },
+          storeLabel: { type: ["string", "null"] },
+          startedAt: { type: "string" },
+          endedAt: { type: ["string", "null"] },
+          notes: { type: ["string", "null"] },
+          sampleCount: { type: "integer" },
+        },
+      },
+      DatasetSample: {
+        type: "object",
+        properties: {
+          id: { type: "integer" },
+          sessionId: { type: "integer" },
+          mediaAssetId: { type: "integer" },
+          kind: { type: "string", enum: ["shelf", "label", "back_label", "neck", "full_bottle"] },
+          ean: { type: ["string", "null"] },
+          winery: { type: ["string", "null"] },
+          name: { type: ["string", "null"] },
+          appellation: { type: ["string", "null"] },
+          vintage: { type: ["integer", "null"] },
+          color: { type: ["string", "null"], enum: ["RED", "WHITE", "ROSE", "SPARKLING", "SWEET", null] },
+          boxes: { type: "array", items: { type: "object" } },
+          labelStatus: { type: "string", enum: ["unlabeled", "auto", "confirmed"] },
+          quality: { type: ["object", "null"] },
+          createdAt: { type: "string" },
+        },
+      },
     },
   },
   paths: {
@@ -88,8 +118,8 @@ export const openapiDocument = {
     "/catalog/barcode-lookup": { post: { summary: "Recherche EAN via Open Food Facts (suggestion non enregistrée)", responses: { "200": { description: "Suggestion" } } } },
     "/catalog/wine-search": { post: { summary: "Recherche d’un vin par nom via grapeminds (suggestions non enregistrées)", responses: { "200": { description: "Candidats" }, "503": { description: "Catalogue non configuré" } } } },
     "/catalog/wine-details": { post: { summary: "Fiche vin et fenêtre de garde via grapeminds (suggestion non enregistrée)", responses: { "200": { description: "Fiche et années de garde" }, "503": { description: "Catalogue non configuré" } } } },
-    "/catalog/visual-search/status": { get: { summary: "Disponibilité du modèle visuel, seuil et nombre d'étiquettes indexées", responses: { "200": { description: "Statut de l'index visuel" } } } },
-    "/catalog/visual-search": { post: { summary: "Recherche visuelle parmi les étiquettes déjà indexées de la cave (photo multipart, empreinte locale)", responses: { "200": { description: "Candidats et correspondance éventuelle" }, "400": { description: "Image invalide" } } } },
+    "/catalog/visual-search/status": { get: { summary: "Disponibilité du modèle visuel, seuil calibré et nombre d'étiquettes indexées (cave + références partagées)", responses: { "200": { description: "Statut de l'index visuel" } } } },
+    "/catalog/visual-search": { post: { summary: "Recherche visuelle : index personnel prioritaire puis catalogue partagé anonyme (photo multipart, empreinte locale)", responses: { "200": { description: "Candidats (source personal/shared) et correspondance éventuelle" }, "400": { description: "Image invalide" } } } },
     "/catalog/visual-search/confirm": { post: { summary: "Associer une photo scannée à une référence pour enrichir l'index visuel", parameters: [{ name: "wineId", in: "query", required: true, schema: { type: "integer" } }], responses: { "201": { description: "Empreinte mémorisée" }, "404": { description: "Introuvable" }, "503": { description: "Recherche visuelle indisponible" } } } },
     "/catalog/label-reading": { post: { summary: "Lecture d'étiquette côté serveur (suggestion non enregistrée)", responses: { "200": { description: "Texte et millésime proposés" }, "504": { description: "Lecture impossible" } } } },
     "/wines/identify": {
@@ -117,6 +147,75 @@ export const openapiDocument = {
     },
     "/media": { post: { summary: "Upload d’étiquette (image réelle, ré-encodée, privée)", responses: { "201": { description: "Ressource créée" } } } },
     "/media/{id}": { get: { summary: "Lire une étiquette privée", responses: { "200": { description: "image/webp" }, "404": { description: "Introuvable" } } } },
+    "/dataset/sessions": {
+      get: { summary: "Lister les sessions de collecte dataset du propriétaire", responses: { "200": { description: "Sessions" } } },
+      post: {
+        summary: "Créer une session de collecte dataset (Idempotency-Key optionnel)",
+        requestBody: { content: { "application/json": { schema: { type: "object", properties: { storeLabel: { type: ["string", "null"] }, notes: { type: ["string", "null"] } } } } } },
+        responses: { "201": { description: "Session créée" }, "200": { description: "Session déjà créée (relecture idempotente)" } },
+      },
+    },
+    "/dataset/sessions/{id}/close": {
+      patch: { summary: "Clôturer une session de collecte dataset", responses: { "200": { description: "Session clôturée" }, "404": { description: "Introuvable" } } },
+    },
+    "/dataset/samples": {
+      get: {
+        summary: "Lister les échantillons dataset (filtres sessionId, status, kind, limit)",
+        responses: { "200": { description: "Échantillons" }, "404": { description: "Session introuvable" } },
+      },
+    },
+    "/dataset/sessions/{sessionId}/samples": {
+      post: {
+        summary: "Envoyer un échantillon dataset (multipart photo + champs, EXIF supprimé, pré-label auto optionnel, aucun vin créé)",
+        parameters: [{ name: "Idempotency-Key", in: "header", required: false, schema: { type: "string", minLength: 16, maxLength: 128 } }],
+        requestBody: {
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                required: ["photo", "kind"],
+                properties: {
+                  photo: { type: "string", format: "binary" },
+                  kind: { type: "string", enum: ["shelf", "label", "back_label", "neck", "full_bottle"] },
+                  ean: { type: "string" },
+                  winery: { type: "string" },
+                  name: { type: "string" },
+                  appellation: { type: "string" },
+                  vintage: { type: "string" },
+                  color: { type: "string", enum: ["RED", "WHITE", "ROSE", "SPARKLING", "SWEET"] },
+                  boxes: { type: "string", description: "JSON des boîtes normalisées" },
+                  quality: { type: "string", description: "JSON des métriques de qualité" },
+                  autoLabel: { type: "string", enum: ["true", "false"] },
+                },
+              },
+            },
+          },
+        },
+        responses: { "201": { description: "Échantillon créé (labelStatus auto ou unlabeled)" }, "200": { description: "Relecture idempotente" }, "400": { description: "Validation échouée" } },
+      },
+    },
+    "/dataset/samples/{id}": {
+      patch: {
+        summary: "Corriger un échantillon dataset (champs, boîtes, statut de label)",
+        responses: { "200": { description: "Échantillon mis à jour" }, "404": { description: "Introuvable" } },
+      },
+      delete: { summary: "Supprimer un échantillon et sa photo privée", responses: { "204": { description: "Supprimé" }, "404": { description: "Introuvable" } } },
+    },
+    "/dataset/samples/{id}/confirm": {
+      post: { summary: "Confirmer le label d’un échantillon dataset", responses: { "200": { description: "Échantillon confirmé" }, "404": { description: "Introuvable" } } },
+    },
+    "/dataset/export": {
+      get: {
+        summary: "Exporter son dataset en ZIP (manifest.jsonl + images + annotations COCO ou YOLO)",
+        parameters: [
+          { name: "sessionId", in: "query", schema: { type: "integer" } },
+          { name: "status", in: "query", schema: { type: "string", enum: ["all", "unlabeled", "auto", "confirmed"] } },
+          { name: "annotations", in: "query", schema: { type: "string", enum: ["coco", "yolo"] } },
+          { name: "split", in: "query", schema: { type: "string", enum: ["train", "val", "test"] } },
+        ],
+        responses: { "200": { description: "Archive ZIP" }, "404": { description: "Session introuvable" } },
+      },
+    },
     "/notifications/schedule": {
       get: { summary: "Échéances Aura Notify", responses: { "200": { description: "Calendrier" } } },
       post: { summary: "Remplacer les échéances futures", responses: { "200": { description: "Calendrier mis à jour" } } },

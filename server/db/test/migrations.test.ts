@@ -37,7 +37,7 @@ test("applique les migrations une fois et garde les données à la réouverture"
   const file = join(directory, "vinora.sqlite")
   try {
     const first = openDatabase({ file, migrationsDirectory: MIGRATIONS })
-    assert.deepEqual(first.migrations, { applied: 8, total: 8 })
+    assert.deepEqual(first.migrations, { applied: 10, total: 10 })
     const ownerId = seedUser(first.db)
     first.db.run(
       `INSERT INTO wines
@@ -48,10 +48,10 @@ test("applique les migrations une fois et garde les données à la réouverture"
     first.db.close()
 
     const second = openDatabase({ file, migrationsDirectory: MIGRATIONS })
-    assert.deepEqual(second.migrations, { applied: 0, total: 8 })
+    assert.deepEqual(second.migrations, { applied: 0, total: 10 })
     assert.equal(second.db.get("SELECT count(*) AS count FROM aura_users")?.count, 1)
     assert.equal(second.db.get("SELECT name FROM wines WHERE user_id = ?", [ownerId])?.name, "Cuvée de test")
-    assert.equal(second.db.all("SELECT version FROM schema_migrations ORDER BY version").length, 8)
+    assert.equal(second.db.all("SELECT version FROM schema_migrations ORDER BY version").length, 10)
     second.db.close()
   } finally {
     rmSync(directory, { recursive: true, force: true })
@@ -82,7 +82,7 @@ test("ajoute la catégorie champagne sans perdre les bouteilles existantes", () 
     before.db.close()
 
     const after = openDatabase({ file, migrationsDirectory: MIGRATIONS })
-    assert.deepEqual(after.migrations, { applied: 1, total: 8 })
+    assert.deepEqual(after.migrations, { applied: 1, total: 10 })
     assert.equal(after.db.get("SELECT wine_type FROM wines WHERE name = 'Cuvée existante'")?.wine_type, "sparkling")
     assert.equal(after.db.get("SELECT grape_name FROM wine_grapes WHERE wine_id = 1")?.grape_name, "Chardonnay")
     assert.deepEqual(

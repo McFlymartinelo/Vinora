@@ -137,3 +137,14 @@ test("clé de cache normalisée par domaine, cuvée, appellation, millésime et 
   assert.equal(a, b)
   assert.notEqual(a, buildWineCacheKey({ winery: "Château d’Yquem", name: "Cuvée", appellation: "Sauternes", vintage: 2016, color: "SWEET" }))
 })
+
+test("clé de cache : abréviations Ch. / Château et ponctuation fusionnées", () => {
+  assert.equal(
+    buildWineCacheKey({ winery: "Ch. Margaux", name: "Grand Vin", appellation: "Margaux", vintage: 2019, color: "RED" }),
+    buildWineCacheKey({ winery: "Château Margaux", name: "Grand-Vin", appellation: "MARGAUX", vintage: 2019, color: "red" }),
+  )
+  assert.equal(
+    buildWineCacheKey({ winery: "Ch.Margaux", name: "Grand Vin", appellation: "Margaux", vintage: 2019, color: "RED" }),
+    buildWineCacheKey({ winery: "Château Margaux", name: "Grand Vin", appellation: "Margaux", vintage: 2019, color: "RED" }),
+  )
+})

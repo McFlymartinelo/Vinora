@@ -104,9 +104,17 @@ export function rankVisualEmbeddingsWithQueries<T extends VisualIndexRow>(
   return [...best.values()].sort((left, right) => right.score - left.score || left.row.wineId - right.row.wineId)
 }
 
+/**
+ * Seuil par défaut calibré avec `npm run eval:visual` sur le jeu de paires de
+ * référence (voir eval/visual-example/report.json) : on retient le seuil
+ * garantissant une précision ≥ 95 %, plutôt que l'ancien 0.88 arbitraire.
+ * À recalibrer sur un jeu de vraies photos via VISUAL_MATCH_THRESHOLD.
+ */
+export const VISUAL_MATCH_THRESHOLD_DEFAULT = 0.95
+
 export function readVisualThreshold(): number {
   const raw = process.env.VISUAL_MATCH_THRESHOLD
-  if (raw == null || raw.trim() === "") return 0.88
+  if (raw == null || raw.trim() === "") return VISUAL_MATCH_THRESHOLD_DEFAULT
   const value = Number(raw)
-  return Number.isFinite(value) && value > 0 && value <= 1 ? value : 0.88
+  return Number.isFinite(value) && value > 0 && value <= 1 ? value : VISUAL_MATCH_THRESHOLD_DEFAULT
 }

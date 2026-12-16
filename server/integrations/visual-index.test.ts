@@ -65,11 +65,11 @@ test("lit le seuil de correspondance depuis l'environnement avec repli sûr", ()
   const previous = process.env.VISUAL_MATCH_THRESHOLD
   try {
     delete process.env.VISUAL_MATCH_THRESHOLD
-    assert.equal(readVisualThreshold(), 0.88)
+    assert.equal(readVisualThreshold(), 0.95)
     process.env.VISUAL_MATCH_THRESHOLD = "0.9"
     assert.equal(readVisualThreshold(), 0.9)
     process.env.VISUAL_MATCH_THRESHOLD = "n'importe quoi"
-    assert.equal(readVisualThreshold(), 0.88)
+    assert.equal(readVisualThreshold(), 0.95)
   } finally {
     if (previous === undefined) delete process.env.VISUAL_MATCH_THRESHOLD
     else process.env.VISUAL_MATCH_THRESHOLD = previous

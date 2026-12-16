@@ -3,6 +3,7 @@ import express from "express"
 import { randomBytes } from "node:crypto"
 import { once } from "node:events"
 import { mkdtempSync, readdirSync, rmSync } from "node:fs"
+import { readFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import test from "node:test"
@@ -12,6 +13,7 @@ import { openDatabase } from "../db/migrations.js"
 import type { WineCatalogDetails, WineCandidate } from "../integrations/grapeminds.js"
 import type { OpenFoodFactsSuggestion } from "../integrations/open-food-facts.js"
 import { VisualModelUnavailableError, type ImageEmbedder } from "../integrations/visual-embedder.js"
+import type { VisionLabelExtraction, WineEnrichmentRequest } from "../integrations/wine-ai.js"
 import { createVinoraRouter } from "./vinora-router.js"
 
 async function setup(
@@ -22,6 +24,10 @@ async function setup(
     getWineCatalogDetails?: (wineId: number, vintageYear: number | null) => Promise<WineCatalogDetails>
   },
   visualEmbedder?: ImageEmbedder,
+  options?: {
+    extractLabel?: (image: Buffer, mimeType: string) => Promise<VisionLabelExtraction>
+    enrichWine?: (input: WineEnrichmentRequest) => Promise<unknown>
+  },
 ) {
   const { db } = openDatabase({ file: ":memory:" })
   const registrationCode = randomBytes(18).toString("base64url")
@@ -47,6 +53,8 @@ async function setup(
     searchWineCatalog: catalog?.searchWineCatalog,
     getWineCatalogDetails: catalog?.getWineCatalogDetails,
     visualEmbedder,
+    extractLabel: options?.extractLabel,
+    enrichWine: options?.enrichWine,
   }))
   app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     const details = error && typeof error === "object" ? error as { status?: number; code?: string; message?: string } : {}
@@ -1110,6 +1118,283 @@ test("recherche de vins et fenêtre de garde exigent une session et renvoient le
   }
 })
 
+function readStoredZip(buffer: Buffer): Map<string, Buffer> {
+  const entries = new Map<string, Buffer>()
+  let offset = 0
+  while (offset + 30 <= buffer.length && buffer.readUInt32LE(offset) === 0x04034b50) {
+    const compression = buffer.readUInt16LE(offset + 8)
+    const size = buffer.readUInt32LE(offset + 18)
+    const nameLength = buffer.readUInt16LE(offset + 26)
+    const extraLength = buffer.readUInt16LE(offset + 28)
+    const name = buffer.subarray(offset + 30, offset + 30 + nameLength).toString("utf8")
+    const dataStart = offset + 30 + nameLength + extraLength
+    if (compression !== 0) throw new Error("ZIP de test non stocké")
+    entries.set(name, buffer.subarray(dataStart, dataStart + size))
+    offset = dataStart + size
+  }
+  return entries
+}
+
+function datasetSampleForm(options: {
+  kind?: string
+  photo?: Buffer
+  fields?: Record<string, string>
+} = {}) {
+  const form = new FormData()
+  const photo = options.photo ?? Buffer.from("fake")
+  form.set("photo", new Blob([Uint8Array.from(photo)], { type: "image/png" }), "echantillon.png")
+  if (options.kind !== undefined) form.set("kind", options.kind)
+  for (const [key, value] of Object.entries(options.fields ?? {})) form.set(key, value)
+  return form
+}
+
+test("collecte dataset : auth, pré-label auto sans vin créé, isolation, confirmation, suppression et export", async () => {
+  const mediaDirectory = mkdtempSync(join(tmpdir(), "vinora-dataset-test-"))
+  const embedder: ImageEmbedder = {
+    modelId: "test-visual",
+    dimensions: 4,
+    async embed() { return Float32Array.from([1, 0, 0, 0]) },
+  }
+  const app = await setup(
+    async (ean) => ({
+      found: true,
+      ean,
+      suggestions: { name: "Nom Open Food Facts", producer: "Producteur OFF", originHint: "France", packagingHint: "75 cl" },
+      source: "Open Food Facts",
+    }),
+    mediaDirectory,
+    undefined,
+    embedder,
+    {
+      extractLabel: async () => ({
+        winery: "Domaine Collecte",
+        name: "Cuvée Dataset",
+        appellation: "Margaux",
+        vintage: 2021,
+        color: "RED",
+        alcoholByVolume: 13.5,
+      }),
+    },
+  )
+  try {
+    const owner = await app.tokenFor("dataset-owner@example.test")
+    const other = await app.tokenFor("dataset-other@example.test")
+    const photo = await sharp({ create: { width: 96, height: 128, channels: 3, background: { r: 120, g: 35, b: 50 } } }).png().toBuffer()
+
+    const anonymous = await fetch(`${app.baseUrl}/dataset/sessions`)
+    assert.equal(anonymous.status, 401)
+
+    const sessionKey = "dataset-session-test-0001"
+    const sessionResponse = await fetch(`${app.baseUrl}/dataset/sessions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${owner}`, "Idempotency-Key": sessionKey },
+      body: JSON.stringify({ storeLabel: "Magasin Test", notes: "Rayon rouge" }),
+    })
+    assert.equal(sessionResponse.status, 201)
+    const { session } = await sessionResponse.json() as { session: { id: number; storeLabel: string; endedAt: string | null; sampleCount: number } }
+    assert.equal(session.storeLabel, "Magasin Test")
+    assert.equal(session.endedAt, null)
+    const replaySession = await fetch(`${app.baseUrl}/dataset/sessions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${owner}`, "Idempotency-Key": sessionKey },
+      body: JSON.stringify({ storeLabel: "Magasin Test", notes: "Rayon rouge" }),
+    })
+    assert.equal(replaySession.status, 200)
+    assert.equal((await replaySession.json() as { session: { id: number } }).session.id, session.id)
+
+    const upload = (fields: Record<string, string>, key?: string) => fetch(`${app.baseUrl}/dataset/sessions/${session.id}/samples`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${owner}`,
+        ...(key ? { "Idempotency-Key": key } : {}),
+      },
+      body: datasetSampleForm({ photo, fields }),
+    })
+
+    const sampleKey = "dataset-sample-test-0001"
+    const first = await upload({ kind: "label", autoLabel: "true", ean: "4006381333931" }, sampleKey)
+    assert.equal(first.status, 201)
+    const firstBody = await first.json() as {
+      sample: { id: number; mediaAssetId: number; labelStatus: string; winery: string; name: string; appellation: string; vintage: number; color: string; kind: string }
+      autoLabeled: boolean
+    }
+    assert.equal(firstBody.sample.labelStatus, "auto")
+    assert.equal(firstBody.sample.winery, "Domaine Collecte")
+    assert.equal(firstBody.sample.name, "Cuvée Dataset")
+    assert.equal(firstBody.sample.appellation, "Margaux")
+    assert.equal(firstBody.sample.vintage, 2021)
+    assert.equal(firstBody.sample.color, "RED")
+    assert.equal(firstBody.autoLabeled, true)
+    assert.equal(app.db.get("SELECT count(*) AS count FROM wines")?.count, 0)
+    assert.equal(app.db.get("SELECT count(*) AS count FROM shared_visual_embeddings")?.count, 0)
+    const storedFiles = readdirSync(mediaDirectory).filter((name) => name.endsWith(".webp"))
+    assert.equal(storedFiles.length, 1)
+    const storedImage = await sharp(await readFile(join(mediaDirectory, storedFiles[0]!))).metadata()
+    assert.equal(storedImage.format, "webp")
+    assert.equal(storedImage.exif, undefined)
+
+    const retry = await upload({ kind: "label", autoLabel: "true", ean: "4006381333931" }, sampleKey)
+    assert.equal(retry.status, 200)
+    assert.equal((await retry.json() as { sample: { id: number } }).sample.id, firstBody.sample.id)
+    assert.equal(app.db.get("SELECT count(*) AS count FROM dataset_samples")?.count, 1)
+
+    const shelf = await upload({
+      kind: "shelf",
+      boxes: JSON.stringify([{ x: 0.1, y: 0.2, width: 0.3, height: 0.4, label: "bottle", score: 0.9 }]),
+      quality: JSON.stringify({ width: 96, height: 128, laplacianVariance: 120.5 }),
+    })
+    assert.equal(shelf.status, 201)
+    const shelfBody = await shelf.json() as { sample: { id: number; labelStatus: string; boxes: Array<{ x: number; y: number; width: number; height: number; label: string }> } }
+    assert.equal(shelfBody.sample.labelStatus, "unlabeled")
+    assert.equal(shelfBody.sample.boxes[0]?.label, "bottle")
+    assert.ok(Math.abs(shelfBody.sample.boxes[0]!.x - 0.1) < 1e-9)
+
+    const missingKind = await upload({})
+    assert.equal(missingKind.status, 400)
+    const invalidEan = await upload({ kind: "label", ean: "123" })
+    assert.equal(invalidEan.status, 400)
+    const invalidBoxes = await upload({ kind: "shelf", boxes: "[{\"x\":2}]" })
+    assert.equal(invalidBoxes.status, 400)
+    const badPhoto = await fetch(`${app.baseUrl}/dataset/sessions/${session.id}/samples`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${owner}` },
+      body: datasetSampleForm({ photo: Buffer.from("<script>alert(1)</script>"), fields: { kind: "label" } }),
+    })
+    assert.equal(badPhoto.status, 400)
+    assert.equal((await badPhoto.json() as { code: string }).code, "invalid_image")
+    const invalidBody = await fetch(`${app.baseUrl}/dataset/sessions/${session.id}/samples`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${owner}`, "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    })
+    assert.equal(invalidBody.status, 415)
+
+    const corrected = await request(app.baseUrl, owner, `/dataset/samples/${firstBody.sample.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        name: "Cuvée corrigée",
+        appellation: "Margaux",
+        color: "RED",
+        vintage: 2020,
+        labelStatus: "confirmed",
+      }),
+    })
+    assert.equal(corrected.status, 200)
+    const correctedBody = await corrected.json() as { sample: { name: string; vintage: number; labelStatus: string } }
+    assert.equal(correctedBody.sample.name, "Cuvée corrigée")
+    assert.equal(correctedBody.sample.vintage, 2020)
+    assert.equal(correctedBody.sample.labelStatus, "confirmed")
+    // Seul un échantillon confirmé alimente le catalogue visuel partagé anonyme.
+    assert.equal(app.db.get("SELECT count(*) AS count FROM shared_visual_embeddings")?.count, 3)
+    assert.equal(app.db.get("SELECT count(*) AS count FROM shared_visual_references")?.count, 1)
+    assert.equal(app.db.get("SELECT user_id FROM dataset_samples WHERE id = ?", [firstBody.sample.id])?.user_id != null, true)
+
+    const confirmed = await request(app.baseUrl, owner, `/dataset/samples/${shelfBody.sample.id}/confirm`, { method: "POST" })
+    assert.equal(confirmed.status, 200)
+    assert.equal((await confirmed.json() as { sample: { labelStatus: string } }).sample.labelStatus, "confirmed")
+    assert.equal(app.db.get("SELECT count(*) AS count FROM shared_visual_references")?.count, 1)
+
+    // L'index partagé est consultable par un autre utilisateur sans exposer sa cave.
+    const sharedSearch = await fetch(`${app.baseUrl}/catalog/visual-search`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${other}` },
+      body: visualPhotoForm(photo),
+    })
+    assert.equal(sharedSearch.status, 200)
+    const sharedBody = await sharedSearch.json() as {
+      matched: boolean
+      candidates: Array<{ source: string; wineId: number | null; sharedReferenceId: number; name: string; score: number }>
+    }
+    assert.equal(sharedBody.matched, true)
+    assert.equal(sharedBody.candidates[0]?.source, "shared")
+    assert.equal(sharedBody.candidates[0]?.wineId, null)
+    assert.equal(sharedBody.candidates[0]?.name, "Cuvée corrigée")
+    assert.ok(sharedBody.candidates[0]?.score > 0.99)
+
+    const emptyPatch = await request(app.baseUrl, owner, `/dataset/samples/${shelfBody.sample.id}`, { method: "PATCH", body: JSON.stringify({}) })
+    assert.equal(emptyPatch.status, 400)
+    const massAssignment = await request(app.baseUrl, owner, `/dataset/samples/${shelfBody.sample.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ userId: 2 }),
+    })
+    assert.equal(massAssignment.status, 400)
+
+    // Isolation : l'autre propriétaire ne voit ni ne modifie rien et son export est vide.
+    const otherList = await request(app.baseUrl, other, "/dataset/samples")
+    assert.deepEqual(await otherList.json(), { data: [] })
+    const otherPatch = await request(app.baseUrl, other, `/dataset/samples/${firstBody.sample.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ name: "Piraté" }),
+    })
+    assert.equal(otherPatch.status, 404)
+    const otherUpload = await fetch(`${app.baseUrl}/dataset/sessions/${session.id}/samples`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${other}` },
+      body: datasetSampleForm({ photo, fields: { kind: "label" } }),
+    })
+    assert.equal(otherUpload.status, 404)
+    const otherDelete = await request(app.baseUrl, other, `/dataset/samples/${firstBody.sample.id}`, { method: "DELETE" })
+    assert.equal(otherDelete.status, 404)
+    const otherExport = await fetch(`${app.baseUrl}/dataset/export`, { headers: { Authorization: `Bearer ${other}` } })
+    assert.equal(otherExport.status, 200)
+    const otherZip = readStoredZip(Buffer.from(await otherExport.arrayBuffer()))
+    assert.equal(otherZip.get("manifest.jsonl")?.toString("utf8"), "")
+
+    const ownerList = await request(app.baseUrl, owner, `/dataset/samples?sessionId=${session.id}`)
+    assert.equal(ownerList.status, 200)
+    assert.equal((await ownerList.json() as { data: unknown[] }).data.length, 2)
+    const confirmedOnly = await request(app.baseUrl, owner, "/dataset/samples?status=confirmed")
+    assert.equal((await confirmedOnly.json() as { data: unknown[] }).data.length, 2)
+    const unknownSession = await request(app.baseUrl, owner, "/dataset/samples?sessionId=99999")
+    assert.equal(unknownSession.status, 404)
+
+    const exportCoco = await fetch(`${app.baseUrl}/dataset/export?annotations=coco`, { headers: { Authorization: `Bearer ${owner}` } })
+    assert.equal(exportCoco.status, 200)
+    assert.match(exportCoco.headers.get("content-type") ?? "", /application\/zip/)
+    const zip = readStoredZip(Buffer.from(await exportCoco.arrayBuffer()))
+    const manifestLines = zip.get("manifest.jsonl")!.toString("utf8").trim().split("\n").map((line) => JSON.parse(line) as Record<string, unknown>)
+    assert.equal(manifestLines.length, 2)
+    for (const line of manifestLines) {
+      for (const field of ["imagePath", "ean", "winery", "name", "appellation", "vintage", "color", "boxes", "split"]) {
+        assert.ok(field in line, `champ ${field} manquant dans le manifeste`)
+      }
+      assert.ok(zip.has(String(line.imagePath)))
+    }
+    const coco = JSON.parse(zip.get("annotations/coco.json")!.toString("utf8")) as {
+      images: Array<{ file_name: string; width: number; height: number }>
+      annotations: Array<{ bbox: number[]; category_id: number }>
+      categories: Array<{ name: string }>
+    }
+    assert.equal(coco.images.length, 2)
+    assert.equal(coco.annotations.length, 1)
+    assert.equal(coco.categories[0]?.name, "bottle")
+    assert.equal(coco.images[0]?.width, 96)
+
+    const exportYolo = await fetch(`${app.baseUrl}/dataset/export?annotations=yolo&status=confirmed`, { headers: { Authorization: `Bearer ${owner}` } })
+    const yoloZip = readStoredZip(Buffer.from(await exportYolo.arrayBuffer()))
+    assert.match(yoloZip.get("labels/classes.txt")!.toString("utf8"), /bottle/)
+    const labelFile = [...yoloZip.entries()].find(([name, data]) => (
+      name.startsWith("labels/") && name.endsWith(".txt") && !name.endsWith("classes.txt") && data.toString("utf8").trim().length > 0
+    ))
+    assert.ok(labelFile)
+    assert.match(labelFile![1].toString("utf8"), /^0 \d\.\d{6} \d\.\d{6} \d\.\d{6} \d\.\d{6}/)
+
+    const closed = await request(app.baseUrl, owner, `/dataset/sessions/${session.id}/close`, { method: "PATCH" })
+    assert.equal(closed.status, 200)
+    assert.ok((await closed.json() as { session: { endedAt: string | null } }).session.endedAt)
+
+    const deleted = await request(app.baseUrl, owner, `/dataset/samples/${shelfBody.sample.id}`, { method: "DELETE" })
+    assert.equal(deleted.status, 204)
+    assert.equal(app.db.get("SELECT count(*) AS count FROM dataset_samples")?.count, 1)
+    assert.equal(readdirSync(mediaDirectory).filter((name) => name.endsWith(".webp")).length, 1)
+    const deletedAgain = await request(app.baseUrl, owner, `/dataset/samples/${shelfBody.sample.id}`, { method: "DELETE" })
+    assert.equal(deletedAgain.status, 404)
+  } finally {
+    await app.close()
+    rmSync(mediaDirectory, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+  }
+})
+
 function visualPhotoForm(buffer: Buffer, type = "image/png") {
   const form = new FormData()
   form.set("photo", new Blob([Uint8Array.from(buffer)], { type }), "etiquette.png")
@@ -1176,7 +1461,7 @@ test("recherche visuelle : indexe les photos, reconnaît une bouteille et isole 
       available: boolean; threshold: number; indexedPhotos: number; indexedWines: number; pendingPhotos: number
     }
     assert.equal(status.available, true)
-    assert.equal(status.threshold, 0.88)
+    assert.equal(status.threshold, 0.95)
     assert.equal(status.indexedPhotos, 1)
     assert.equal(status.indexedWines, 1)
     assert.equal(status.pendingPhotos, 0)
@@ -1205,7 +1490,7 @@ test("recherche visuelle : indexe les photos, reconnaît une bouteille et isole 
     })
     const unknownBody = await unknown.json() as { matched: boolean; candidates: Array<{ score: number }> }
     assert.equal(unknownBody.matched, false)
-    assert.ok(unknownBody.candidates[0]!.score < 0.88)
+    assert.ok(unknownBody.candidates[0]!.score < 0.95)
 
     const otherSearch = await fetch(`${app.baseUrl}/catalog/visual-search`, {
       method: "POST",
@@ -1278,7 +1563,7 @@ test("recherche visuelle : décrit un repli propre quand le modèle est indispon
     assert.equal(statusResponse.status, 200)
     const status = await statusResponse.json() as { available: boolean; threshold: number; pendingPhotos: number }
     assert.equal(status.available, false)
-    assert.equal(status.threshold, 0.88)
+    assert.equal(status.threshold, 0.95)
     assert.equal(status.pendingPhotos, 1)
 
     const search = await fetch(`${app.baseUrl}/catalog/visual-search`, {
@@ -1287,7 +1572,7 @@ test("recherche visuelle : décrit un repli propre quand le modèle est indispon
       body: visualPhotoForm(image),
     })
     assert.equal(search.status, 200)
-    assert.deepEqual(await search.json(), { available: false, matched: false, threshold: 0.88, candidates: [] })
+    assert.deepEqual(await search.json(), { available: false, matched: false, threshold: 0.95, candidates: [] })
 
     const bottle = await request(app.baseUrl, token, "/bottles", {
       method: "POST",
