@@ -16,6 +16,8 @@ export function App() {
   const { status, user } = useAuth()
   const [tab, setTab] = useState("home")
   const [focusedBottleId, setFocusedBottleId] = useState<number | null>(null)
+  const [cellarView, setCellarView] = useState<"config" | "locations" | null>(null)
+  const [cellarStatus, setCellarStatus] = useState<"too_young" | "mature" | "soon" | "overdue" | null>(null)
 
   if (status === "loading") {
     return (
@@ -49,7 +51,7 @@ export function App() {
       <AlertScheduleSync />
       <ShoppingAutoSync />
       <div className="aura-frame">
-        <AppBar
+        {tab === "scanner" ? null : <AppBar
           leading={
             <button
               type="button"
@@ -63,10 +65,15 @@ export function App() {
           }
           title="VINORA"
           subtitle={user?.displayName ? `Bonjour, ${user.displayName}` : "Votre cave à vin"}
-        />
-        <Screen>
-          {tab === "home" ? <DashboardPage onOpenStatistics={() => setTab("stats")} onOpenAdvisor={() => setTab("advisor")} /> : tab === "cellar" ? (
-            <InventoryPage initialSelectedId={focusedBottleId} onInitialSelectionHandled={() => setFocusedBottleId(null)} />
+        />}
+        <Screen className={tab === "scanner" ? "vinora-screen--scanner" : undefined}>
+          {tab === "home" ? <DashboardPage
+              onOpenStatistics={() => setTab("stats")}
+              onOpenAdvisor={() => setTab("advisor")}
+              onOpenCellar={(status) => { setCellarView(null); setFocusedBottleId(null); setCellarStatus(status ?? null); setTab("cellar") }}
+              onOpenBottle={(id) => { setCellarView(null); setCellarStatus(null); setFocusedBottleId(id); setTab("cellar") }}
+            /> : tab === "cellar" ? (
+            <InventoryPage key={`${cellarStatus ?? "all"}-${cellarView ?? "list"}`} initialView={cellarView ?? undefined} initialDrinkStatus={cellarStatus ?? undefined} initialSelectedId={focusedBottleId} onInitialSelectionHandled={() => setFocusedBottleId(null)} />
           ) : tab === "advisor" ? (
             <AdvisorPage onBack={() => setTab("home")} onOpenBottle={(id) => { setFocusedBottleId(id); setTab("cellar") }} />
           ) : tab === "stats" ? (
@@ -74,12 +81,16 @@ export function App() {
               <StatisticsPage onBack={() => setTab("home")} />
             </Suspense>
           ) : tab === "profile" ? (
-            <ProfilePage onBack={() => setTab("home")} />
+            <ProfilePage
+              onBack={() => setTab("home")}
+              onOpenCellarConfig={() => { setCellarStatus(null); setFocusedBottleId(null); setCellarView("config"); setTab("cellar") }}
+              onOpenLocations={() => { setCellarStatus(null); setFocusedBottleId(null); setCellarView("locations"); setTab("cellar") }}
+            />
           ) : <ScannerPage onCreated={(id) => { setFocusedBottleId(id); setTab("cellar") }} />}
         </Screen>
         <BottomTabs
           value={tab === "stats" || tab === "advisor" || tab === "profile" ? "home" : tab}
-          onChange={(id) => { setTab(id); if (id !== "cellar") setFocusedBottleId(null) }}
+          onChange={(id) => { setTab(id); setCellarStatus(null); setCellarView(null); if (id !== "cellar") setFocusedBottleId(null) }}
           items={[
             { id: "home", label: "Accueil", icon: <HomeGlyph /> },
             { id: "scanner", label: "Scanner", icon: <ScannerTabGlyph />, cta: true },

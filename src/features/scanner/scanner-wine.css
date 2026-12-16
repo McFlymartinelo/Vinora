@@ -512,3 +512,315 @@
 .vinora-identify__vintage label {
   font-weight: 700;
 }
+
+/* ===== Nouveau Scanner : scène sombre, feuilles, bandeau courses ===== */
+.vinora-scanner__capture {
+  display: grid;
+  gap: var(--aura-space-3);
+}
+
+.vinora-scanner .vinora-scanner__camera-card {
+  position: relative;
+  min-height: min(56vh, 460px);
+  align-content: center;
+  overflow: hidden;
+  border: 0;
+  background: radial-gradient(ellipse at 50% 40%, oklch(30% 0.03 10), oklch(14% 0.02 10) 75%);
+  color: #fff;
+}
+
+.vinora-scanner .vinora-scanner__camera-prompt {
+  position: relative;
+  z-index: 1;
+  padding: var(--aura-space-4);
+}
+
+.vinora-scanner .vinora-scanner__camera-prompt .aura-h3 { color: #fff; }
+.vinora-scanner .vinora-scanner__camera-prompt .aura-muted { color: oklch(85% 0.01 60); }
+
+.vinora-scanner .vinora-scanner__mark {
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+}
+
+.vinora-scanner__viewfinder {
+  position: absolute;
+  inset: 12% 14%;
+  pointer-events: none;
+}
+
+.vinora-scanner__viewfinder i {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border: 3px solid rgb(255 255 255 / 0.85);
+  border-radius: 6px;
+}
+
+.vinora-scanner__viewfinder i:nth-child(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; }
+.vinora-scanner__viewfinder i:nth-child(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; }
+.vinora-scanner__viewfinder i:nth-child(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; }
+.vinora-scanner__viewfinder i:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; }
+
+.vinora-scanner__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--aura-space-2);
+}
+
+.vinora-scanner__facts > div {
+  display: grid;
+  gap: 4px;
+  padding: var(--aura-space-3);
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-r-sm);
+  background: var(--aura-surface);
+}
+
+.vinora-scanner__facts strong {
+  font-family: var(--aura-font-display);
+  font-size: var(--aura-text-h3);
+  font-weight: 680;
+  letter-spacing: -0.02em;
+}
+
+.vinora-scanner__sheet-actions {
+  display: grid;
+  gap: var(--aura-space-2);
+}
+
+.vinora-scanner__options {
+  display: grid;
+  gap: var(--aura-space-2);
+}
+
+.vinora-scanner__options button {
+  display: grid;
+  gap: 2px;
+  padding: var(--aura-space-3);
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-r-md);
+  background: var(--aura-surface);
+  color: var(--aura-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vinora-scanner__options button:disabled { opacity: 0.5; cursor: not-allowed; }
+.vinora-scanner__options strong { font-size: var(--aura-text-body); font-weight: 650; }
+.vinora-scanner__options span { color: var(--aura-ink-3); font-size: var(--aura-text-xs); }
+
+.vinora-shopping__banner {
+  display: flex;
+  align-items: center;
+  gap: var(--aura-space-3);
+}
+
+.vinora-shopping__counter {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: var(--aura-space-2);
+  margin: 0;
+}
+
+.vinora-shopping__counter strong {
+  font-family: var(--aura-font-display);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.vinora-shopping__counter span { color: var(--aura-ink-3); font-size: var(--aura-text-sm); }
+
+.vinora-shopping__actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--aura-space-2);
+  margin-top: var(--aura-space-3);
+}
+
+/* ===== Scanner plein écran : page sombre, caméra qui remplit la hauteur ===== */
+.vinora-screen--scanner {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
+.vinora-scanner {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--aura-space-3);
+  min-height: 0;
+  padding: calc(var(--aura-space-3) + env(safe-area-inset-top)) var(--aura-space-4) calc(96px + env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse at 50% 30%, oklch(27% 0.03 10), oklch(13% 0.02 10) 75%);
+  color: #fff;
+}
+
+.vinora-scanner__heading { gap: var(--aura-space-2); }
+.vinora-scanner__heading .aura-eyebrow { color: oklch(80% 0.02 40); }
+.vinora-scanner__heading h1 { color: #fff; font-size: 22px; }
+
+.vinora-scanner .aura-seg {
+  border-color: transparent;
+  background: rgb(255 255 255 / 0.12);
+}
+
+.vinora-scanner .aura-seg__item { color: oklch(86% 0.01 50); }
+
+.vinora-scanner .aura-seg__item[aria-selected="true"] {
+  background: #fff;
+  color: var(--aura-accent-strong);
+}
+
+.vinora-scanner__capture {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--aura-space-3);
+  min-height: 0;
+}
+
+.vinora-scanner__stage {
+  position: relative;
+  display: grid;
+  flex: 1 1 auto;
+  min-height: 220px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--aura-r-lg);
+  background: rgb(0 0 0 / 0.35);
+}
+
+.vinora-scanner__stage .vinora-scanner__reader {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  border-radius: 0;
+  background: #000;
+}
+
+.vinora-scanner__stage .vinora-scanner__reader video {
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 0;
+  object-fit: cover;
+}
+
+.vinora-scanner__stage .vinora-scanner__reader #qr-shaded-region { display: none; }
+
+.vinora-scanner__viewfinder--live {
+  inset: 22% 10%;
+  z-index: 1;
+}
+
+.vinora-scanner__stage-actions {
+  position: absolute;
+  inset: auto var(--aura-space-3) var(--aura-space-3);
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--aura-space-2);
+}
+
+.vinora-scanner__stage-actions .aura-btn {
+  border-color: rgb(255 255 255 / 0.4);
+  background: rgb(0 0 0 / 0.45);
+  color: #fff;
+}
+
+.vinora-scanner .vinora-scanner__camera-prompt {
+  position: relative;
+  width: 100%;
+  min-height: 100%;
+  align-content: center;
+}
+
+.vinora-scanner__viewfinder { inset: 18% 12%; }
+
+/* Appareil photo bouteille : la vidéo remplit la scène. */
+.vinora-scanner__stage .vinora-capture {
+  position: absolute;
+  inset: 0;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #000;
+}
+
+.vinora-scanner__stage .vinora-capture__stage {
+  position: absolute;
+  inset: 0;
+  border-radius: 0;
+}
+
+.vinora-scanner__stage .vinora-capture__video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.vinora-scanner__stage .vinora-capture > .aura-hint,
+.vinora-scanner__stage .vinora-capture > .aura-error-text {
+  position: absolute;
+  inset-inline: var(--aura-space-3);
+  bottom: 76px;
+  z-index: 2;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: var(--aura-r-sm);
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  text-align: center;
+}
+
+.vinora-scanner__stage .vinora-capture > .aura-btn {
+  position: absolute;
+  inset-inline: var(--aura-space-3);
+  bottom: var(--aura-space-3);
+  z-index: 2;
+}
+
+.vinora-scanner__error {
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: var(--aura-r-sm);
+  background: rgb(0 0 0 / 0.55);
+}
+
+.vinora-scanner__capture > .aura-btn {
+  flex: none;
+  border-color: rgb(255 255 255 / 0.3);
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+}
+
+.vinora-scanner__results {
+  display: grid;
+  flex: none;
+  gap: var(--aura-space-3);
+  max-height: 40%;
+  overflow-y: auto;
+}
+
+.vinora-scanner__results:empty { display: none; }
+
+.vinora-shopping {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.vinora-shopping .vinora-scanner__capture { flex: 1 1 auto; }
+
+.vinora-scanner__results,
+.vinora-shopping__intro {
+  color: var(--aura-ink);
+}

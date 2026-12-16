@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react"
+
+type DetailTab = "summary" | "stock" | "tastings" | "history"
 import { useNotify } from "../../aura/notify/react"
-import { Badge, Button, Card, EmptyState, ListRow, Sheet, Skeleton, Stat } from "../../aura/react"
+import { Badge, Button, Card, EmptyState, Sheet, Skeleton } from "../../aura/react"
 import { BackButton } from "../../BackButton"
+import { BottleTile } from "../../shared/BottleGlyph"
 import { PurchaseFormSheet } from "../purchases/PurchaseFormSheet"
-import { TastingFormSheet } from "../tastings/TastingFormSheet"
+import { TastingFormSheet, ratingWord, type TastingNotes } from "../tastings/TastingFormSheet"
 import { StockOperationSheet } from "../stock/StockOperationSheet"
 import type { BottleFormValue } from "./BottleFormSheet"
 import { announceInventoryChanged } from "../../shared/app-events"
@@ -45,6 +48,7 @@ interface BottleDetail extends BottleFormValue {
     ratingTenths: number | null
     comment: string | null
     pairing: string | null
+    notes: TastingNotes | null
   }>
   movements: Array<{
     id: number
@@ -83,6 +87,8 @@ export function BottleDetailPage({
   const [archiveError, setArchiveError] = useState<string | null>(null)
   const [purchaseOpen, setPurchaseOpen] = useState(false)
   const [tastingOpen, setTastingOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [tab, setTab] = useState<DetailTab>("summary")
   const [stockOperation, setStockOperation] = useState<{
     mode: "transfer" | "adjustment"
     position: BottleDetail["positions"][number]
@@ -162,168 +168,243 @@ export function BottleDetailPage({
     }
   }
 
+  const priced = bottle.purchaseHistory.filter((purchase) => purchase.unitPriceCents != null)
+  const pricedBottles = priced.reduce((total, purchase) => total + purchase.quantityReceived, 0)
+  const averagePriceCents = pricedBottles > 0
+    ? priced.reduce((total, purchase) => total + (purchase.unitPriceCents ?? 0) * purchase.quantityReceived, 0) / pricedBottles
+    : null
+  const rated = bottle.tastingHistory.filter((entry) => entry.ratingTenths != null)
+  const averageRating = rated.length > 0
+    ? rated.reduce((total, entry) => total + (entry.ratingTenths ?? 0), 0) / rated.length
+    : null
+  const lots = bottle.positions.filter((position) => position.quantityAvailable > 0)
+  const gaugeMin = Math.min(bottle.drinkFromYear, currentYear) - 1
+  const gaugeSpan = Math.max(1, Math.max(bottle.drinkToYear, currentYear) + 1 - gaugeMin)
+  const gaugePos = (year: number) => Math.max(0, Math.min(100, ((year - gaugeMin) / gaugeSpan) * 100))
+  const tabs: Array<{ id: DetailTab; label: string; count?: number }> = [
+    { id: "summary", label: "Résumé" },
+    { id: "stock", label: "Stock", count: lots.length },
+    { id: "tastings", label: "Dégustations", count: bottle.tastingHistory.length },
+    { id: "history", label: "Historique" },
+  ]
+  const hasService = bottle.sommelierNote || (bottle.foodPairings && bottle.foodPairings.length > 0)
+
   return (
-    <div className="aura-content vinora-bottle-detail">
-      <BackButton onClick={onBack} />
-      <div className="vinora-bottle-detail__actions">
-        <div className="vinora-bottle-detail__action-group">
-          <Button variant="outline" onClick={() => setPurchaseOpen(true)}>Ajouter un achat</Button>
-          <Button variant="outline" onClick={() => onEdit(bottle)}>Modifier</Button>
-          <Button variant="danger" onClick={() => setArchiveOpen(true)}>Supprimer</Button>
-        </div>
+    <div className="aura-content vinora-bottle-detail vinora-fiche">
+      <div className="vinora-fiche__bar">
+        <BackButton onClick={onBack} />
+        <button type="button" className="vinora-fiche__menu" aria-label="Plus d’actions" onClick={() => setMenuOpen(true)}>⋯</button>
       </div>
-      <header className="vinora-bottle-detail__heading">
-        <p className="aura-eyebrow">FICHE BOUTEILLE</p>
-        <h1 className="aura-h1">{bottle.name}</h1>
-        <p className="aura-muted">
-          {[bottle.domaine, bottle.appellation, bottle.vintageYear ?? "Sans millésime"].filter(Boolean).join(" · ")}
-        </p>
-      </header>
 
-      {bottle.labelAssetId ? (
-        <figure className="vinora-bottle-detail__label">
-          <img src={`/api/media/${bottle.labelAssetId}`} alt={`Étiquette de ${bottle.name}`} loading="lazy" />
-          <figcaption className="aura-hint">Étiquette enregistrée dans votre cave privée.</figcaption>
-        </figure>
-      ) : null}
-
-      <Card variant="hero" className="vinora-bottle-detail__hero">
-        <div className="vinora-bottle-detail__hero-row">
-          <div>
-            <p className="aura-hero__eyebrow">PÉRIODE DE DÉGUSTATION</p>
-            <p className="aura-h2">{bottle.drinkFromYear} — {bottle.drinkToYear}</p>
+      <Card variant="hero" className="vinora-fiche__hero" data-color={bottle.color}>
+        <div className="vinora-fiche__hero-top">
+          <div className="vinora-fiche__hero-main">
+            <span className="vinora-hero-pill" data-tone={status.tone}><i aria-hidden="true" />{status.label.toUpperCase()}</span>
+            <p className="aura-hero__eyebrow">{[bottle.domaine ?? bottle.producer, bottle.vintageYear ?? "Sans millésime"].filter(Boolean).join(" · ").toUpperCase()}</p>
+            <h1 className="vinora-fiche__name">{bottle.name}</h1>
+            <p className="aura-hero__meta">{[bottle.appellation, bottle.region, colorLabel(bottle.color)].filter(Boolean).join(" · ")}</p>
           </div>
-          <Badge tone={status.tone}>{status.label}</Badge>
+          {bottle.labelAssetId ? (
+            <img className="vinora-fiche__label" src={`/api/media/${bottle.labelAssetId}`} alt={`Étiquette de ${bottle.name}`} loading="lazy" />
+          ) : (
+            <BottleTile color={bottle.color} className="vinora-fiche__label vinora-fiche__label--tile" />
+          )}
         </div>
-        <p className="aura-muted">
-          Apogée : {peakStartYear} — {peakEndYear}. {status.description}
-        </p>
-        <p className="aura-muted">Une estimation modifiable ; le statut ne préjuge pas à lui seul de l’état du vin.</p>
-        {bottle.quantityAvailable > 0 ? <Button onClick={() => setTastingOpen(true)}>Déguster une bouteille</Button> : null}
+        <div className="vinora-fiche__gauge">
+          <div className="vinora-fiche__gauge-track" role="img" aria-label={`Fenêtre de garde ${bottle.drinkFromYear} à ${bottle.drinkToYear}, apogée ${peakStartYear} à ${peakEndYear}`}>
+            <i className="vinora-fiche__gauge-window" style={{ left: `${gaugePos(bottle.drinkFromYear)}%`, width: `${Math.max(2, gaugePos(bottle.drinkToYear) - gaugePos(bottle.drinkFromYear))}%` }} />
+            <i className="vinora-fiche__gauge-peak" style={{ left: `${gaugePos(peakStartYear)}%`, width: `${Math.max(2, gaugePos(peakEndYear) - gaugePos(peakStartYear))}%` }} />
+            <b className="vinora-fiche__gauge-now" style={{ left: `${gaugePos(currentYear)}%` }} />
+          </div>
+          <div className="vinora-fiche__gauge-labels"><span>{bottle.drinkFromYear}</span><span>à boire jusqu’en {bottle.drinkToYear}</span></div>
+          <div className="vinora-fiche__gauge-legend">
+            <span><i data-kind="window" />Fenêtre de garde</span>
+            <span><i data-kind="peak" />Apogée {peakStartYear}–{peakEndYear}</span>
+          </div>
+          <p className="aura-hero__meta">{status.description}</p>
+        </div>
       </Card>
 
-      <div className="vinora-dashboard__stats vinora-bottle-detail__stats">
-        <Stat label="En stock" value={bottle.quantityAvailable} hint="bouteilles" />
-        <Stat label="Couleur" value={colorLabel(bottle.color)} />
-        <Stat label="Type" value={typeLabel(bottle.wineType)} />
+      <div className="vinora-fiche__stats">
+        <div><span className="aura-stat__label">En stock</span><strong className="aura-stat__value aura-num">{bottle.quantityAvailable}<small>bt.</small></strong></div>
+        <div><span className="aura-stat__label">Prix moyen</span><strong className="aura-stat__value aura-num">{averagePriceCents == null ? "—" : formatCurrency(Math.round(averagePriceCents))}</strong></div>
+        <div><span className="aura-stat__label">Note moy.</span><strong className="aura-stat__value aura-num">{averageRating == null ? "—" : (averageRating / 10).toFixed(1).replace(".", ",")}{averageRating == null ? null : <small>/10</small>}</strong></div>
       </div>
 
-      <section className="vinora-dashboard__section" aria-labelledby="service-title">
-        <h2 className="aura-h3" id="service-title">Service et préparation</h2>
-        <Card variant="soft">
-          <div className="aura-stack">
-            <ListRow
-              title="Sortie de cave"
-              subtitle={`Cave à ${cellarTempC} °C · service à ${servingTempC} °C`}
-              meta={preparation.shortText}
-            />
-            <p className="aura-muted">{preparation.text}</p>
-            {decantingMinutes > 0 ? <ListRow title="Carafage conseillé" meta={`${decantingMinutes} min`} /> : null}
+      <div className="vinora-cave-chips vinora-fiche__tabs" role="group" aria-label="Sections de la fiche">
+        {tabs.map((item) => (
+          <button type="button" key={item.id} aria-pressed={tab === item.id} onClick={() => setTab(item.id)}>
+            {item.label}{item.count ? <em>{item.count}</em> : null}
+          </button>
+        ))}
+      </div>
+
+      {tab === "summary" ? (
+        <div className="vinora-fiche__pane">
+          <section aria-labelledby="service-title">
+            <h2 className="vinora-fiche__lbl" id="service-title">Service et préparation</h2>
+            <div className="vinora-fiche__service">
+              <div><strong className="aura-num">{servingTempC} °C</strong><small>service</small></div>
+              <div><strong>{preparation.shortText}</strong><small>sortie de cave</small></div>
+              <div><strong className="aura-num">{decantingMinutes > 0 ? `${decantingMinutes} min` : "Non"}</strong><small>carafage</small></div>
+            </div>
+            <p className="aura-muted vinora-fiche__text">Cave à {cellarTempC} °C. {preparation.text}</p>
             {bottle.sommelierNote ? (
-              <p className="aura-muted"><strong>Conseil du sommelier :</strong> {bottle.sommelierNote}</p>
+              <div className="vinora-fiche__note"><span className="aura-eyebrow">CONSEIL DU SOMMELIER</span><p>{bottle.sommelierNote}</p></div>
             ) : null}
-            {bottle.foodPairings && bottle.foodPairings.length > 0 ? (
-              <p className="aura-muted"><strong>Accords mets-vins :</strong> {bottle.foodPairings.join(", ")}</p>
-            ) : null}
-          </div>
-        </Card>
-      </section>
+          </section>
 
-      <section className="vinora-dashboard__section" aria-labelledby="origin-title">
-        <h2 className="aura-h3" id="origin-title">Origine et cépages</h2>
-        <p className="aura-muted">
-          {[
-            bottle.producer ? `Producteur : ${bottle.producer}` : null,
-            bottle.region,
-            bottle.country,
-            bottle.grapes.length ? `Cépages : ${bottle.grapes.map((grape) => grape.name).join(", ")}` : null,
-            bottle.alcoholByVolume != null ? `${bottle.alcoholByVolume} % vol` : null,
-          ].filter(Boolean).join(" · ") || "Aucune précision d’origine renseignée."}
-        </p>
-      </section>
+          {bottle.foodPairings && bottle.foodPairings.length > 0 ? (
+            <section aria-labelledby="pairings-title">
+              <h2 className="vinora-fiche__lbl" id="pairings-title">Accords mets-vins</h2>
+              <ul className="vinora-fiche__chips">{bottle.foodPairings.map((pairing) => <li key={pairing}>{pairing}</li>)}</ul>
+            </section>
+          ) : null}
 
-      {bottle.positions.length > 0 ? (
-        <section className="vinora-dashboard__section" aria-labelledby="positions-title">
-          <h2 className="aura-h3" id="positions-title">Emplacements et lots</h2>
-          <div className="aura-stack">
-            {bottle.positions.map((position) => (
-              <ListRow
-                key={position.id}
-                className="vinora-bottle-detail__position-row"
-                title={position.locationName}
-                subtitle={`Achat du ${formatDate(position.purchasedOn)}${position.unitPriceCents == null ? "" : ` · ${formatCurrency(position.unitPriceCents)}/bt.`}`}
-                meta={`${position.quantityAvailable} bt.`}
-                trailing={position.quantityAvailable > 0 ? (
-                  <div className="vinora-stock-actions">
-                    <Button variant="ghost" size="sm" onClick={() => setStockOperation({ mode: "transfer", position })}>Déplacer</Button>
-                    <Button variant="ghost" size="sm" onClick={() => setStockOperation({ mode: "adjustment", position })}>Corriger</Button>
-                  </div>
-                ) : undefined}
-              />
-            ))}
-          </div>
-        </section>
-      ) : <p className="aura-muted">Aucun achat enregistré pour cette référence.</p>}
+          <section aria-labelledby="origin-title">
+            <h2 className="vinora-fiche__lbl" id="origin-title">Origine et cépages</h2>
+            {[bottle.producer, bottle.region, bottle.country, bottle.grapes.length, bottle.alcoholByVolume].some((value) => value != null && value !== 0 && value !== "") ? (
+              <dl className="vinora-fiche__kv">
+                {bottle.producer ? <><dt>Producteur</dt><dd>{bottle.producer}</dd></> : null}
+                {bottle.region || bottle.country ? <><dt>Région</dt><dd>{[bottle.region, bottle.country].filter(Boolean).join(", ")}</dd></> : null}
+                {bottle.grapes.length > 0 ? <><dt>Cépages</dt><dd>{bottle.grapes.map((grape) => grape.name).join(", ")}</dd></> : null}
+                {bottle.alcoholByVolume != null ? <><dt>Alcool</dt><dd>{bottle.alcoholByVolume} % vol</dd></> : null}
+                <dt>Type</dt><dd>{typeLabel(bottle.wineType)}</dd>
+              </dl>
+            ) : <p className="aura-muted">Aucune précision d’origine renseignée.</p>}
+          </section>
 
-      <section className="vinora-dashboard__section" aria-labelledby="purchase-history-title">
-        <h2 className="aura-h3" id="purchase-history-title">Historique des achats</h2>
-        {bottle.purchaseHistory.length > 0 ? (
-          <div className="aura-stack">
-            {bottle.purchaseHistory.map((purchase) => (
-              <ListRow
-                key={purchase.id}
-                title={`Achat du ${formatDate(purchase.purchasedOn)}`}
-                subtitle={purchase.supplier ?? "Fournisseur non renseigné"}
-                meta={`${purchase.quantityReceived} achetée${purchase.quantityReceived > 1 ? "s" : ""} · ${purchase.quantityAvailable} restante${purchase.quantityAvailable > 1 ? "s" : ""}`}
-                trailing={purchase.unitPriceCents == null ? undefined : formatCurrency(purchase.unitPriceCents)}
-              />
-            ))}
-          </div>
-        ) : <p className="aura-muted">Les achats associés apparaîtront ici.</p>}
-      </section>
+          <section aria-labelledby="notes-title">
+            <h2 className="vinora-fiche__lbl" id="notes-title">Notes personnelles</h2>
+            <p className="aura-muted">{bottle.personalNotes || "Aucune note personnelle pour le moment."}</p>
+            {bottle.barcodeEan ? <p className="aura-small">EAN · <span className="aura-num">{bottle.barcodeEan}</span></p> : null}
+          </section>
 
-      <section className="vinora-dashboard__section" aria-labelledby="tasting-history-title">
-        <h2 className="aura-h3" id="tasting-history-title">Dégustations</h2>
-        {bottle.tastingHistory.length > 0 ? (
-          <div className="aura-stack">
-            {bottle.tastingHistory.map((tasting) => (
-              <ListRow
-                key={tasting.id}
-                title={formatDate(tasting.tastedAt)}
-                subtitle={[tasting.pairing, tasting.comment].filter(Boolean).join(" · ") || "Sans commentaire"}
-                meta={tasting.ratingTenths == null ? undefined : `${(tasting.ratingTenths / 10).toFixed(1)}/10`}
-                trailing={`${tasting.quantityConsumed} bt.`}
-              />
-            ))}
-          </div>
-        ) : <p className="aura-muted">Aucune dégustation enregistrée.</p>}
-      </section>
-
-      <section className="vinora-dashboard__section" aria-labelledby="movements-title">
-        <h2 className="aura-h3" id="movements-title">Mouvements de stock</h2>
-        {bottle.movements.length > 0 ? (
-          <div className="aura-stack">
-            {bottle.movements.map((movement) => (
-              <ListRow
-                key={movement.id}
-                title={movement.reason ?? movementLabel(movement.type)}
-                subtitle={`${movement.locationName} · ${formatDate(movement.createdAt)}`}
-                meta={`${movement.quantityDelta > 0 ? "+" : ""}${movement.quantityDelta} bt.`}
-              />
-            ))}
-          </div>
-        ) : <p className="aura-muted">Aucun mouvement enregistré.</p>}
-      </section>
-
-      <section className="vinora-dashboard__section" aria-labelledby="notes-title">
-        <h2 className="aura-h3" id="notes-title">Notes personnelles</h2>
-        <p className="aura-muted">{bottle.personalNotes || "Aucune note personnelle pour le moment."}</p>
-        {bottle.barcodeEan ? <p className="aura-small">EAN · <span className="aura-num">{bottle.barcodeEan}</span></p> : null}
-      </section>
-
-      {bottle.quantityAvailable === 0 ? (
-        <p className="aura-hint">Référence épuisée : sa fiche et son historique sont conservés.</p>
+          <p className="aura-hint">{hasService ? "" : "Aucun conseil de service enregistré. "}La fenêtre de garde est une estimation modifiable ; elle ne préjuge pas à elle seule de l’état du vin.</p>
+          {bottle.quantityAvailable === 0 ? <p className="aura-hint">Référence épuisée : sa fiche et son historique sont conservés.</p> : null}
+        </div>
       ) : null}
+
+      {tab === "stock" ? (
+        <div className="vinora-fiche__pane">
+          <section aria-labelledby="positions-title">
+            <h2 className="vinora-fiche__lbl" id="positions-title">Emplacements et lots</h2>
+            {bottle.positions.length > 0 ? (
+              <div className="vinora-fiche__lots">
+                {bottle.positions.map((position) => (
+                  <article className="vinora-fiche__lot" key={position.id}>
+                    <div className="vinora-fiche__lot-top">
+                      <div>
+                        <strong>{position.locationName}</strong>
+                        <small>Achat du {formatDate(position.purchasedOn)}{position.unitPriceCents == null ? "" : ` · ${formatCurrency(position.unitPriceCents)}/bt.`}</small>
+                      </div>
+                      <span className="vinora-fiche__lot-qty aura-num">{position.quantityAvailable}<small>bt.</small></span>
+                    </div>
+                    {position.quantityAvailable > 0 ? (
+                      <div className="vinora-fiche__lot-actions">
+                        <Button variant="outline" size="sm" block onClick={() => setStockOperation({ mode: "transfer", position })}>Déplacer</Button>
+                        <Button variant="outline" size="sm" block onClick={() => setStockOperation({ mode: "adjustment", position })}>Corriger</Button>
+                      </div>
+                    ) : null}
+                  </article>
+                ))}
+              </div>
+            ) : <p className="aura-muted">Aucun achat enregistré pour cette référence.</p>}
+            <Button variant="outline" block onClick={() => setPurchaseOpen(true)}>+ Ajouter un achat</Button>
+          </section>
+
+          <section aria-labelledby="purchase-history-title">
+            <h2 className="vinora-fiche__lbl" id="purchase-history-title">Historique des achats</h2>
+            {bottle.purchaseHistory.length > 0 ? (
+              <ul className="vinora-fiche__rows">
+                {bottle.purchaseHistory.map((purchase) => (
+                  <li key={purchase.id}>
+                    <div><span>Achat du {formatDate(purchase.purchasedOn)}</span><small>{purchase.supplier ?? "Fournisseur non renseigné"}</small></div>
+                    <div className="vinora-fiche__rows-right">
+                      <span>{purchase.quantityReceived} achetée{purchase.quantityReceived > 1 ? "s" : ""}</span>
+                      <small>{purchase.unitPriceCents == null ? `${purchase.quantityAvailable} restante${purchase.quantityAvailable > 1 ? "s" : ""}` : `${formatCurrency(purchase.unitPriceCents)} · ${purchase.quantityAvailable} restante${purchase.quantityAvailable > 1 ? "s" : ""}`}</small>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="aura-muted">Les achats associés apparaîtront ici.</p>}
+          </section>
+        </div>
+      ) : null}
+
+      {tab === "tastings" ? (
+        <div className="vinora-fiche__pane">
+          {bottle.tastingHistory.length > 0 ? (
+            <>
+              <TastingAverage history={bottle.tastingHistory} />
+              <div className="vinora-tasting-list">
+                {bottle.tastingHistory.map((tasting) => {
+                  const tags = tasting.notes ? [...tasting.notes.nose, ...tasting.notes.palate, ...tasting.notes.finish] : []
+                  return (
+                    <article className="vinora-tasting-card" key={tasting.id}>
+                      <div className="vinora-tasting-card__head">
+                        <span className="aura-muted">{formatDate(tasting.tastedAt)} · {tasting.quantityConsumed} bt.</span>
+                        {tasting.ratingTenths == null ? null : (
+                          <strong className="vinora-tasting-card__score aura-num" data-level={tasting.ratingTenths >= 75 ? "high" : "mid"}>
+                            {(tasting.ratingTenths / 10).toFixed(1).replace(".", ",")}
+                          </strong>
+                        )}
+                      </div>
+                      {tags.length > 0 ? (
+                        <ul className="vinora-tasting-card__tags">{tags.map((tag) => <li key={tag}>{tag}</li>)}</ul>
+                      ) : null}
+                      {tasting.comment ? <p>{tasting.comment}</p> : null}
+                      {tasting.pairing ? <p className="aura-muted">Avec : {tasting.pairing}</p> : null}
+                    </article>
+                  )
+                })}
+              </div>
+            </>
+          ) : <p className="aura-muted">Aucune dégustation enregistrée.</p>}
+        </div>
+      ) : null}
+
+      {tab === "history" ? (
+        <div className="vinora-fiche__pane">
+          <section aria-labelledby="movements-title">
+            <h2 className="vinora-fiche__lbl" id="movements-title">Mouvements de stock</h2>
+            {bottle.movements.length > 0 ? (
+              <ul className="vinora-fiche__rows">
+                {bottle.movements.map((movement) => (
+                  <li key={movement.id}>
+                    <div><span>{movement.reason ?? movementLabel(movement.type)}</span><small>{movement.locationName} · {formatDate(movement.createdAt)}</small></div>
+                    <div className="vinora-fiche__rows-right">
+                      <span className={movement.quantityDelta > 0 ? "vinora-fiche__plus" : "vinora-fiche__minus"}>{movement.quantityDelta > 0 ? "+ " : "− "}{Math.abs(movement.quantityDelta)} bt.</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="aura-muted">Aucun mouvement enregistré.</p>}
+          </section>
+        </div>
+      ) : null}
+
+      <div className="vinora-fiche__cta">
+        <Button variant="outline" aria-label="Ajouter un achat" onClick={() => setPurchaseOpen(true)}>+</Button>
+        {bottle.quantityAvailable > 0 ? (
+          <Button block onClick={() => setTastingOpen(true)}>Déguster une bouteille</Button>
+        ) : (
+          <Button block variant="outline" onClick={() => setPurchaseOpen(true)}>Ajouter un achat</Button>
+        )}
+      </div>
+
+      <Sheet
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        title={bottle.name}
+        className="vinora-form-sheet"
+      >
+        <div className="vinora-cave-actions">
+          <Button variant="outline" onClick={() => { setMenuOpen(false); onEdit(bottle) }}>Modifier la fiche</Button>
+          <Button variant="outline" onClick={() => { setMenuOpen(false); setPurchaseOpen(true) }}>Ajouter un achat</Button>
+          <Button variant="danger" onClick={() => { setMenuOpen(false); setArchiveOpen(true) }}>Supprimer la référence</Button>
+        </div>
+      </Sheet>
 
       <Sheet
         open={archiveOpen}
@@ -395,4 +476,30 @@ function formatCurrency(cents: number) {
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value))
+}
+
+function TastingAverage({ history }: { history: Array<{ ratingTenths: number | null }> }) {
+  const rated = history.filter((entry): entry is { ratingTenths: number } => entry.ratingTenths != null)
+  if (rated.length === 0) return null
+  const average = rated.reduce((total, entry) => total + entry.ratingTenths, 0) / rated.length
+  const buckets = [
+    { label: "9–10", count: rated.filter((entry) => entry.ratingTenths >= 90).length },
+    { label: "7–8,9", count: rated.filter((entry) => entry.ratingTenths >= 70 && entry.ratingTenths < 90).length },
+    { label: "< 7", count: rated.filter((entry) => entry.ratingTenths < 70).length },
+  ]
+  return (
+    <div className="vinora-tasting-average">
+      <p className="vinora-tasting-average__num aura-num">{(average / 10).toFixed(1).replace(".", ",")}<small>/10</small></p>
+      <div>
+        <p className="vinora-tasting-average__text">{ratingWord(Math.round(average))} · {rated.length} note{rated.length === 1 ? "" : "s"}</p>
+        {buckets.map((bucket) => (
+          <div className="vinora-tasting-average__row" key={bucket.label}>
+            <span>{bucket.label}</span>
+            <i style={{ ["--w" as string]: `${(bucket.count / rated.length) * 100}%` }} />
+            <span>{bucket.count}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
 }

@@ -50,6 +50,9 @@ export const openapiDocument = {
       ], responses: { "200": { description: "Page de références" } } },
       post: { summary: "Créer une référence (+ achat initial optionnel). Idempotency-Key optionnel pour la file hors-ligne du mode courses", parameters: [{ name: "Idempotency-Key", in: "header", required: false, schema: { type: "string", minLength: 16, maxLength: 128 } }], responses: { "200": { description: "Référence déjà créée (relecture de la clé)" }, "201": { description: "Référence créée" }, "409": { description: "Clé réutilisée avec une requête différente" } } },
     },
+    "/bottles-summary": {
+      get: { summary: "Totaux de la cave (bouteilles, références, répartition par couleur et par garde)", responses: { "200": { description: "Résumé" } } },
+    },
     "/bottles/by-ean/{ean}": {
       get: { summary: "Vérifier si un EAN est déjà référencé dans la cave (mode courses)", responses: { "200": { description: "Référence existante ou non" }, "400": { description: "EAN invalide" } } },
     },
@@ -104,6 +107,13 @@ export const openapiDocument = {
     "/settings": {
       get: { summary: "Paramètres de la cave (température de cave, marge avant fin de garde, fuseau)", responses: { "200": { description: "Paramètres" } } },
       put: { summary: "Mettre à jour les paramètres de la cave", responses: { "200": { description: "Paramètres mis à jour" } } },
+    },
+    "/cellar-config": {
+      get: { summary: "Configuration de la cave (type, capacité, étagères, affectations)", responses: { "200": { description: "Configuration" } } },
+      put: { summary: "Mettre à jour la configuration de la cave", responses: { "200": { description: "Configuration mise à jour" }, "400": { description: "Données invalides" } } },
+    },
+    "/cellar-stock": {
+      get: { summary: "Bouteilles réellement en stock, regroupées par couleur", responses: { "200": { description: "Stock par couleur" } } },
     },
     "/media": { post: { summary: "Upload d’étiquette (image réelle, ré-encodée, privée)", responses: { "201": { description: "Ressource créée" } } } },
     "/media/{id}": { get: { summary: "Lire une étiquette privée", responses: { "200": { description: "image/webp" }, "404": { description: "Introuvable" } } } },

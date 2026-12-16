@@ -60,6 +60,7 @@ export function ShoppingSession({
   const toSend = scans.filter((scan) => scan.status === "pending" || scan.status === "error").length
   const [draft, setDraft] = useState<ShoppingScan | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [listOpen, setListOpen] = useState(false)
 
   useEffect(() => {
     setDraft(editing ? { ...editing } : null)
@@ -104,22 +105,13 @@ export function ShoppingSession({
   return (
     <div className="vinora-shopping">
       <Card variant="soft" className="vinora-shopping__intro">
-        <div className="vinora-scanner__result-heading">
-          <h2 className="aura-h3">Mode courses</h2>
+        <div className="vinora-shopping__banner">
+          <p className="vinora-shopping__counter aura-num">
+            <strong>{counts.bottles}</strong>
+            <span>bouteille{counts.bottles === 1 ? "" : "s"} scannée{counts.bottles === 1 ? "" : "s"}</span>
+          </p>
           <Badge tone={online ? "success" : "warn"}>{online ? "En ligne" : "Hors-ligne"}</Badge>
-        </div>
-        <p className="aura-muted">
-          Garde la caméra ouverte et scanne chaque bouteille : la lecture continue. Tu peux aussi
-          photographier la bouteille entière : si elle est déjà en cave, elle est reconnue ; sinon
-          l’étiquette est lue et le nom reste corrigeable. Les fiches s’empilent ici et ne sont
-          envoyées que quand tu choisis d’enregistrer. Aucun stock n’est créé, seulement la
-          référence du vin.
-        </p>
-        <div className="vinora-shopping__stats">
-          <span>{counts.bottles} bouteille{counts.bottles === 1 ? "" : "s"} vue{counts.bottles === 1 ? "" : "s"}</span>
-          <span>{counts.pending} référence{counts.pending === 1 ? "" : "s"} en attente</span>
-          {counts.done > 0 ? <span>{counts.done} enregistrée{counts.done === 1 ? "" : "s"}</span> : null}
-          {counts.existing > 0 ? <span>{counts.existing} déjà en cave</span> : null}
+          <Button size="sm" variant="outline" onClick={() => setListOpen(true)}>Voir la liste</Button>
         </div>
         {!online ? (
           <p className="aura-hint" role="status">
@@ -131,11 +123,21 @@ export function ShoppingSession({
 
       {camera}
 
-      <Card variant="flat" className="vinora-shopping__list">
-        <div className="vinora-scanner__result-heading">
-          <h2 className="aura-h3">Bouteilles scannées</h2>
-          {scans.length > 0 ? <Badge tone="neutral">{scans.length} référence{scans.length === 1 ? "" : "s"}</Badge> : null}
-        </div>
+      <Sheet
+        open={listOpen && draft == null}
+        onClose={() => setListOpen(false)}
+        title="Session courses"
+        description={`${scans.length} référence${scans.length === 1 ? "" : "s"} · ${counts.pending} en attente${counts.done > 0 ? ` · ${counts.done} enregistrée${counts.done === 1 ? "" : "s"}` : ""}${counts.existing > 0 ? ` · ${counts.existing} déjà en cave` : ""}`}
+        className="vinora-form-sheet"
+        footer={(
+          <>
+            <Button variant="ghost" onClick={() => setListOpen(false)}>Continuer à scanner</Button>
+            <Button onClick={onSync} loading={syncing} disabled={toSend === 0 || !online}>
+              Enregistrer {toSend}
+            </Button>
+          </>
+        )}
+      >
         {scans.length === 0 ? (
           <EmptyState
             title="Aucune bouteille pour l’instant"
@@ -178,19 +180,13 @@ export function ShoppingSession({
             })}
           </ul>
         )}
-      </Card>
-
-      <div className="vinora-shopping__actions">
-        <Button block onClick={onSync} loading={syncing} disabled={toSend === 0 || !online}>
-          Enregistrer {toSend} référence{toSend === 1 ? "" : "s"} dans ma cave
-        </Button>
         <div className="vinora-shopping__actions-row">
           <Button size="sm" variant="ghost" onClick={onClearDone} disabled={counts.done === 0}>
             Retirer les enregistrées
           </Button>
-          <Button size="sm" variant="outline" onClick={onExit}>Terminer la session</Button>
+          <Button size="sm" variant="outline" onClick={() => { setListOpen(false); onExit() }}>Terminer la session</Button>
         </div>
-      </div>
+      </Sheet>
 
       <Sheet
         open={draft != null}

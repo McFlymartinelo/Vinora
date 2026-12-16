@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f6f2e9">
+<title>VINORA — Maquette : Profil (nouvel affichage)</title>
+<style>
+:root{--bg:#f6f2e9;--paper:#fffdf8;--ink:#302725;--muted:#817873;--line:#e9e1d6;--wine:#6E2337;--dark:#4a1d2b;--ok:#667653;--warn:#bd9452;--bad:#a8402f;--sans:Inter,'Segoe UI',Arial,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;background:#e6dfd3}body{color:var(--ink);font:15px/1.5 var(--sans)}button,input{font:inherit;color:inherit}button{cursor:pointer}
+.phone{position:relative;max-width:430px;height:100vh;min-height:700px;margin:auto;background:var(--bg);box-shadow:0 0 0 1px #0000000d,0 20px 60px #0002;overflow:hidden;display:flex;flex-direction:column}
+.demo{position:fixed;left:12px;top:12px;font-size:10px;letter-spacing:.12em;color:#6b625c;border:1px dashed #b9ab98;border-radius:6px;padding:5px 8px;background:#f6f2e9;z-index:99}
+@media(max-width:430px){.demo{display:none}.phone{height:100dvh}}
+.scroll{flex:1;overflow-y:auto;padding:0 14px 90px}
+.bar{position:sticky;top:0;z-index:20;margin:0 -14px;padding:10px 14px;background:#f6f2e9ee;backdrop-filter:blur(12px);display:flex;align-items:center;gap:10px}
+.round{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--paper);font-size:18px;display:grid;place-items:center}
+.bar b{font-size:16px;letter-spacing:-.02em}
+
+/* identité */
+.id{display:grid;justify-items:center;text-align:center;padding:10px 0 4px}
+.avatar{width:92px;height:92px;border-radius:50%;background:linear-gradient(145deg,#8a3049,#3a1722);color:#fff;display:grid;place-items:center;font:700 32px var(--sans);letter-spacing:-.02em;box-shadow:0 10px 24px #4a1d2b44;position:relative}
+.avatar button{position:absolute;right:-2px;bottom:-2px;width:32px;height:32px;border-radius:50%;border:3px solid var(--bg);background:var(--paper);color:var(--wine);font-size:13px}
+.id h1{font:700 24px/1.2 var(--sans);letter-spacing:-.03em;margin:14px 0 2px}
+.id .mail{color:var(--muted);font-size:13px}
+.pills{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.pill{display:inline-flex;gap:5px;align-items:center;font-size:11.5px;font-weight:700;border-radius:999px;padding:3px 11px;background:#e9eede;color:var(--ok)}
+.pill.n{background:#ece4d8;color:var(--muted)}
+
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.stat{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:center}
+.stat strong{display:block;font:700 24px/1.1 var(--sans);letter-spacing:-.03em}
+.stat span{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+
+.lbl{font-size:11px;letter-spacing:.12em;color:var(--muted);font-weight:700;margin:22px 0 8px;text-transform:uppercase}
+.group{background:var(--paper);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.item{display:grid;grid-template-columns:38px 1fr auto;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:12px 14px}
+.item:first-child{border-top:0}.item:active{background:#f6efe5}
+.ic{width:38px;height:38px;border-radius:11px;background:#f1e8dd;color:var(--wine);display:grid;place-items:center;font-size:17px}
+.item strong{display:block;font-size:14.5px;font-weight:600;line-height:1.3}
+.item small{color:var(--muted);font-size:12.5px;display:block;line-height:1.3}
+.val{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;white-space:nowrap}
+.val b{color:var(--ink);font-weight:600}
+.chev{color:#b9ab98}
+.on-pill{font-size:11px;font-weight:700;color:var(--ok);background:#e9eede;border-radius:999px;padding:2px 9px}
+.off-pill{font-size:11px;font-weight:700;color:var(--warn);background:#f6efe1;border-radius:999px;padding:2px 9px}
+
+.install{margin-top:22px;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;background:var(--dark);color:#fff;border-radius:18px;padding:14px}
+.install .ic{background:#ffffff1f;color:#fff}
+.install strong{display:block;font-size:14px}.install small{color:#e0c6b9;font-size:12px;line-height:1.3;display:block}
+.install button{border:0;background:#fff;color:var(--wine);font-weight:700;border-radius:10px;padding:9px 14px;font-size:13px}
+
+.logout{display:block;margin:26px auto 4px;border:0;background:none;color:var(--bad);font-weight:600;font-size:14px;padding:10px 16px}
+.ver{text-align:center;color:#a99d94;font-size:11px;margin:0}
+
+/* feuille */
+.scrim{position:absolute;inset:0;background:#0009;z-index:50;opacity:0;pointer-events:none;transition:.25s}.scrim.show{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:51;background:var(--bg);border-radius:22px 22px 0 0;padding:10px 18px 22px;transform:translateY(105%);visibility:hidden;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s .3s;max-height:88%;overflow:auto}
+.sheet.show{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s}
+.grab{width:42px;height:4px;border-radius:4px;background:#d6cbbd;margin:0 auto 14px}
+.sheet h2{font:700 20px var(--sans);letter-spacing:-.02em;margin:0 0 2px}.sheet .sub{color:var(--muted);font-size:13px;margin:0 0 14px}
+.field{width:100%;height:48px;border:1px solid var(--line);background:var(--paper);border-radius:12px;padding:0 14px;margin-bottom:10px}
+.field:focus{outline:0;border-color:var(--wine);box-shadow:0 0 0 3px #6e233718}
+.flab{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:2px 0 6px}
+.btn{width:100%;height:50px;border-radius:14px;border:1px solid var(--line);background:var(--paper);font-weight:700;margin-top:6px}
+.btn.primary{background:var(--wine);border-color:var(--wine);color:#fff}.btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+.stepper{display:flex;align-items:center;justify-content:center;gap:22px;margin:8px 0 12px}
+.stepper button{width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:var(--paper);font-size:24px}
+.stepper b{font:700 44px var(--sans);letter-spacing:-.04em;min-width:96px;text-align:center}.stepper b small{font:450 18px var(--sans);color:var(--muted)}
+.hint{color:var(--muted);font-size:12.5px;margin:0 0 6px}
+.toast{position:absolute;left:50%;bottom:92px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:12px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:70;white-space:nowrap}.toast.show{opacity:1;transform:translateX(-50%)}
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:70px;background:#fffdf8f2;backdrop-filter:blur(12px);border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr 1fr;z-index:40;padding-bottom:6px}
+.tabbar button{border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;color:var(--muted);font-weight:600}
+.tabbar .ti{font-size:21px;line-height:1}.tabbar button.on{color:var(--wine)}
+.tabbar button.cta2 .ti{width:46px;height:46px;border-radius:50%;background:var(--wine);color:#fff;display:grid;place-items:center;margin-top:-22px;box-shadow:0 6px 16px #6e237755;font-size:20px;border:4px solid var(--bg)}
+</style></head>
+<body>
+<div class="demo">MAQUETTE · AUCUN CODE</div>
+<div class="phone">
+  <div class="scroll">
+    <div class="bar"><button class="round" onclick="toast('Reviendrait à l’accueil')">‹</button><b>Mon profil</b></div>
+
+    <section class="id">
+      <div class="avatar">AM<button aria-label="Modifier" onclick="openSheet('name')">✎</button></div>
+      <h1>Alexandre M.</h1>
+      <div class="mail">alex@exemple.fr</div>
+      <div class="pills"><span class="pill">✓ Email vérifié</span><span class="pill n">Membre depuis mars 2026</span></div>
+    </section>
+
+    <section class="stats">
+      <div class="stat"><strong>38</strong><span>Bouteilles</span></div>
+      <div class="stat"><strong>12</strong><span>Dégustations</span></div>
+      <div class="stat"><strong>8,4</strong><span>Note moy.</span></div>
+    </section>
+
+    <p class="lbl">Ma cave</p>
+    <div class="group">
+      <button class="item" onclick="toast('Ouvrirait « Configurer ma cave »')"><span class="ic">⚙</span><span><strong>Configurer ma cave</strong><small>Type, étagères, capacité</small></span><span class="val"><b>Classique</b><span class="chev">›</span></span></button>
+      <button class="item" onclick="openSheet('temp')"><span class="ic">❄</span><span><strong>Température de la cave</strong><small>Sert au temps de sortie et à la garde</small></span><span class="val"><b id="tempVal">12 °C</b><span class="chev">›</span></span></button>
+      <button class="item" onclick="toast('Ouvrirait la gestion des emplacements')"><span class="ic">⌖</span><span><strong>Emplacements</strong><small>Où est rangée chaque bouteille</small></span><span class="val"><b>4</b><span class="chev">›</span></span></button>
+    </div>
+
+    <p class="lbl">Compte</p>
+    <div class="group">
+      <button class="item" onclick="openSheet('name')"><span class="ic">☺</span><span><strong>Nom affiché</strong><small>Personnalise ton accueil</small></span><span class="val"><b id="nameVal">Alexandre M.</b><span class="chev">›</span></span></button>
+      <button class="item" onclick="openSheet('pwd')"><span class="ic">🔒</span><span><strong>Mot de passe</strong><small>Modifié il y a 2 mois</small></span><span class="val"><span class="chev">›</span></span></button>
+      <button class="item" onclick="toggleNotif()"><span class="ic">🔔</span><span><strong>Notifications</strong><small>Rappels « à boire bientôt »</small></span><span class="val"><span class="on-pill" id="notif">Activées</span><span class="chev">›</span></span></button>
+    </div>
+
+    <section class="install">
+      <span class="ic">⇩</span>
+      <span><strong>Emporte VINORA avec toi</strong><small>Ajoute l'appli à ton écran d'accueil. Sur iPhone : Partager → Ajouter à l'écran d'accueil.</small></span>
+      <button onclick="toast('Lancerait l’installation')">Installer</button>
+    </section>
+
+    <button class="logout" onclick="openSheet('out')">Se déconnecter</button>
+    <p class="ver">VINORA · Votre cave, au bon moment.</p>
+  </div>
+
+  <nav class="tabbar">
+    <button class="on"><span class="ti">⌂</span>Accueil</button>
+    <button class="cta2" onclick="toast('Ouvrirait le scanner')"><span class="ti">◎</span>Scanner</button>
+    <button onclick="toast('Irait à Ma cave')"><span class="ti">▥</span>Ma cave</button>
+  </nav>
+
+  <div class="scrim" id="scrim" onclick="closeSheets()"></div>
+
+  <section class="sheet" id="sheet-name"><div class="grab"></div>
+    <h2>Nom affiché</h2><p class="sub">Personnalise ton accueil et tes dégustations.</p>
+    <label class="flab" for="nameIn">Nom</label><input class="field" id="nameIn" value="Alexandre M." maxlength="50">
+    <button class="btn primary" onclick="saveName()">Enregistrer</button></section>
+
+  <section class="sheet" id="sheet-temp"><div class="grab"></div>
+    <h2>Température de la cave</h2><p class="sub">Entre 4 et 24 °C.</p>
+    <div class="stepper"><button onclick="tempStep(-1)">−</button><b><span id="tempNum">12</span><small> °C</small></b><button onclick="tempStep(1)">+</button></div>
+    <p class="hint">12 °C en cave traditionnelle, 10 °C en cave réglée. Une cave à 10 °C ou moins prolonge d'un an les vins de garde.</p>
+    <button class="btn primary" onclick="saveTemp()">Enregistrer</button></section>
+
+  <section class="sheet" id="sheet-pwd"><div class="grab"></div>
+    <h2>Changer le mot de passe</h2><p class="sub">Le changement prend effet tout de suite.</p>
+    <label class="flab">Mot de passe actuel</label><input class="field" type="password">
+    <label class="flab">Nouveau mot de passe</label><input class="field" type="password" placeholder="8 caractères minimum">
+    <label class="flab">Confirmer</label><input class="field" type="password">
+    <button class="btn primary" onclick="closeSheets();toast('Mot de passe mis à jour')">Mettre à jour</button></section>
+
+  <section class="sheet" id="sheet-out"><div class="grab"></div>
+    <h2>Se déconnecter ?</h2><p class="sub">Tu quittes ce compte. Une autre personne pourra se connecter avec le sien : ses bouteilles restent séparées des tiennes.</p>
+    <button class="btn danger" onclick="closeSheets();toast('Te déconnecterait')">Se déconnecter</button>
+    <button class="btn" onclick="closeSheets()">Annuler</button></section>
+  <div class="toast" id="toast"></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);let temp=12,notif=true;
+function openSheet(n){closeSheets(true);$('#scrim').classList.add('show');$('#sheet-'+n).classList.add('show')}
+function closeSheets(k){document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('show'));if(!k)$('#scrim').classList.remove('show')}
+function saveName(){const v=$('#nameIn').value.trim();if(!v)return toast('Le nom ne peut pas être vide');$('#nameVal').textContent=v;document.querySelector('.id h1').textContent=v;closeSheets();toast('Nom affiché mis à jour')}
+function tempStep(d){temp=Math.max(4,Math.min(24,temp+d));$('#tempNum').textContent=temp}
+function saveTemp(){$('#tempVal').textContent=temp+' °C';closeSheets();toast('Température de la cave mise à jour')}
+function toggleNotif(){notif=!notif;const n=$('#notif');n.textContent=notif?'Activées':'Désactivées';n.className=notif?'on-pill':'off-pill';toast(notif?'Notifications activées':'Notifications désactivées')}
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),1800)}
+</script>
+</body></html>

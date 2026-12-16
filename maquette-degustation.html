@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f6f2e9">
+<title>VINORA — Maquette : Dégustation et notes</title>
+<style>
+:root{--bg:#f6f2e9;--paper:#fffdf8;--ink:#302725;--muted:#817873;--line:#e9e1d6;--wine:#6E2337;--dark:#4a1d2b;--ok:#667653;--warn:#bd9452;--gold:#d9a441;--sans:Inter,'Segoe UI',Arial,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;background:#e6dfd3}body{color:var(--ink);font:15px/1.5 var(--sans)}button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+.phone{position:relative;max-width:430px;height:100vh;min-height:680px;margin:auto;background:var(--bg);box-shadow:0 0 0 1px #0000000d,0 20px 60px #0002;overflow:hidden;display:flex;flex-direction:column}
+.demo{position:fixed;left:12px;top:12px;font-size:10px;letter-spacing:.12em;color:#6b625c;border:1px dashed #b9ab98;border-radius:6px;padding:5px 8px;background:#f6f2e9;z-index:99}
+@media(max-width:430px){.demo{display:none}.phone{height:100dvh}}
+.top{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.back{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--paper);font-size:18px}
+.top b{font-size:16px;letter-spacing:-.02em}.top small{display:block;color:var(--muted);font-size:12px;line-height:1.2}
+.scroll{flex:1;overflow-y:auto;padding:14px 14px 20px}
+.tabs{display:flex;background:#ece4d8;border-radius:12px;padding:3px;margin:10px 14px 0}
+.tabs button{flex:1;border:0;background:transparent;border-radius:9px;height:36px;font-size:13px;font-weight:600;color:var(--muted)}
+.tabs button.on{background:var(--paper);color:var(--wine);box-shadow:0 1px 3px #0002}
+.screen{display:none;flex:1;min-height:0;flex-direction:column}.screen.on{display:flex}
+
+/* bouteille */
+.wine{display:flex;align-items:center;gap:12px;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:12px;position:relative;overflow:hidden}
+.wine::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#D8C48C}
+.wine svg{width:30px;height:54px;margin-left:6px}
+.wine strong{display:block;font-size:15px;line-height:1.25}.wine small{color:var(--muted);font-size:12px}
+.lbl{display:block;font-size:11px;letter-spacing:.1em;color:var(--muted);font-weight:700;margin:20px 0 8px;text-transform:uppercase}
+
+/* note */
+.score{background:var(--dark);color:#fff;border-radius:20px;padding:18px 18px 14px;text-align:center}
+.score .num{font:700 52px/1 var(--sans);letter-spacing:-.05em}.score .num small{font:450 18px var(--sans);letter-spacing:0;color:#d9b9a9}
+.score .word{font-size:13px;color:#f1c15a;font-weight:600;margin-top:2px;min-height:20px}
+.stars{display:flex;justify-content:center;gap:6px;margin:12px 0 4px}
+.stars button{border:0;background:none;font-size:30px;line-height:1;color:#ffffff30;padding:0;transition:.12s}
+.stars button.on{color:var(--gold)}.stars button:active{transform:scale(1.2)}
+input[type=range]{width:100%;accent-color:#f1c15a;margin:10px 0 0}
+.ticks{display:flex;justify-content:space-between;font-size:10.5px;color:#d9b9a9}
+.fine{display:flex;justify-content:center;gap:10px;margin-top:8px}
+.fine button{border:1px solid #ffffff30;background:#ffffff14;color:#fff;border-radius:999px;padding:4px 12px;font-size:12px}
+
+/* notes */
+.seg{display:flex;gap:8px}
+.seg button{flex:1;border:1px solid var(--line);background:var(--paper);border-radius:12px;padding:8px 4px;font-size:13px;font-weight:600;display:grid;gap:2px;justify-items:center}
+.seg button small{font-weight:450;color:var(--muted);font-size:11px}
+.seg button.on{border-color:var(--wine);background:#fbf1f1;color:var(--wine)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:7px 13px;font-size:13px}
+.chip.on{background:var(--wine);border-color:var(--wine);color:#fff}
+.field{width:100%;border:1px solid var(--line);background:var(--paper);border-radius:12px;padding:11px 14px;margin-top:8px}
+textarea.field{min-height:84px;resize:vertical}
+.field:focus{outline:0;border-color:var(--wine);box-shadow:0 0 0 3px #6e233718}
+
+/* quantité */
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.row small{color:var(--muted);display:block;font-size:12px;line-height:1.2}
+.step{display:flex;align-items:center;gap:12px}.step button{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:18px}
+.step b{font:700 20px var(--sans);min-width:20px;text-align:center}
+
+.foot{padding:12px 14px 14px;border-top:1px solid var(--line);background:#fffdf8f2;display:grid;gap:8px}
+.btn{height:50px;border-radius:14px;border:1px solid var(--line);background:var(--paper);font-weight:700}
+.btn.primary{background:var(--wine);border-color:var(--wine);color:#fff}
+.hint{text-align:center;font-size:12px;color:var(--muted);margin:0}
+
+/* historique */
+.avg{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.avg .big{font:700 40px/1 var(--sans);letter-spacing:-.04em;color:var(--wine)}.avg .big small{font:450 14px var(--sans);color:var(--muted);letter-spacing:0}
+.avg .st{color:var(--gold);letter-spacing:2px;font-size:15px}.avg small{color:var(--muted);font-size:12px;display:block}
+.dist{display:grid;gap:4px;margin-top:8px}
+.dist div{display:grid;grid-template-columns:26px 1fr 18px;gap:6px;align-items:center;font-size:11px;color:var(--muted)}
+.dist i{display:block;height:6px;border-radius:6px;background:#ece4d8;position:relative;overflow:hidden}.dist i::after{content:"";position:absolute;inset:0;width:var(--w);background:var(--gold)}
+.tast{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px;width:100%;text-align:left}
+.tast .h{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tast .d{font-size:12px;color:var(--muted)}
+.badge{font:700 15px var(--sans);color:#fff;background:var(--ok);border-radius:10px;padding:2px 9px}
+.badge.mid{background:var(--warn)}
+.tast .tags{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 4px}
+.tast .tags span{font-size:11.5px;background:#f1e8dd;color:#6b4a3a;border-radius:999px;padding:2px 9px}
+.tast p{margin:4px 0 0;font-size:13px;color:#5b534e}
+.tast .pair{font-size:12px;color:var(--muted);margin-top:6px}
+
+.toast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:12px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:60;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%)}
+</style></head>
+<body>
+<div class="demo">MAQUETTE · AUCUN CODE</div>
+<div class="phone">
+  <div class="tabs" id="tabs">
+    <button class="on" data-s="add">Déguster</button>
+    <button data-s="hist">Historique du vin</button>
+  </div>
+
+  <!-- ÉCRAN 1 : saisie -->
+  <section class="screen on" id="s-add">
+    <div class="top"><button class="back" onclick="toast('Fermerait la feuille')">‹</button><div><b>Déguster une bouteille</b><small>Retire 1 bouteille du stock</small></div></div>
+    <div class="scroll">
+      <div class="wine">
+        <svg viewBox="0 0 30 64"><path d="M12 2h6v6c0 3 1.5 4.5 3 7 2 3 3 5 3 9v36a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V24c0-4 1-6 3-9 1.5-2.5 3-4 3-7z" fill="#D8C48C"/><rect x="6" y="34" width="18" height="16" rx="2" fill="#fffdf8" opacity=".85"/></svg>
+        <div><strong>Sancerre Les Monts Damnés</strong><small>Domaine Cotat · 2019 · Blanc</small></div>
+      </div>
+
+      <span class="lbl">Ma note</span>
+      <div class="score">
+        <div class="num"><span id="num">8,0</span><small>/10</small></div>
+        <div class="word" id="word">Très bon</div>
+        <div class="stars" id="stars"></div>
+        <input type="range" id="range" min="0" max="100" step="1" value="80" aria-label="Note sur 10">
+        <div class="ticks"><span>0</span><span>5</span><span>10</span></div>
+        <div class="fine"><button onclick="nudge(-1)">− 0,1</button><button onclick="nudge(1)">+ 0,1</button><button onclick="clearScore()">Sans note</button></div>
+      </div>
+
+      <span class="lbl">Notes de dégustation</span>
+      <div class="seg" id="seg">
+        <button class="on" data-k="nez">Nez<small id="c-nez">2</small></button>
+        <button data-k="bouche">Bouche<small id="c-bouche">0</small></button>
+        <button data-k="finale">Finale<small id="c-finale">0</small></button>
+      </div>
+      <div class="chips" id="chips"></div>
+      <textarea class="field" placeholder="Mon impression, en quelques mots…" maxlength="4000"></textarea>
+
+      <span class="lbl">Accompagnement</span>
+      <input class="field" style="margin-top:0" placeholder="Ex. Chèvre chaud, poisson grillé" maxlength="500">
+
+      <span class="lbl">Lot et quantité</span>
+      <div class="row"><div><b style="font-size:14px">Casier cuisine</b><small>achat du 10 avr. 2026 · 4 bt.</small></div>
+        <div class="step"><button onclick="qty(-1)">−</button><b id="q">1</b><button onclick="qty(1)">+</button></div></div>
+      <div class="row" style="margin-top:8px"><div><b style="font-size:14px">Aujourd'hui, 20:30</b><small>Date et heure</small></div><span style="color:var(--muted)">›</span></div>
+    </div>
+    <div class="foot">
+      <button class="btn primary" onclick="toast('Enregistrerait la dégustation et mettrait le stock à jour')">Enregistrer la dégustation</button>
+      <p class="hint">La note et les impressions restent modifiables plus tard.</p>
+    </div>
+  </section>
+
+  <!-- ÉCRAN 2 : historique -->
+  <section class="screen" id="s-hist">
+    <div class="top"><button class="back" onclick="toast('Reviendrait à la fiche')">‹</button><div><b>Sancerre Les Monts Damnés</b><small>Dégustations de ce vin</small></div></div>
+    <div class="scroll">
+      <div class="avg">
+        <div class="big">8,5<small>/10</small></div>
+        <div><div class="st">★★★★☆</div><small>moyenne sur 4 dégustations</small>
+          <div class="dist">
+            <div><span>9–10</span><i style="--w:50%"></i><span>2</span></div>
+            <div><span>7–8</span><i style="--w:50%"></i><span>2</span></div>
+            <div><span>&lt; 7</span><i style="--w:0%"></i><span>0</span></div>
+          </div>
+        </div>
+      </div>
+      <span class="lbl">Mes dégustations</span>
+      <button class="tast" onclick="toast('Ouvrirait la dégustation pour la modifier')">
+        <div class="h"><span class="d">12 déc. 2026 · 1 bt.</span><span class="badge">9,0</span></div>
+        <div class="tags"><span>Agrumes</span><span>Pierre à fusil</span><span>Vif</span><span>Longue</span></div>
+        <p>Superbe tension, parfait avec les huîtres.</p><div class="pair">Avec : huîtres, citron</div>
+      </button>
+      <button class="tast" onclick="toast('Ouvrirait la dégustation pour la modifier')">
+        <div class="h"><span class="d">28 oct. 2026 · 1 bt.</span><span class="badge">8,5</span></div>
+        <div class="tags"><span>Fleurs blanches</span><span>Minéral</span></div>
+        <p>Très élégant, un peu jeune encore.</p><div class="pair">Avec : chèvre chaud</div>
+      </button>
+      <button class="tast" onclick="toast('Ouvrirait la dégustation pour la modifier')">
+        <div class="h"><span class="d">3 août 2026 · 2 bt.</span><span class="badge mid">7,5</span></div>
+        <p>Servi trop froid, il s'est ouvert à la fin du repas.</p>
+      </button>
+    </div>
+    <div class="foot"><button class="btn primary" onclick="show('add')">Déguster une bouteille</button></div>
+  </section>
+  <div class="toast" id="toast"></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const WORDS=[[9.5,'Exceptionnel'],[8.5,'Excellent'],[7.5,'Très bon'],[6.5,'Bon'],[5,'Correct'],[0,'À oublier']];
+let v=80;
+function word(x){const n=x/10;return WORDS.find(w=>n>=w[0])[1]}
+function paint(){
+  $('#num').textContent=(v/10).toFixed(1).replace('.',',');$('#word').textContent=word(v);$('#range').value=v;
+  document.querySelectorAll('#stars button').forEach((b,i)=>b.classList.toggle('on',v>=(i+1)*20-10));
+}
+$('#stars').innerHTML=[1,2,3,4,5].map(i=>`<button aria-label="${i*2} sur 10" data-i="${i}">★</button>`).join('');
+$('#stars').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;v=b.dataset.i*20;paint()});
+$('#range').addEventListener('input',e=>{v=+e.target.value;paint()});
+function nudge(d){v=Math.max(0,Math.min(100,v+d));paint()}
+function clearScore(){$('#num').textContent='—';$('#word').textContent='Sans note';document.querySelectorAll('#stars button').forEach(b=>b.classList.remove('on'))}
+const TAGS={
+ nez:['Agrumes','Fruits blancs','Fleurs blanches','Fruits rouges','Fruits noirs','Épices','Boisé','Minéral','Pierre à fusil','Vanille','Sous-bois'],
+ bouche:['Vif','Souple','Rond','Gras','Tannique','Structuré','Minéral','Fruité','Équilibré','Léger'],
+ finale:['Courte','Moyenne','Longue','Fraîche','Saline','Persistante','Chaleureuse','Amère']
+};
+const SEL={nez:new Set(['Agrumes','Pierre à fusil']),bouche:new Set(),finale:new Set()};
+let k='nez';
+function chips(){$('#chips').innerHTML=TAGS[k].map(t=>`<button class="chip ${SEL[k].has(t)?'on':''}" data-t="${t}">${t}</button>`).join('');for(const x in SEL)$('#c-'+x).textContent=SEL[x].size}
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const t=b.dataset.t;SEL[k].has(t)?SEL[k].delete(t):SEL[k].add(t);chips()});
+$('#seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;k=b.dataset.k;document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x===b));chips()});
+let q=1;function qty(d){q=Math.max(1,Math.min(4,q+d));$('#q').textContent=q}
+function show(s){document.querySelectorAll('.screen').forEach(x=>x.classList.toggle('on',x.id==='s-'+s));document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.s===s))}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.s)});
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),1900)}
+paint();chips();
+</script>
+</body></html>

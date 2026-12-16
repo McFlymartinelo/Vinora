@@ -133,6 +133,8 @@ const purchaseSchema = z.object({
   }).strict()).min(1).max(20),
 }).strict()
 
+const tastingNoteTags = z.array(z.string().trim().min(1).max(40)).max(12)
+
 const tastingSchema = z.object({
   wineId: z.number().int().positive(),
   stockPositionId: z.number().int().positive(),
@@ -141,6 +143,11 @@ const tastingSchema = z.object({
   ratingTenths: z.number().int().min(0).max(100).nullable().optional(),
   comment: optionalText(4000),
   pairing: optionalText(500),
+  notes: z.object({
+    nose: tastingNoteTags.default([]),
+    palate: tastingNoteTags.default([]),
+    finish: tastingNoteTags.default([]),
+  }).strict().optional(),
 }).strict()
 
 const bottleExitReasons = {
@@ -187,6 +194,16 @@ const settingsSchema = z.object({
   warningYears: z.number().int().min(0).max(10).optional(),
   timezone: z.string().trim().min(1).max(80).optional(),
   remindersEnabled: z.boolean().optional(),
+}).strict()
+
+const cellarTypeSchema = z.enum(["service", "vieillissement", "classique"])
+const cellarAssignmentSchema = z.enum(["Rouge", "Blanc", "Rosé", "Bulles", "Service", "Vieillissement", "À boire", "Mixte"])
+const cellarConfigSchema = z.object({
+  type: cellarTypeSchema.optional(),
+  capacity: z.number().int().min(6).max(480).optional(),
+  shelves: z.number().int().min(2).max(8).optional(),
+  temperature: z.number().int().min(4).max(24).optional(),
+  assignments: z.array(cellarAssignmentSchema).min(2).max(8).optional(),
 }).strict()
 
 const identifySchema = z.object({
@@ -425,6 +442,93 @@ export function createVinoraRouter({
   }))
   router.put("/settings", updateSettings)
   router.patch("/settings", updateSettings)
+
+  const DEFAULT_ASSIGNMENTS = ["Rouge", "Rouge", "Blanc", "Rosé", "Bulles", "Mixte", "Service", "Vieillissement", "À boire"] as const
+  const readCellarConfig = (userId: number) => {
+    const row = db.get(
+      "SELECT cellar_type, cellar_capacity, cellar_shelves, cellar_temp_c FROM user_settings WHERE user_id = ?",
+      [userId],
+    ) as { cellar_type?: string; cellar_capacity?: number; cellar_shelves?: number; cellar_temp_c?: number } | undefined
+    const shelves = Number(row?.cellar_shelves ?? 5)
+    const stored = db.all(
+      "SELECT shelf_no, assignment FROM cellar_shelf_assignments WHERE user_id = ? ORDER BY shelf_no",
+      [userId],
+    ) as Array<{ shelf_no: number; assignment: string }>
+    const byShelf = new Map(stored.map((entry) => [entry.shelf_no, entry.assignment]))
+    return {
+      type: row?.cellar_type === "service" || row?.cellar_type === "vieillissement" ? row.cellar_type : "classique",
+      capacity: Number(row?.cellar_capacity ?? 50),
+      shelves,
+      temperature: Number(row?.cellar_temp_c ?? 12),
+      assignments: Array.from({ length: shelves }, (_, index) => byShelf.get(index + 1) ?? DEFAULT_ASSIGNMENTS[index % DEFAULT_ASSIGNMENTS.length]),
+    }
+  }
+  const updateCellarConfig = asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const input = parse(cellarConfigSchema, req.body)
+    const current = readCellarConfig(user.id)
+    const next = {
+      type: input.type ?? current.type,
+      capacity: input.capacity ?? current.capacity,
+      shelves: input.shelves ?? current.shelves,
+      temperature: input.temperature ?? current.temperature,
+      assignments: (input.assignments ?? current.assignments).slice(0, input.shelves ?? current.shelves),
+    }
+    if (next.assignments.length !== next.shelves) {
+      throw new ApiError(400, "Le nombre d'affectations doit correspondre au nombre d'étagères.", "validation_error")
+    }
+    const now = new Date().toISOString()
+    withTransaction(db, () => {
+      db.run(
+        `INSERT INTO user_settings
+           (user_id, timezone, warning_years, reminders_enabled, weekly_digest_enabled, cellar_temp_c, cellar_type, cellar_capacity, cellar_shelves, created_at, updated_at)
+          VALUES (?, 'Europe/Paris', 2, 1, 0, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(user_id) DO UPDATE SET
+            cellar_temp_c = excluded.cellar_temp_c,
+            cellar_type = excluded.cellar_type,
+            cellar_capacity = excluded.cellar_capacity,
+            cellar_shelves = excluded.cellar_shelves,
+            updated_at = excluded.updated_at`,
+        [user.id, next.temperature, next.type, next.capacity, next.shelves, now, now],
+      )
+      db.run("DELETE FROM cellar_shelf_assignments WHERE user_id = ?", [user.id])
+      next.assignments.forEach((assignment, index) => {
+        db.run(
+          "INSERT INTO cellar_shelf_assignments (user_id, shelf_no, assignment, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+          [user.id, index + 1, assignment, now, now],
+        )
+      })
+    })
+    res.json(readCellarConfig(user.id))
+  })
+  router.get("/cellar-config", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    res.json(readCellarConfig(user.id))
+  }))
+  router.put("/cellar-config", updateCellarConfig)
+  router.patch("/cellar-config", updateCellarConfig)
+
+  router.get("/cellar-stock", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const rows = db.all(
+      `SELECT w.color, w.wine_type, SUM(sp.quantity_on_hand) AS quantity
+         FROM stock_positions sp
+         JOIN wines w ON w.id = sp.wine_id AND w.user_id = sp.user_id
+        WHERE sp.user_id = ? AND sp.quantity_on_hand > 0 AND w.archived_at IS NULL
+        GROUP BY w.color, w.wine_type`,
+      [user.id],
+    ) as Array<{ color: string; wine_type: string | null; quantity: number }>
+    const buckets = { rouge: 0, blanc: 0, rose: 0, bulles: 0, autre: 0 }
+    for (const row of rows) {
+      const quantity = Number(row.quantity) || 0
+      if (row.wine_type === "sparkling" || row.wine_type === "champagne") buckets.bulles += quantity
+      else if (row.color === "red") buckets.rouge += quantity
+      else if (row.color === "white") buckets.blanc += quantity
+      else if (row.color === "rose" || row.color === "orange") buckets.rose += quantity
+      else buckets.autre += quantity
+    }
+    res.json({ buckets, total: Object.values(buckets).reduce((sum, value) => sum + value, 0) })
+  }))
 
   const visualSearchLimit = rateLimit({
     windowMs: 15 * 60_000,
@@ -782,6 +886,38 @@ export function createVinoraRouter({
     })
   }))
 
+  router.get("/bottles-summary", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const settings = db.get("SELECT warning_years FROM user_settings WHERE user_id = ?", [user.id]) as { warning_years: number } | undefined
+    const warningYears = settings?.warning_years ?? 2
+    const currentYear = currentYearForUser(db, user.id)
+    const rows = db.all(
+      `SELECT w.color, w.drink_from_year AS drinkFromYear, w.drink_to_year AS drinkToYear,
+              COALESCE((SELECT sum(sp.quantity_on_hand) FROM stock_positions sp WHERE sp.user_id = w.user_id AND sp.wine_id = w.id), 0) AS quantity
+       FROM wines w WHERE w.user_id = ? AND w.archived_at IS NULL`,
+      [user.id],
+    ) as Array<{ color: string; drinkFromYear: number; drinkToYear: number; quantity: number }>
+    const byColor: Record<string, { references: number; bottles: number }> = {}
+    const byStatus: Record<DrinkStatus, { references: number; bottles: number }> = {
+      too_young: { references: 0, bottles: 0 },
+      mature: { references: 0, bottles: 0 },
+      soon: { references: 0, bottles: 0 },
+      overdue: { references: 0, bottles: 0 },
+    }
+    let bottles = 0
+    for (const row of rows) {
+      const quantity = Number(row.quantity)
+      bottles += quantity
+      const color = (byColor[row.color] ??= { references: 0, bottles: 0 })
+      color.references += 1
+      color.bottles += quantity
+      const status = byStatus[classifyDrinkStatus(currentYear, Number(row.drinkFromYear), Number(row.drinkToYear), warningYears)]
+      status.references += 1
+      status.bottles += quantity
+    }
+    res.json({ data: { currentYear, references: rows.length, bottles, byColor, byStatus } })
+  }))
+
   router.get("/dashboard", asyncRoute(async (req, res) => {
     const user = await requireUser(req, auth)
     const currentYear = currentYearForUser(db, user.id)
@@ -817,6 +953,7 @@ export function createVinoraRouter({
     const drinkNow = bottlesByStatus(db, user.id, "mature", currentYear, warningYears, 5)
     const watch = bottlesByStatus(db, user.id, "soon", currentYear, warningYears, 5)
     const tooYoung = bottlesByStatus(db, user.id, "too_young", currentYear, warningYears, 5)
+    const allBottles = allStockBottles(db, user.id, currentYear, warningYears)
     const recentAdditions = db.all(
       `SELECT w.id, w.name, w.domaine, w.vintage_year AS vintageYear, w.color, w.created_at AS createdAt,
               COALESCE(sum(sp.quantity_on_hand), 0) AS quantityAvailable
@@ -840,6 +977,7 @@ export function createVinoraRouter({
       drinkNow,
       watch,
       tooYoung,
+      allBottles,
       recentAdditions,
       recentTastings,
     })
@@ -1126,11 +1264,11 @@ export function createVinoraRouter({
     res.json({ data: db.all(
       `SELECT t.id, t.wine_id AS wineId, w.name AS wineName, t.tasted_at AS tastedAt,
               t.vintage_snapshot AS vintageYear, t.quantity_consumed AS quantityConsumed,
-              t.rating_tenths AS ratingTenths, t.comment, t.pairing
+              t.rating_tenths AS ratingTenths, t.comment, t.pairing, t.notes_json AS notesJson
        FROM tastings t JOIN wines w ON w.id = t.wine_id AND w.user_id = t.user_id
        WHERE t.user_id = ? ORDER BY t.tasted_at DESC, t.id DESC LIMIT ?`,
       [user.id, limit],
-    ) })
+    ).map((row: Record<string, unknown>) => withTastingNotes(row)) })
   }))
 
   router.post("/tastings", asyncRoute(async (req, res) => {
@@ -1156,10 +1294,11 @@ export function createVinoraRouter({
       const now = new Date().toISOString()
       const tastingId = db.run(
         `INSERT INTO tastings
-          (user_id, wine_id, stock_position_id, quantity_consumed, tasted_at, vintage_snapshot, rating_tenths, comment, pairing, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          (user_id, wine_id, stock_position_id, quantity_consumed, tasted_at, vintage_snapshot, rating_tenths, comment, pairing, notes_json, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [user.id, input.wineId, input.stockPositionId, input.quantityConsumed, input.tastedAt ?? now,
-          position.vintage_year, input.ratingTenths ?? null, input.comment ?? null, input.pairing ?? null, now],
+          position.vintage_year, input.ratingTenths ?? null, input.comment ?? null, input.pairing ?? null,
+          input.notes && (input.notes.nose.length || input.notes.palate.length || input.notes.finish.length) ? JSON.stringify(input.notes) : null, now],
       ).lastInsertRowid
       const updated = db.run(
         "UPDATE stock_positions SET quantity_on_hand = quantity_on_hand - ?, updated_at = ? WHERE id = ? AND user_id = ? AND quantity_on_hand >= ?",
@@ -1172,14 +1311,14 @@ export function createVinoraRouter({
         [user.id, input.wineId, input.stockPositionId, -input.quantityConsumed, tastingId, now],
       )
       const body = {
-        tasting: db.get(
+        tasting: withTastingNotes(db.get(
           `SELECT t.id, t.wine_id AS wineId, w.name AS wineName, t.tasted_at AS tastedAt,
                   t.vintage_snapshot AS vintageYear, t.quantity_consumed AS quantityConsumed,
-                  t.rating_tenths AS ratingTenths, t.comment, t.pairing
+                  t.rating_tenths AS ratingTenths, t.comment, t.pairing, t.notes_json AS notesJson
            FROM tastings t JOIN wines w ON w.id = t.wine_id AND w.user_id = t.user_id
            WHERE t.id = ? AND t.user_id = ?`,
           [tastingId, user.id],
-        ),
+        ) as Record<string, unknown> | undefined),
         stockRemaining: position.quantity_on_hand - input.quantityConsumed,
       }
       db.run(
@@ -1198,13 +1337,13 @@ export function createVinoraRouter({
     const row = db.get(
       `SELECT t.id, t.wine_id AS wineId, w.name AS wineName, t.tasted_at AS tastedAt,
               t.vintage_snapshot AS vintageYear, t.quantity_consumed AS quantityConsumed,
-              t.rating_tenths AS ratingTenths, t.comment, t.pairing
+              t.rating_tenths AS ratingTenths, t.comment, t.pairing, t.notes_json AS notesJson
        FROM tastings t JOIN wines w ON w.id = t.wine_id AND w.user_id = t.user_id
        WHERE t.id = ? AND t.user_id = ?`,
       [id, user.id],
-    )
+    ) as Record<string, unknown> | undefined
     if (!row) throw new ApiError(404, "Dégustation introuvable.", "not_found")
-    res.json({ tasting: row })
+    res.json({ tasting: withTastingNotes(row) })
   }))
 
   router.post("/stock/adjustments", asyncRoute(async (req, res) => {
@@ -1932,10 +2071,11 @@ async function getBottle(db: Database, userId: number, id: number) {
   )
   const tastingHistory = db.all(
     `SELECT id, tasted_at AS tastedAt, vintage_snapshot AS vintageYear,
-            quantity_consumed AS quantityConsumed, rating_tenths AS ratingTenths, comment, pairing
+            quantity_consumed AS quantityConsumed, rating_tenths AS ratingTenths, comment, pairing,
+            notes_json AS notesJson
      FROM tastings WHERE wine_id = ? AND user_id = ? ORDER BY tasted_at DESC, id DESC LIMIT 50`,
     [id, userId],
-  )
+  ).map((row: Record<string, unknown>) => withTastingNotes(row))
   const movements = db.all(
     `SELECT m.id, m.movement_type AS type, m.quantity_delta AS quantityDelta,
             m.reason, m.created_at AS createdAt, l.name AS locationName
@@ -1986,6 +2126,56 @@ function bottlesByStatus(db: Database, userId: number, status: string, currentYe
     [userId, ...filter.params, limit],
   ) as Record<string, unknown>[]
   return rows.map((row) => ({ ...row, drinkStatus: status }))
+}
+
+function allStockBottles(db: Database, userId: number, currentYear: number, warningYears: number) {
+  const rows = db.all(
+    `SELECT w.id, w.name, w.domaine, w.appellation, w.vintage_year AS vintageYear,
+            w.color, w.drink_from_year AS drinkFromYear, w.drink_to_year AS drinkToYear,
+            sum(sp.quantity_on_hand) AS quantityAvailable
+     FROM wines w JOIN stock_positions sp ON sp.wine_id = w.id AND sp.user_id = w.user_id
+     WHERE w.user_id = ? AND w.archived_at IS NULL AND sp.quantity_on_hand > 0
+     GROUP BY w.id HAVING quantityAvailable > 0`,
+    [userId],
+  ) as Array<{
+    id: number
+    name: string
+    domaine: string | null
+    appellation: string | null
+    vintageYear: number | null
+    color: string
+    drinkFromYear: number | null
+    drinkToYear: number | null
+    quantityAvailable: number
+  }>
+  const statusOrder: Record<DrinkStatus, number> = { soon: 0, mature: 1, too_young: 2, overdue: 3 }
+  return rows
+    .map((row) => ({
+      ...row,
+      drinkStatus: classifyDrinkStatus(currentYear, Number(row.drinkFromYear), Number(row.drinkToYear), warningYears),
+    }))
+    .sort((a, b) =>
+      statusOrder[a.drinkStatus] - statusOrder[b.drinkStatus]
+      || Number(a.drinkToYear ?? 0) - Number(b.drinkToYear ?? 0)
+      || String(a.name).localeCompare(String(b.name), "fr"),
+    )
+}
+
+function parseTastingNotes(value: unknown) {
+  if (typeof value !== "string") return null
+  try {
+    const parsed = JSON.parse(value) as { nose?: unknown; palate?: unknown; finish?: unknown }
+    const list = (entry: unknown) => Array.isArray(entry) ? entry.filter((tag): tag is string => typeof tag === "string") : []
+    return { nose: list(parsed.nose), palate: list(parsed.palate), finish: list(parsed.finish) }
+  } catch {
+    return null
+  }
+}
+
+function withTastingNotes<T extends Record<string, unknown>>(row: T | undefined) {
+  if (!row) return row
+  const { notesJson, ...rest } = row as T & { notesJson?: unknown }
+  return { ...rest, notes: parseTastingNotes(notesJson) }
 }
 
 function decodeBottleCursor(value: string | undefined, sort: string) {

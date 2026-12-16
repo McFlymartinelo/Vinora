@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f6f2e9">
+<title>VINORA — Maquette : Accueil (nouvel affichage)</title>
+<style>
+:root{--bg:#f6f2e9;--paper:#fffdf8;--ink:#302725;--muted:#817873;--line:#e9e1d6;--wine:#6E2337;--dark:#4a1d2b;--ok:#667653;--warn:#bd9452;--bad:#a8402f;--young:#8b8f9a;
+--red:#6E2337;--white:#D8C48C;--rose:#D98A86;--orange:#D58A4A;--other:#9A8574;--serif:Georgia,'Times New Roman',serif;--sans:Inter,'Segoe UI',Arial,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;background:#e6dfd3}body{color:var(--ink);font:15px/1.5 var(--sans)}button{font:inherit;color:inherit;cursor:pointer}
+.shell{max-width:430px;min-height:100vh;margin:auto;background:var(--bg);box-shadow:0 0 0 1px #0000000d,0 20px 60px #0002;padding:0 14px 110px;position:relative}
+.demo{position:fixed;left:12px;top:12px;font-size:10px;letter-spacing:.12em;color:#6b625c;border:1px dashed #b9ab98;border-radius:6px;padding:5px 8px;background:#f6f2e9;z-index:99}
+@media(max-width:430px){.demo{display:none}}
+.top{height:56px;margin:0 -14px;padding:0 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#f6f2e9ee;backdrop-filter:blur(12px);z-index:20}
+.mark{width:34px;height:34px;border:1px solid #d5bdad;border-radius:50%;display:grid;place-items:center;font:italic 22px var(--serif);color:var(--wine)}
+.top b{display:block;font:700 16px/1.1 var(--sans);letter-spacing:.14em;color:var(--wine)}.top small{color:var(--muted);font-size:11.5px}
+.eyebrow{font-size:10.5px;letter-spacing:.14em;color:var(--muted);font-weight:700;margin:18px 0 4px}
+h1{font:700 26px/1.1 var(--sans);letter-spacing:-.03em;margin:0 0 14px}
+h2{font:650 19px/1.2 var(--sans);letter-spacing:-.02em;margin:0}
+.sec{margin-top:26px}.sec-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.sec-head a{font-size:13px;color:var(--wine);font-weight:600;background:none;border:0;padding:0}
+
+/* Ce soir */
+.tonight{position:relative;border-radius:22px;padding:18px;color:#fff;background:radial-gradient(120% 90% at 100% 0%,#8a3049 0%,transparent 60%),linear-gradient(150deg,#3a1722,#1d0d13);box-shadow:0 14px 30px #4a1d2b44;overflow:hidden}
+.tonight .tag{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;letter-spacing:.12em;font-weight:700;color:#f3d9c4;background:#ffffff1a;border-radius:999px;padding:4px 10px}
+.tonight .tag i{width:7px;height:7px;border-radius:50%;background:#f1c15a;display:inline-block}
+.t-body{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center;margin:14px 0 12px}
+.t-body h3{font:700 22px/1.2 var(--sans);letter-spacing:-.03em;margin:0}
+.t-body p{margin:3px 0 0;color:#e8cfc3;font-size:13px}
+.bottle{width:44px;height:92px}
+.mbar{position:relative;height:6px;border-radius:6px;background:#ffffff26;margin-top:6px}
+.mbar .win{position:absolute;top:0;bottom:0;border-radius:6px;background:#f1c15a}
+.mbar .now{position:absolute;top:-4px;width:2px;height:14px;background:#fff;border-radius:2px}
+.mlab{display:flex;justify-content:space-between;font-size:11px;color:#e0c6b9;margin-top:6px}
+.mlab b{color:#f1c15a;font-weight:600}
+.cta{width:100%;margin-top:16px;height:50px;border-radius:14px;border:0;background:#fff;color:var(--wine);font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 6px 16px #0003}
+.cta:active{transform:scale(.98)}
+.t-sub{display:block;text-align:center;font-size:12px;color:#d9bfb2;margin-top:10px}
+
+/* Alertes */
+.alerts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.alert{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:left;transition:.15s}
+.alert:hover{border-color:#c9b5a1}
+.alert .n{font:700 26px/1 var(--sans);letter-spacing:-.03em;color:var(--c)}
+.alert strong{display:block;font-size:13px;line-height:1.25}.alert small{color:var(--muted);font-size:11.5px}
+.alert .ch{color:var(--muted)}
+.alert.warn{--c:var(--warn)}.alert.bad{--c:var(--bad)}
+
+/* Cave en chiffres */
+.cave{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:16px}
+.cave-top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.big{font:700 34px/1 var(--sans);letter-spacing:-.04em}.big small{font:450 13px var(--sans);letter-spacing:0;color:var(--muted);margin-left:6px}
+.val{text-align:right}.val span{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700}.val strong{font:700 18px var(--sans);letter-spacing:-.02em}
+.split{display:flex;height:9px;border-radius:9px;overflow:hidden;margin:16px 0 12px;background:#ece4d8}
+.split i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px}
+.legend span{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}.legend i{width:9px;height:9px;border-radius:50%}.legend b{color:var(--ink);font-weight:650}
+
+/* Carrousel */
+.rail{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -14px;padding:2px 14px 6px;scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.card{flex:none;width:236px;scroll-snap-align:start;position:relative;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:14px 14px 12px;overflow:hidden;text-align:left}
+.card::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--c)}
+.card h4{font:650 15px/1.25 var(--sans);letter-spacing:-.02em;margin:4px 0 0}
+.card .sub{font-size:12px;color:var(--muted)}
+.card .row{display:flex;justify-content:space-between;align-items:flex-end;margin-top:10px}
+.card .qty{font:700 20px/1 var(--sans);letter-spacing:-.03em}.card .qty small{font:450 11px var(--sans);color:var(--muted);margin-left:3px}
+.pill{display:inline-flex;font-size:10.5px;font-weight:700;color:var(--s);background:color-mix(in srgb,var(--s) 14%,white);border-radius:999px;padding:2px 9px}
+.card .mbar{background:#ece4d8;margin-top:12px}.card .mbar .win{background:var(--s)}.card .mbar .now{background:var(--ink)}
+.card .mlab{color:var(--muted)}
+.dots{display:flex;justify-content:center;gap:5px;margin-top:4px}.dots i{width:6px;height:6px;border-radius:50%;background:#d8cdbd}.dots i.on{background:var(--wine);width:16px;border-radius:6px}
+
+/* Activité */
+.seg{display:flex;background:#ece4d8;border-radius:12px;padding:3px;margin-bottom:10px}
+.seg button{flex:1;border:0;background:transparent;border-radius:9px;height:36px;font-size:13px;font-weight:600;color:var(--muted)}
+.seg button.on{background:var(--paper);color:var(--wine);box-shadow:0 1px 3px #0002}
+.item{display:flex;align-items:center;gap:12px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px;width:100%;text-align:left}
+.item .dot{width:10px;height:40px;border-radius:5px;background:var(--c);flex:none}
+.item strong{display:block;font-size:14px;line-height:1.3}.item small{color:var(--muted);font-size:12px}
+.item .r{margin-left:auto;text-align:right;font-size:12px;color:var(--muted);white-space:nowrap}.item .r b{display:block;color:var(--ink);font-size:14px}
+.links{display:grid;gap:8px;margin-top:22px}
+.link{display:flex;justify-content:space-between;align-items:center;background:transparent;border:1px solid var(--line);border-radius:14px;padding:13px 14px;font-weight:600;font-size:14px}
+.link span{color:var(--muted)}
+.install{margin-top:18px;display:flex;align-items:center;gap:12px;border:1px dashed #d0c2ae;border-radius:14px;padding:12px;font-size:13px;color:var(--muted)}
+.install b{color:var(--ink)}
+
+.tabbar{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(430px,100%);height:70px;background:#fffdf8f2;backdrop-filter:blur(12px);border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr 1fr;z-index:40;padding-bottom:6px}
+.tabbar button{border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;color:var(--muted);font-weight:600}
+.tabbar .ti{font-size:21px;line-height:1}.tabbar button.on{color:var(--wine)}
+.tabbar button.cta2 .ti{width:46px;height:46px;border-radius:50%;background:var(--wine);color:#fff;display:grid;place-items:center;margin-top:-22px;box-shadow:0 6px 16px #6e237755;font-size:20px;border:4px solid var(--bg)}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:12px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:60;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%)}
+</style></head>
+<body>
+<div class="demo">MAQUETTE · AUCUN CODE</div>
+<div class="shell">
+  <header class="top"><span class="mark">V</span><div><b>VINORA</b><small>Bonjour, Alex</small></div></header>
+
+  <p class="eyebrow">CE SOIR · MERCREDI 16 DÉCEMBRE</p>
+  <h1>Qu'est-ce qu'on ouvre&nbsp;?</h1>
+
+  <section class="tonight" aria-label="Suggestion pour ce soir">
+    <span class="tag"><i></i>À BOIRE BIENTÔT</span>
+    <div class="t-body">
+      <div>
+        <h3>Sancerre Les Monts Damnés</h3>
+        <p>Domaine Cotat · 2019</p>
+        <p>Blanc · 4 bouteilles</p>
+      </div>
+      <svg class="bottle" viewBox="0 0 30 64"><path d="M12 2h6v6c0 3 1.5 4.5 3 7 2 3 3 5 3 9v36a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V24c0-4 1-6 3-9 1.5-2.5 3-4 3-7z" fill="#D8C48C"/><rect x="6" y="34" width="18" height="16" rx="2" fill="#fffdf8" opacity=".85"/></svg>
+    </div>
+    <div class="mbar"><div class="win" style="left:30%;width:52%"></div><div class="now" style="left:76%"></div></div>
+    <div class="mlab"><span>2021</span><b>Fin de garde en 2026</b><span>2026</span></div>
+    <button class="cta" onclick="toast('Ouvrirait « Conseil pour ce soir »')">✦ Demander conseil pour ce soir</button>
+    <span class="t-sub">ou <a href="#" onclick="event.preventDefault();toast('Ouvrirait la fiche du vin')" style="color:#fff">ouvrir la fiche de ce vin</a></span>
+  </section>
+
+  <section class="sec" aria-label="Alertes">
+    <div class="alerts">
+      <button class="alert warn" onclick="toast('Ouvrirait Ma cave filtrée : À boire bientôt')"><span class="n">16</span><span><strong>À boire bientôt</strong><small>bouteilles</small></span><span class="ch">›</span></button>
+      <button class="alert bad" onclick="toast('Ouvrirait Ma cave filtrée : Dépassées')"><span class="n">1</span><span><strong>Dépassée</strong><small>à ouvrir vite</small></span><span class="ch">›</span></button>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><h2>Ma cave en un coup d'œil</h2><button class="sec-head a" style="font-size:13px;color:var(--wine);font-weight:600;background:none;border:0" onclick="toast('Irait à Ma cave')">Voir tout</button></div>
+    <div class="cave">
+      <div class="cave-top">
+        <div class="big">38<small>bouteilles · 10 réf.</small></div>
+        <div class="val"><span>Valeur d'achat</span><strong>1 248 €</strong></div>
+      </div>
+      <div class="split">
+        <i style="width:42%;background:var(--red)"></i><i style="width:26%;background:var(--white)"></i><i style="width:24%;background:var(--rose)"></i><i style="width:5%;background:var(--orange)"></i><i style="width:3%;background:var(--other)"></i>
+      </div>
+      <div class="legend">
+        <span><i style="background:var(--red)"></i>Rouges <b>16</b></span><span><i style="background:var(--white)"></i>Blancs <b>10</b></span><span><i style="background:var(--rose)"></i>Rosés <b>9</b></span><span><i style="background:var(--orange)"></i>Oranges <b>2</b></span><span><i style="background:var(--other)"></i>Autres <b>1</b></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><h2>À boire en priorité</h2><button class="sec-head a" style="font-size:13px;color:var(--wine);font-weight:600;background:none;border:0" onclick="toast('Ouvrirait Ma cave triée par garde')">Tout voir</button></div>
+    <div class="rail" id="rail"></div>
+    <div class="dots" id="dots"></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><h2>Activité</h2></div>
+    <div class="seg" id="seg"><button class="on" data-t="add">Derniers ajouts</button><button data-t="tast">Dégustations</button></div>
+    <div id="feed"></div>
+  </section>
+
+  <div class="links">
+    <button class="link" onclick="toast('Ouvrirait les statistiques')">Voir les statistiques <span>›</span></button>
+  </div>
+  <div class="install"><span style="font-size:20px">⇩</span><div><b>Emporte VINORA avec toi</b><br>Installe l'application sur ton écran d'accueil.</div></div>
+
+  <nav class="tabbar">
+    <button class="on"><span class="ti">⌂</span>Accueil</button>
+    <button class="cta2" onclick="toast('Ouvrirait le scanner')"><span class="ti">◎</span>Scanner</button>
+    <button onclick="toast('Irait à Ma cave')"><span class="ti">▥</span>Ma cave</button>
+  </nav>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const $=s=>document.querySelector(s);const YEAR=2026;
+const C={red:'var(--red)',white:'var(--white)',rose:'var(--rose)',orange:'var(--orange)',other:'var(--other)'};
+const S={soon:['À boire bientôt','var(--warn)'],overdue:['Dépassé','var(--bad)'],mature:['À maturité','var(--ok)']};
+const W=[
+ {n:'Pommard 1er Cru Rugiens',d:'Domaine de Montille · 2012',c:'red',st:'overdue',q:1,from:2018,to:2024},
+ {n:'Sancerre Les Monts Damnés',d:'Domaine Cotat · 2019',c:'white',st:'soon',q:4,from:2021,to:2026},
+ {n:'Côtes de Provence Rosé',d:'Château Minuty · 2025',c:'rose',st:'soon',q:12,from:2026,to:2027},
+ {n:'Chablis 1er Cru Fourchaume',d:'Domaine Laroche · 2020',c:'white',st:'mature',q:6,from:2023,to:2030},
+ {n:'Châteauneuf-du-Pape',d:'Vieux Télégraphe · 2017',c:'red',st:'mature',q:5,from:2022,to:2034},
+];
+function bar(w){const min=Math.min(w.from,YEAR)-2,max=Math.max(w.to,YEAR)+2,sp=max-min,p=y=>((y-min)/sp*100).toFixed(1);
+ return `<div class="mbar"><div class="win" style="left:${p(w.from)}%;width:${(p(w.to)-p(w.from)).toFixed(1)}%"></div><div class="now" style="left:${p(YEAR)}%"></div></div><div class="mlab"><span>${w.from}</span><span>${w.to}</span></div>`}
+$('#rail').innerHTML=W.map(w=>`<button class="card" style="--c:${C[w.c]};--s:${S[w.st][1]}" onclick="toast('Ouvrirait la fiche « ${w.n.replace(/'/g,'’')} »')"><span class="pill">${S[w.st][0]}</span><h4>${w.n}</h4><div class="sub">${w.d}</div><div class="row"><div class="qty">${w.q}<small>bt.</small></div></div>${bar(w)}</button>`).join('');
+$('#dots').innerHTML=W.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('');
+$('#rail').addEventListener('scroll',e=>{const i=Math.round(e.target.scrollLeft/246);document.querySelectorAll('#dots i').forEach((d,k)=>d.classList.toggle('on',k===i))});
+const FEED={
+ add:[['Hermitage La Chapelle','Paul Jaboulet Aîné · 2018','2 bt.','hier','red'],['Vin orange Ramato','Radikon · 2016','3 bt.','il y a 3 j','orange'],['Riesling Schlossberg','Domaine Weinbach · 2021','0 bt.','il y a 1 sem.','white']],
+ tast:[['Chablis 1er Cru Fourchaume','Avec des huîtres','8,5/10','12 déc.','white'],['Châteauneuf-du-Pape','Gigot d\'agneau','9,0/10','6 déc.','red']]
+};
+function feed(t){$('#feed').innerHTML=FEED[t].map(x=>`<button class="item" style="--c:${C[x[4]]}" onclick="toast('Ouvrirait la fiche')"><span class="dot"></span><span><strong>${x[0]}</strong><small>${x[1]}</small></span><span class="r"><b>${x[2]}</b>${x[3]}</span></button>`).join('')}
+feed('add');
+$('#seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x===b));feed(b.dataset.t)});
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),1800)}
+</script>
+</body></html>

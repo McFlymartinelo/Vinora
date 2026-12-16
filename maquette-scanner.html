@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1b1315">
+<title>VINORA — Maquette : Scanner (nouvel affichage)</title>
+<style>
+:root{--bg:#f6f2e9;--paper:#fffdf8;--ink:#302725;--muted:#817873;--line:#e9e1d6;--wine:#6E2337;--dark:#4a1d2b;--olive:#667653;--gold:#bd9452;--bad:#a8402f;--serif:Georgia,'Times New Roman',serif;--sans:Inter,'Segoe UI',Arial,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;background:#e6dfd3}body{color:var(--ink);font:15px/1.5 var(--sans)}button,input{font:inherit;color:inherit}button{cursor:pointer}
+.phone{position:relative;max-width:430px;height:100vh;min-height:640px;margin:auto;background:#1b1315;overflow:hidden;box-shadow:0 0 0 1px #0000000d,0 20px 60px #0002;display:flex;flex-direction:column}
+
+/* barre haute */
+.top{position:relative;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:14px 16px 8px;color:#fff}
+.top h1{font:700 18px var(--sans);letter-spacing:-.02em;margin:0}
+.top small{display:block;font-weight:400;font-size:11.5px;color:#d5bdb0;letter-spacing:0}
+.round{width:42px;height:42px;border-radius:50%;border:0;background:#ffffff1f;color:#fff;font-size:18px;display:grid;place-items:center;backdrop-filter:blur(8px)}
+.round.on{background:#fff;color:var(--wine)}
+
+/* segments */
+.seg{position:relative;z-index:5;display:flex;margin:4px 16px 0;background:#ffffff17;border-radius:14px;padding:4px;backdrop-filter:blur(10px)}
+.seg button{flex:1;border:0;background:transparent;color:#e6d4ca;border-radius:11px;height:42px;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;transition:.15s}
+.seg button.on{background:#fff;color:var(--wine);box-shadow:0 2px 8px #0004}
+
+/* bandeau courses */
+.courses{position:relative;z-index:5;margin:10px 16px 0;display:none;align-items:center;gap:10px;background:var(--olive);color:#fff;border-radius:12px;padding:8px 8px 8px 14px;font-size:13px}
+.courses.show{display:flex}
+.courses b{font:700 20px var(--sans);margin-right:2px}
+.courses .sp{flex:1}
+.courses button{border:0;background:#fff;color:var(--olive);font-weight:700;border-radius:9px;padding:8px 14px;font-size:13px}
+
+/* viseur */
+.viewer{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,#4a3a3c,#150e10 75%)}
+.viewer::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,#ffffff05 0 2px,transparent 2px 4px)}
+.frame{position:absolute;left:50%;top:50%;width:min(300px,76%);transform:translate(-50%,-56%);transition:.25s}
+.frame.ean{aspect-ratio:1.9}.frame.label{aspect-ratio:.78}
+.frame i{position:absolute;width:30px;height:30px;border:3px solid #fff;border-radius:6px}
+.frame i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0}.frame i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0}
+.frame i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0}.frame i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0}
+.laser{position:absolute;left:6%;right:6%;height:2px;background:#ff6b6b;box-shadow:0 0 14px #ff6b6b;animation:laser 2.2s ease-in-out infinite;border-radius:2px}
+@keyframes laser{0%,100%{top:12%}50%{top:88%}}
+.frame.label .laser{display:none}
+.hintline{position:absolute;left:0;right:0;top:calc(50% + 150px);text-align:center;color:#f0e2d9;font-size:13px;padding:0 40px;transition:.25s}
+.fake-label{position:absolute;inset:14%;border-radius:6px;background:#f3e8d0;opacity:.0;transition:.3s}
+.frame.label .fake-label{opacity:.1}
+
+/* bas */
+.bottom{position:absolute;left:0;right:0;bottom:70px;z-index:5;padding:0 18px 18px;background:linear-gradient(transparent,#150e10 55%)}
+.shutter-row{display:flex;align-items:center;justify-content:space-between;padding:24px 8px 14px}
+.shutter{width:76px;height:76px;border-radius:50%;border:4px solid #fff;background:transparent;display:grid;place-items:center;padding:0}
+.shutter span{width:58px;height:58px;border-radius:50%;background:var(--wine);box-shadow:0 0 0 2px #1b1315;transition:.15s;display:grid;place-items:center;color:#fff;font-size:22px}
+.shutter:active span{transform:scale(.88)}
+.side-btn{width:56px;display:grid;justify-items:center;gap:4px;border:0;background:none;color:#e6d4ca;font-size:11px}
+.side-btn span{width:46px;height:46px;border-radius:50%;background:#ffffff1c;display:grid;place-items:center;font-size:19px}
+.more{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:1px solid #ffffff2b;background:#ffffff12;color:#fff;border-radius:12px;height:46px;font-weight:600;font-size:14px}
+
+/* feuilles */
+.scrim{position:absolute;inset:0;background:#0009;z-index:20;opacity:0;pointer-events:none;transition:.25s}
+.scrim.show{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:21;background:var(--bg);color:var(--ink);border-radius:22px 22px 0 0;padding:10px 18px 22px;transform:translateY(105%);visibility:hidden;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s .3s;max-height:88%;overflow:auto}
+.sheet.show{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s}
+.grab{width:42px;height:4px;border-radius:4px;background:#d6cbbd;margin:0 auto 14px}
+.sheet h2{font:700 20px var(--sans);letter-spacing:-.02em;margin:0 0 2px}
+.sheet .sub{color:var(--muted);font-size:13px;margin:0 0 14px}
+.opt{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:12px;width:100%;text-align:left;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px}
+.opt .ic{width:44px;height:44px;border-radius:12px;background:#f1e8dd;color:var(--wine);display:grid;place-items:center;font-size:19px}
+.opt strong{display:block;font-size:14px}.opt small{color:var(--muted);font-size:12px}
+.opt .chev{color:var(--muted)}
+.ean-row{display:flex;gap:8px;margin:2px 0 14px}
+.ean-row input{flex:1;height:46px;border:1px solid var(--line);border-radius:12px;background:var(--paper);padding:0 14px;min-width:0}
+.ean-row input:focus{outline:0;border-color:var(--wine);box-shadow:0 0 0 3px #6e233718}
+.btn{border:1px solid var(--line);border-radius:12px;padding:0 18px;height:46px;background:var(--paper);font-weight:600}
+.btn.primary{background:var(--wine);border-color:var(--wine);color:#fff}
+.btn.block{width:100%}
+.sec{font-size:11px;letter-spacing:.14em;color:var(--muted);font-weight:700;margin:6px 0 8px}
+
+/* résultat */
+.res{display:grid;grid-template-columns:84px 1fr;gap:14px;margin-bottom:12px}
+.res .photo{height:118px;border-radius:12px;background:linear-gradient(160deg,#efe3c8,#d9c598);display:grid;place-items:center;position:relative;overflow:hidden}
+.res .photo::before{content:"";width:46px;height:96px;border-radius:20px 20px 6px 6px;background:var(--wine)}
+.res .photo::after{content:"";position:absolute;width:46px;height:34px;background:#fffdf8d9;top:52px}
+.pill{display:inline-flex;gap:5px;align-items:center;font-size:11px;font-weight:700;color:var(--olive);background:#e9eede;border-radius:999px;padding:3px 10px;margin-bottom:6px}
+.res h3{font:700 18px/1.25 var(--sans);letter-spacing:-.02em;margin:0}
+.res p{margin:2px 0;color:var(--muted);font-size:13px}
+.facts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:2px 0 14px}
+.fact{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:9px 10px}
+.fact span{display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.fact strong{font:700 16px var(--sans)}
+.acts{display:grid;gap:8px}
+.link{border:0;background:none;color:var(--muted);font-size:13px;height:36px}
+
+/* mode courses : liste */
+.scan-line{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.scan-line:first-of-type{border-top:0}
+.scan-line .dot{width:10px;height:10px;border-radius:50%;flex:none}
+.scan-line strong{display:block;font-size:14px;line-height:1.3}.scan-line small{color:var(--muted);font-size:12px}
+.scan-line .q{margin-left:auto;font-weight:700}
+.empty{color:var(--muted);text-align:center;padding:18px 0;font-size:13px}
+
+/* tabbar */
+.tabbar{position:relative;z-index:10;margin-top:auto;height:70px;background:#1b1315;border-top:1px solid #ffffff14;display:grid;grid-template-columns:1fr 1fr 1fr;padding-bottom:6px}
+.tabbar button{border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;color:#a89b94;font-weight:600}
+.tabbar .ti{font-size:21px;line-height:1}
+.tabbar button.on{color:#fff}
+.tabbar button.cta .ti{width:46px;height:46px;border-radius:50%;background:var(--wine);color:#fff;display:grid;place-items:center;margin-top:-22px;box-shadow:0 6px 16px #6e237788;font-size:20px;border:4px solid #1b1315}
+.toast{position:absolute;left:50%;top:70px;transform:translateX(-50%) translateY(-10px);background:#fff;color:var(--ink);padding:9px 16px;border-radius:12px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:60;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.demo{position:fixed;left:12px;top:12px;font-size:10px;letter-spacing:.12em;color:#6b625c;border:1px dashed #b9ab98;border-radius:6px;padding:5px 8px;background:#f6f2e9}
+@media(max-width:430px){.demo{display:none}.phone{height:100dvh}}
+</style></head>
+<body>
+<div class="demo">MAQUETTE · AUCUN CODE</div>
+<div class="phone" id="phone">
+  <div class="viewer"></div>
+  <div class="frame ean" id="frame"><i></i><i></i><i></i><i></i><div class="laser"></div><div class="fake-label"></div></div>
+  <div class="hintline" id="hint">Place le code-barres dans le cadre</div>
+
+  <header class="top">
+    <h1>Scanner<small id="sub">Ajouter à la cave</small></h1>
+    <button class="round" id="torch" aria-label="Lampe" onclick="this.classList.toggle('on');toast(this.classList.contains('on')?'Lampe allumée':'Lampe éteinte')">☼</button>
+  </header>
+  <div class="seg" id="seg" role="group" aria-label="Mode de scan">
+    <button data-m="ean" class="on">▥ Code-barres</button>
+    <button data-m="label">▭ Étiquette</button>
+    <button data-m="courses">⛁ Courses</button>
+  </div>
+  <div class="courses" id="courses">
+    <span><b id="cnt">0</b> scannée<span id="plural"></span></span><span class="sp"></span>
+    <button onclick="openSheet('list')">Voir la liste</button>
+  </div>
+
+  <div class="bottom">
+    <div class="shutter-row">
+      <button class="side-btn" onclick="toast('Ouvrirait la galerie photo')"><span>▤</span>Galerie</button>
+      <button class="shutter" id="shutter" aria-label="Scanner"><span id="shut">▥</span></button>
+      <span class="side-btn" aria-hidden="true"></span>
+    </div>
+    <button class="more" onclick="openSheet('other')">⌨ Autre façon d'ajouter</button>
+  </div>
+
+  <nav class="tabbar">
+    <button onclick="toast('Irait à l’accueil')"><span class="ti">⌂</span>Accueil</button>
+    <button class="cta on"><span class="ti">◎</span>Scanner</button>
+    <button onclick="toast('Irait à Ma cave')"><span class="ti">▥</span>Ma cave</button>
+  </nav>
+
+  <div class="scrim" id="scrim" onclick="closeSheets()"></div>
+
+  <!-- Autre façon d'ajouter -->
+  <section class="sheet" id="sheet-other">
+    <div class="grab"></div>
+    <h2>Autre façon d'ajouter</h2><p class="sub">Si la caméra ne suffit pas.</p>
+    <p class="sec">SAISIR UN CODE EAN</p>
+    <div class="ean-row"><input inputmode="numeric" maxlength="14" placeholder="8, 13 ou 14 chiffres" id="ean"><button class="btn primary" onclick="lookup()">Chercher</button></div>
+    <p class="sec">AUTRES OPTIONS</p>
+    <button class="opt" onclick="closeSheets();toast('Ouvrirait la recherche par nom')"><span class="ic">⌕</span><span><strong>Chercher par nom</strong><small>Tape le nom du vin</small></span><span class="chev">›</span></button>
+    <button class="opt" onclick="closeSheets();toast('Ouvrirait le choix d’une photo')"><span class="ic">▤</span><span><strong>Importer une photo</strong><small>Code-barres ou étiquette</small></span><span class="chev">›</span></button>
+    <button class="opt" onclick="closeSheets();toast('Ouvrirait le formulaire vide')"><span class="ic">✎</span><span><strong>Saisie manuelle</strong><small>Remplir la fiche à la main</small></span><span class="chev">›</span></button>
+  </section>
+
+  <!-- Résultat -->
+  <section class="sheet" id="sheet-result">
+    <div class="grab"></div>
+    <div class="res">
+      <div class="photo"></div>
+      <div>
+        <span class="pill">✓ <span id="rpill">Reconnue · 94 %</span></span>
+        <h3>Chablis Premier Cru Fourchaume</h3>
+        <p>Domaine Laroche · 2020</p><p>Chablis 1er Cru · Blanc</p>
+      </div>
+    </div>
+    <div class="facts">
+      <div class="fact"><span>Garde</span><strong>2023–2030</strong></div>
+      <div class="fact"><span>Statut</span><strong style="color:var(--olive)">À maturité</strong></div>
+      <div class="fact"><span>En cave</span><strong>6 bt.</strong></div>
+    </div>
+    <div class="acts">
+      <button class="btn primary block" id="addBtn" onclick="addLot()">Ajouter un lot</button>
+      <button class="btn block" onclick="closeSheets();toast('Ouvrirait la fiche du vin')">Ouvrir la fiche</button>
+      <button class="link" onclick="closeSheets()">Ce n'est pas ce vin</button>
+    </div>
+  </section>
+
+  <!-- Liste courses -->
+  <section class="sheet" id="sheet-list">
+    <div class="grab"></div>
+    <h2>Session courses</h2><p class="sub" id="lsub">Les bouteilles scannées sont enregistrées à la fin.</p>
+    <div id="lines"></div>
+    <div class="acts" style="margin-top:14px">
+      <button class="btn primary block" onclick="finish()">Terminer et enregistrer</button>
+      <button class="link" onclick="closeSheets()">Continuer à scanner</button>
+    </div>
+  </section>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+let mode='ean',scans=[];
+const HINT={ean:'Place le code-barres dans le cadre',label:'Cadre l\'étiquette entière, bien à plat',courses:'Scanne tes bouteilles à la suite'};
+const WINES=[['Chablis Premier Cru Fourchaume','Domaine Laroche · 2020'],['Sancerre Les Monts Damnés','Domaine Cotat · 2019'],['Côtes de Provence Rosé','Château Minuty · 2025'],['Hermitage La Chapelle','Paul Jaboulet Aîné · 2018']];
+function setMode(m){
+  mode=m;
+  document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+  $('#frame').className='frame '+(m==='label'?'label':'ean');
+  $('#hint').textContent=HINT[m];
+  $('#shut').textContent=m==='label'?'◉':'▥';
+  $('#courses').classList.toggle('show',m==='courses');
+  $('#sub').textContent=m==='courses'?'Session courses en cours':'Ajouter à la cave';
+  $('#hint').style.top=m==='label'?'calc(50% + 190px)':'calc(50% + 150px)';
+}
+$('#seg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)});
+function openSheet(n){
+  if(n==='list')renderList();
+  closeSheets(true);$('#scrim').classList.add('show');$('#sheet-'+n).classList.add('show')}
+function closeSheets(keep){document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('show'));if(!keep)$('#scrim').classList.remove('show')}
+let wi=0;
+$('#shutter').addEventListener('click',()=>{
+  if(navigator.vibrate)navigator.vibrate(20);
+  const w=WINES[wi++%WINES.length];
+  if(mode==='courses'){scans.push({n:w[0],s:w[1],q:1});updateCount();toast('✓ '+w[0]+' ajoutée');return}
+  document.querySelector('#sheet-result h3').textContent=w[0];
+  document.querySelector('#sheet-result .res p').textContent=w[1];
+  $('#rpill').textContent=mode==='ean'?'Trouvée par code-barres':'Reconnue · 94 %';
+  $('#addBtn').textContent='Ajouter un lot';
+  openSheet('result');
+});
+function lookup(){const v=$('#ean').value.trim();if(v.length<8){toast('Saisis 8, 13 ou 14 chiffres');return}closeSheets();setTimeout(()=>{$('#rpill').textContent='Trouvée par code-barres';openSheet('result')},250)}
+function addLot(){closeSheets();toast('Ouvrirait « Ajouter un lot »')}
+function updateCount(){$('#cnt').textContent=scans.length;$('#plural').textContent=scans.length>1?'s':''}
+function renderList(){
+  $('#lines').innerHTML=scans.length?scans.map((s,i)=>`<div class="scan-line"><span class="dot" style="background:var(--olive)"></span><div><strong>${s.n}</strong><small>${s.s}</small></div><span class="q">× ${s.q}</span></div>`).join(''):'<p class="empty">Aucune bouteille scannée pour l\'instant.</p>';
+  $('#lsub').textContent=scans.length+' bouteille'+(scans.length>1?'s':'')+' · enregistrées à la fin';
+}
+function finish(){closeSheets();toast(scans.length?scans.length+' bouteilles enregistrées':'Rien à enregistrer');scans=[];updateCount();setMode('ean')}
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),1800)}
+setMode('ean');
+</script>
+</body></html>

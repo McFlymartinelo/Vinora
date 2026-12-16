@@ -1,17 +1,15 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent, type ReactNode } from "react"
 import { useAuth } from "../../aura/auth/react"
 import {
   Avatar,
   Badge,
   Button,
-  Card,
   Input,
-  ListRow,
   PwaInstallCard,
   Sheet,
 } from "../../aura/react"
 import { BackButton } from "../../BackButton"
-import { PushCard } from "../../aura/notify/react"
+import { PushCard, usePush } from "../../aura/notify/react"
 import "./profile.css"
 
 const EMPTY_PASSWORD = { current: "", next: "", confirm: "" }
@@ -37,17 +35,38 @@ function memberSince(value?: string): string | null {
   return new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(date)
 }
 
-/** Écran de profil : identité, sécurité, notifications/PWA et changement de compte. */
-export function ProfilePage({ onBack }: { onBack: () => void }) {
+const CELLAR_TYPE_LABELS: Record<string, string> = {
+  service: "De service",
+  vieillissement: "De vieillissement",
+  classique: "Classique",
+}
+
+type ProfileSheet = "name" | "temp" | "password" | "notifications" | "signout" | null
+
+interface ProfileFigures {
+  bottles: number | null
+  tastings: number | null
+  averageRatingTenths: number | null
+  locations: number | null
+  cellarType: string | null
+}
+
+/** Écran de profil : identité, chiffres, réglages en lignes, feuilles de modification. */
+export function ProfilePage({ onBack, onOpenCellarConfig, onOpenLocations }: {
+  onBack: () => void
+  onOpenCellarConfig: () => void
+  onOpenLocations: () => void
+}) {
   const { user, updateProfile, changePassword, signOut } = useAuth()
   const [displayName, setDisplayName] = useState(user?.displayName ?? "")
   const [savingName, setSavingName] = useState(false)
   const [nameError, setNameError] = useState<string | null>(null)
-  const [passwordSheet, setPasswordSheet] = useState(false)
+  const [sheet, setSheet] = useState<ProfileSheet>(null)
+  const [figures, setFigures] = useState<ProfileFigures>({ bottles: null, tastings: null, averageRatingTenths: null, locations: null, cellarType: null })
+  const push = usePush()
   const [passwords, setPasswords] = useState(EMPTY_PASSWORD)
   const [passwordBusy, setPasswordBusy] = useState(false)
   const [passwordError, setPasswordError] = useState<string | null>(null)
-  const [signOutSheet, setSignOutSheet] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [cellarTempC, setCellarTempC] = useState("12")
@@ -64,6 +83,34 @@ export function ProfilePage({ onBack }: { onBack: () => void }) {
         if (typeof value === "number") setCellarTempC(String(value))
       })
       .catch(() => {})
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const load = async <T,>(url: string): Promise<T | null> => {
+      try {
+        const response = await fetch(url, { credentials: "same-origin", signal: controller.signal, headers: { Accept: "application/json" } })
+        return response.ok ? await response.json() as T : null
+      } catch {
+        return null
+      }
+    }
+    void Promise.all([
+      load<{ summary?: { bottlesCount?: number } }>("/api/dashboard"),
+      load<{ tastingSummary?: { tastingCount?: number; averageRatingTenths?: number | null } }>("/api/statistics"),
+      load<{ data?: unknown[] }>("/api/locations"),
+      load<{ type?: string }>("/api/cellar-config"),
+    ]).then(([dashboard, statistics, locations, cellar]) => {
+      if (controller.signal.aborted) return
+      setFigures({
+        bottles: dashboard?.summary?.bottlesCount ?? null,
+        tastings: statistics?.tastingSummary?.tastingCount ?? null,
+        averageRatingTenths: statistics?.tastingSummary?.averageRatingTenths ?? null,
+        locations: Array.isArray(locations?.data) ? locations.data.length : null,
+        cellarType: cellar?.type ?? null,
+      })
+    })
     return () => controller.abort()
   }, [])
 
@@ -89,6 +136,7 @@ export function ProfilePage({ onBack }: { onBack: () => void }) {
       const payload = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "Impossible d’enregistrer les paramètres de la cave.")
       setNotice("Température de la cave mise à jour.")
+      setSheet(null)
     } catch (caught) {
       setCellarError(messageOf(caught))
     } finally {
@@ -112,6 +160,7 @@ export function ProfilePage({ onBack }: { onBack: () => void }) {
     try {
       await updateProfile({ displayName: next })
       setNotice("Nom affiché mis à jour.")
+      setSheet(null)
     } catch (caught) {
       setNameError(messageOf(caught))
     } finally {
@@ -130,7 +179,7 @@ export function ProfilePage({ onBack }: { onBack: () => void }) {
     setPasswords(EMPTY_PASSWORD)
     setPasswordError(null)
     setNotice(null)
-    setPasswordSheet(true)
+    setSheet("password")
   }
 
   async function savePassword(event: FormEvent<HTMLFormElement>) {
@@ -151,7 +200,7 @@ export function ProfilePage({ onBack }: { onBack: () => void }) {
         newPassword: passwords.next,
       })
       setPasswords(EMPTY_PASSWORD)
-      setPasswordSheet(false)
+      setSheet(null)
       setNotice("Mot de passe mis à jour.")
     } catch (caught) {
       setPasswordError(messageOf(caught))
@@ -170,14 +219,12 @@ export function ProfilePage({ onBack }: { onBack: () => void }) {
     }
   }
 
+  const pushOn = Boolean(push.status?.enabled && push.status?.subscribed)
+  const tempNumber = Number(cellarTempC)
+
   return (
     <div className="aura-content vinora-profile">
       <BackButton onClick={onBack} />
-      <header className="vinora-profile__heading">
-        <p className="aura-eyebrow">VOTRE ESPACE</p>
-        <h1 className="aura-h1">Mon profil</h1>
-        <p className="aura-muted">Ta cave et tes préférences, propres à ce compte.</p>
-      </header>
 
       {notice ? (
         <p className="aura-auth__notice" role="status">
@@ -185,105 +232,102 @@ export function ProfilePage({ onBack }: { onBack: () => void }) {
         </p>
       ) : null}
 
-      <Card className="vinora-profile__identity">
-        <Avatar className="vinora-profile__avatar" aria-hidden="true">
-          {initialsOf(name, user.email)}
-        </Avatar>
-        <div className="vinora-profile__identity-body">
-          <div className="vinora-profile__identity-name">
-            <span className="aura-h3">{name}</span>
-            {user.emailVerified ? (
-              <Badge tone="success">Email vérifié</Badge>
-            ) : (
-              <Badge tone="warn">Email à vérifier</Badge>
-            )}
-          </div>
-          <span className="aura-small">{user.email}</span>
-          {created ? <span className="aura-hint">Membre depuis {created}</span> : null}
+      <section className="vinora-profile__id">
+        <div className="vinora-profile__avatar-wrap">
+          <Avatar className="vinora-profile__avatar" aria-hidden="true">
+            {initialsOf(name, user.email)}
+          </Avatar>
+          <button type="button" className="vinora-profile__edit" aria-label="Modifier le nom affiché" onClick={() => { setDisplayName(user.displayName ?? ""); setNameError(null); setSheet("name") }}>✎</button>
         </div>
-      </Card>
+        <h1 className="aura-h1">{name}</h1>
+        <p className="aura-small">{user.email}</p>
+        <div className="vinora-profile__pills">
+          {user.emailVerified ? <Badge tone="success">Email vérifié</Badge> : <Badge tone="warn">Email à vérifier</Badge>}
+          {created ? <Badge tone="neutral">Membre depuis {created}</Badge> : null}
+        </div>
+      </section>
 
-      <Card>
-        <h2 className="aura-h3">Informations personnelles</h2>
-        <p className="aura-hint">Le nom affiché personnalise ton accueil et tes dégustations.</p>
+      <section className="vinora-profile__stats" aria-label="Mes chiffres">
+        <div><strong className="aura-num">{figures.bottles ?? "—"}</strong><span>Bouteilles</span></div>
+        <div><strong className="aura-num">{figures.tastings ?? "—"}</strong><span>Dégustations</span></div>
+        <div><strong className="aura-num">{figures.averageRatingTenths == null ? "—" : (figures.averageRatingTenths / 10).toFixed(1).replace(".", ",")}</strong><span>Note moy.</span></div>
+      </section>
+
+      <section className="vinora-profile__group-wrap" aria-labelledby="profile-cave-title">
+        <h2 className="vinora-profile__lbl" id="profile-cave-title">Ma cave</h2>
+        <div className="vinora-profile__group">
+          <SettingRow icon={<GearGlyph />} title="Configurer ma cave" hint="Type, étagères, capacité" value={figures.cellarType ? CELLAR_TYPE_LABELS[figures.cellarType] ?? figures.cellarType : undefined} onClick={onOpenCellarConfig} />
+          <SettingRow icon={<SnowGlyph />} title="Température de la cave" hint="Sert au temps de sortie et à la garde" value={`${cellarTempC} °C`} onClick={() => { setCellarError(null); setSheet("temp") }} />
+          <SettingRow icon={<PinGlyph />} title="Emplacements" hint="Où est rangée chaque bouteille" value={figures.locations == null ? undefined : String(figures.locations)} onClick={onOpenLocations} />
+        </div>
+      </section>
+
+      <section className="vinora-profile__group-wrap" aria-labelledby="profile-account-title">
+        <h2 className="vinora-profile__lbl" id="profile-account-title">Compte</h2>
+        <div className="vinora-profile__group">
+          <SettingRow icon={<UserGlyph />} title="Nom affiché" hint="Personnalise ton accueil" value={name} onClick={() => { setDisplayName(user.displayName ?? ""); setNameError(null); setSheet("name") }} />
+          <SettingRow icon={<LockGlyph />} title="Mot de passe" hint="Modifier le mot de passe de ce compte" onClick={openPassword} />
+          <SettingRow
+            icon={<BellGlyph />}
+            title="Notifications"
+            hint="Rappels « à boire bientôt »"
+            value={push.status ? <Badge tone={pushOn ? "success" : "neutral"}>{pushOn ? "Activées" : "Désactivées"}</Badge> : undefined}
+            onClick={() => setSheet("notifications")}
+          />
+        </div>
+      </section>
+
+      <PwaInstallCard appName="VINORA" title="Emporte VINORA avec toi" description="Ajoute l’appli à ton écran d’accueil. Sur iPhone : Partager → Ajouter à l’écran d’accueil." />
+
+      <button type="button" className="vinora-profile__logout" onClick={() => { setNotice(null); setSheet("signout") }}>Se déconnecter</button>
+      <p className="aura-hint vinora-profile__tagline">VINORA · Votre cave, au bon moment.</p>
+
+      <Sheet
+        open={sheet === "name"}
+        onClose={() => setSheet(null)}
+        title="Nom affiché"
+        description="Personnalise ton accueil et tes dégustations."
+        className="vinora-form-sheet"
+      >
         <form className="vinora-profile__form" onSubmit={(event) => void saveName(event)}>
           <Input
-            label="Nom affiché"
+            label="Nom"
             autoComplete="name"
             maxLength={50}
             value={displayName}
             onChange={(event) => setDisplayName(event.target.value)}
             error={nameError ?? undefined}
+            autoFocus
           />
-          <Button type="submit" size="sm" loading={savingName}>
-            Enregistrer
-          </Button>
+          <Button type="submit" block loading={savingName}>Enregistrer</Button>
         </form>
-      </Card>
-
-      <Card>
-        <h2 className="aura-h3">Paramètres de la cave</h2>
-        <p className="aura-hint">
-          La température de la cave sert à calculer le temps de sortie des bouteilles avant le service et à ajuster la fin de garde (une cave à 10 °C ou moins prolonge d’un an les vins de garde).
-        </p>
-        <form className="vinora-profile__form" onSubmit={(event) => void saveCellarSettings(event)}>
-          <Input
-            label="Température de la cave (°C)"
-            type="number"
-            min={4}
-            max={24}
-            value={cellarTempC}
-            onChange={(event) => setCellarTempC(event.target.value)}
-            hint="Ex. 12 °C en cave traditionnelle, 10 °C en cave réglée."
-            error={cellarError ?? undefined}
-          />
-          <Button type="submit" size="sm" loading={savingCellar}>
-            Enregistrer
-          </Button>
-        </form>
-      </Card>
-
-      <Card>
-        <h2 className="aura-h3">Sécurité</h2>
-        <ListRow
-          icon={<LockGlyph />}
-          title="Mot de passe"
-          subtitle="Modifier le mot de passe de ce compte"
-          onClick={openPassword}
-        />
-      </Card>
-
-      <section className="vinora-profile__section">
-        <h2 className="aura-h3">Notifications & installation</h2>
-        <PushCard appName="VINORA" />
-        <PwaInstallCard appName="VINORA" />
-        <p className="aura-hint">
-          Sur iPhone, ouvre VINORA dans Safari puis « Partager → Ajouter à l'écran d'accueil ».
-        </p>
-      </section>
-
-      <Card>
-        <h2 className="aura-h3">Changer de profil</h2>
-        <p className="aura-hint">
-          Un ami peut se connecter avec son propre compte : ses bouteilles restent séparées des tiennes.
-        </p>
-        <Button
-          variant="outline"
-          icon={<SwitchGlyph />}
-          onClick={() => {
-            setNotice(null)
-            setSignOutSheet(true)
-          }}
-        >
-          Se déconnecter
-        </Button>
-      </Card>
+      </Sheet>
 
       <Sheet
-        open={passwordSheet}
-        onClose={() => setPasswordSheet(false)}
+        open={sheet === "temp"}
+        onClose={() => setSheet(null)}
+        title="Température de la cave"
+        description="Entre 4 et 24 °C."
+        className="vinora-form-sheet"
+      >
+        <form className="vinora-profile__form" onSubmit={(event) => void saveCellarSettings(event)}>
+          <div className="vinora-profile__stepper">
+            <button type="button" aria-label="Moins" onClick={() => setCellarTempC(String(Math.max(4, (Number.isFinite(tempNumber) ? tempNumber : 12) - 1)))}>−</button>
+            <strong className="aura-num">{cellarTempC}<small> °C</small></strong>
+            <button type="button" aria-label="Plus" onClick={() => setCellarTempC(String(Math.min(24, (Number.isFinite(tempNumber) ? tempNumber : 12) + 1)))}>+</button>
+          </div>
+          <p className="aura-hint">12 °C en cave traditionnelle, 10 °C en cave réglée. Une cave à 10 °C ou moins prolonge d’un an les vins de garde. Elle sert aussi à calculer le temps de sortie avant le service.</p>
+          {cellarError ? <p className="aura-error-text" role="alert">{cellarError}</p> : null}
+          <Button type="submit" block loading={savingCellar}>Enregistrer</Button>
+        </form>
+      </Sheet>
+
+      <Sheet
+        open={sheet === "password"}
+        onClose={() => setSheet(null)}
         title="Changer le mot de passe"
         description="Le changement prend effet immédiatement sur ce compte."
+        className="vinora-form-sheet"
       >
         <form className="vinora-profile__form" onSubmit={(event) => void savePassword(event)}>
           <Input
@@ -325,13 +369,22 @@ export function ProfilePage({ onBack }: { onBack: () => void }) {
       </Sheet>
 
       <Sheet
-        open={signOutSheet}
-        onClose={() => setSignOutSheet(false)}
-        title="Changer de profil ?"
-        description="Tu quittes ce compte. Une autre personne pourra alors se connecter avec le sien."
+        open={sheet === "notifications"}
+        onClose={() => { setSheet(null); void push.refresh() }}
+        title="Notifications"
+        className="vinora-form-sheet"
+      >
+        <PushCard appName="VINORA" />
+      </Sheet>
+
+      <Sheet
+        open={sheet === "signout"}
+        onClose={() => setSheet(null)}
+        title="Se déconnecter ?"
+        description="Tu quittes ce compte. Une autre personne pourra se connecter avec le sien : ses bouteilles restent séparées des tiennes."
       >
         <div className="vinora-profile__actions">
-          <Button variant="ghost" onClick={() => setSignOutSheet(false)}>
+          <Button variant="ghost" onClick={() => setSheet(null)}>
             Annuler
           </Button>
           <Button variant="danger" loading={signingOut} onClick={() => void confirmSignOut()}>
@@ -340,6 +393,22 @@ export function ProfilePage({ onBack }: { onBack: () => void }) {
         </div>
       </Sheet>
     </div>
+  )
+}
+
+function SettingRow({ icon, title, hint, value, onClick }: {
+  icon: ReactNode
+  title: string
+  hint: string
+  value?: ReactNode
+  onClick: () => void
+}) {
+  return (
+    <button type="button" className="vinora-profile__row" onClick={onClick}>
+      <span className="vinora-profile__row-icon" aria-hidden="true">{icon}</span>
+      <span className="vinora-profile__row-body"><strong>{title}</strong><small>{hint}</small></span>
+      <span className="vinora-profile__row-value">{value}<i aria-hidden="true">›</i></span>
+    </button>
   )
 }
 
@@ -352,10 +421,45 @@ function LockGlyph() {
   )
 }
 
-function SwitchGlyph() {
+function GearGlyph() {
   return (
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M15 4h4a1 1 0 0 1 1 1v4M20 4l-5 5M9 20H5a1 1 0 0 1-1-1v-4M4 20l5-5" />
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" />
+    </svg>
+  )
+}
+
+function SnowGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" />
+    </svg>
+  )
+}
+
+function PinGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 21s6-5.2 6-10a6 6 0 0 0-12 0c0 4.800 6 10 6 10Z" />
+      <circle cx="12" cy="11" r="2" />
+    </svg>
+  )
+}
+
+function UserGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0 1 16 0" />
+    </svg>
+  )
+}
+
+function BellGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2ZM10 20a2 2 0 0 0 4 0" />
     </svg>
   )
 }

@@ -57,3 +57,177 @@
   justify-content: flex-end;
   flex-wrap: wrap;
 }
+
+/* ===== Profil : identité, chiffres, réglages en lignes ===== */
+.vinora-profile__id {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.vinora-profile__id h1 { margin: 10px 0 0; }
+.vinora-profile__id p { margin: 0; }
+
+.vinora-profile__avatar-wrap { position: relative; }
+
+.vinora-profile .vinora-profile__avatar {
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  font-family: var(--aura-font-display);
+  font-size: 32px;
+  font-weight: 700;
+  box-shadow: var(--aura-shadow-2);
+}
+
+.vinora-profile__edit {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 3px solid var(--aura-bg);
+  border-radius: 50%;
+  background: var(--aura-surface);
+  color: var(--aura-accent-strong);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.vinora-profile__pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+
+.vinora-profile__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+
+.vinora-profile__stats > div {
+  display: grid;
+  gap: 2px;
+  padding: 12px;
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-r-md);
+  background: var(--aura-surface);
+  text-align: center;
+}
+
+.vinora-profile__stats strong {
+  font-family: var(--aura-font-display);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.vinora-profile__stats span {
+  color: var(--aura-ink-3);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.vinora-profile__group-wrap { display: grid; gap: 8px; }
+
+.vinora-profile__lbl {
+  margin: 0;
+  color: var(--aura-ink-3);
+  font-family: var(--aura-font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.vinora-profile__group {
+  overflow: hidden;
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-r-lg);
+  background: var(--aura-surface);
+}
+
+.vinora-profile__row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 0;
+  border-top: 1px solid var(--aura-line);
+  background: transparent;
+  color: var(--aura-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vinora-profile__row:first-child { border-top: 0; }
+
+.vinora-profile__row-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--aura-accent-soft);
+  color: var(--aura-accent-strong);
+}
+
+.vinora-profile__row-body { display: grid; min-width: 0; }
+.vinora-profile__row-body strong { font-size: var(--aura-text-body); font-weight: 600; line-height: 1.3; }
+.vinora-profile__row-body small { color: var(--aura-ink-3); font-size: var(--aura-text-xs); line-height: 1.3; }
+
+.vinora-profile__row-value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 130px;
+  overflow: hidden;
+  color: var(--aura-ink);
+  font-size: var(--aura-text-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vinora-profile__row-value i { color: var(--aura-ink-3); font-style: normal; }
+
+.vinora-profile__logout {
+  justify-self: center;
+  padding: 10px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--aura-danger);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vinora-profile__tagline { margin: 0; text-align: center; }
+
+.vinora-profile__stepper { display: flex; align-items: center; justify-content: center; gap: 22px; }
+
+.vinora-profile__stepper button {
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--aura-line);
+  border-radius: 50%;
+  background: var(--aura-surface);
+  color: var(--aura-ink);
+  font: inherit;
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.vinora-profile__stepper strong {
+  min-width: 96px;
+  font-family: var(--aura-font-display);
+  font-size: 44px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  text-align: center;
+}
+
+.vinora-profile__stepper small { color: var(--aura-ink-3); font-family: var(--aura-font-sans); font-size: 18px; font-weight: 450; letter-spacing: 0; }

@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f6f2e9">
+<title>VINORA — Maquette : configurer ma cave & vue 3D</title>
+<style>
+:root{--bg:#f6f2e9;--paper:#fffdf8;--ink:#302725;--muted:#817873;--line:#e9e1d6;--wine:#6E2337;--dark:#4a1d2b;--olive:#667653;--gold:#bd9452;--serif:Georgia,'Times New Roman',serif;--sans:Inter,'Segoe UI',Arial,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans)}button,input,select{font:inherit}button{cursor:pointer}
+.shell{max-width:1180px;margin:auto;padding:0 30px 60px}
+.topbar{height:76px;display:flex;align-items:center;justify-content:space-between;gap:18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#f6f2e9ed;backdrop-filter:blur(12px);z-index:5}
+.brand{display:flex;align-items:center;gap:10px;color:var(--wine);font-weight:750;letter-spacing:.18em;white-space:nowrap}
+.mark{width:37px;height:37px;border:1px solid #d5bdad;border-radius:50%;display:grid;place-items:center;font:italic 24px var(--serif);letter-spacing:0}
+.steps{display:flex;gap:6px;align-items:center}.step-pill{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:7px 13px;font-size:12px;display:flex;gap:7px;align-items:center}
+.step-pill b{width:19px;height:19px;border-radius:50%;background:#eae1d6;display:grid;place-items:center;font-size:10px;color:var(--muted)}
+.step-pill.active{background:var(--wine);border-color:var(--wine);color:white}.step-pill.active b{background:#ffffff30;color:white}.step-pill.done b{background:#e4eadb;color:var(--olive)}
+.badge-demo{font-size:10px;letter-spacing:.12em;color:var(--muted);border:1px dashed #cdbda9;border-radius:6px;padding:5px 8px;white-space:nowrap}
+.view{display:none;padding:34px 0 10px;animation:fade .25s ease}.view.active{display:block}@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.eyebrow{font-size:11px;letter-spacing:.16em;color:var(--wine);font-weight:700;margin:0 0 9px}
+h1{font:400 clamp(30px,4vw,44px)/1.12 var(--serif);letter-spacing:-.03em;margin:0}h2{font:400 24px/1.2 var(--serif);margin:0}h3{font:400 20px var(--serif);margin:0}
+.sub,.muted{color:var(--muted)}.lead{margin:10px 0 24px;color:var(--muted);max-width:670px}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px}
+.btn{border:1px solid var(--line);border-radius:9px;padding:10px 15px;background:var(--paper);color:var(--ink);font-weight:600;transition:.15s}.btn:hover{border-color:#cfbda9}.btn.primary{background:var(--wine);border-color:var(--wine);color:white}.btn.primary:hover{background:#5a1d2d}.btn.ghost{background:transparent}.btn.small{font-size:12px;padding:7px 10px}.btn.icon{width:36px;height:36px;padding:0;font-size:17px;display:grid;place-items:center}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.actions{display:flex;justify-content:space-between;gap:12px;margin-top:22px;flex-wrap:wrap}
+.type-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.type-card{text-align:left;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px;transition:.18s;position:relative}
+.type-card:hover{border-color:#c9b5a1;transform:translateY(-2px)}.type-card.selected{border-color:var(--wine);box-shadow:0 0 0 2px #6e23371f;background:#fdf8f5}
+.type-card .ic{width:38px;height:38px;border-radius:10px;background:#f1e8dd;color:var(--wine);display:grid;place-items:center;font-size:19px;margin-bottom:12px}
+.type-card strong{display:block;font-size:15px;margin-bottom:5px}.type-card span{font-size:12px;color:var(--muted)}
+.type-card .recommended{position:absolute;top:13px;right:13px;font-size:10px;color:var(--olive);background:#eff1e9;border-radius:20px;padding:3px 8px}
+.control-grid{display:grid;grid-template-columns:1.15fr .85fr 1.15fr;gap:14px;margin-top:16px}
+.control{background:var(--paper);border:1px solid var(--line);border-radius:13px;padding:17px}.control label.title{font-size:12px;color:var(--muted);display:block;margin-bottom:11px}
+.big-num{font:30px var(--serif);color:var(--wine)}.big-num small{font:12px var(--sans);color:var(--muted);margin-left:3px}
+input[type=range]{width:100%;accent-color:var(--wine);margin:12px 0 3px}input[type=number]{width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:20px var(--serif)}
+.stepper{display:flex;align-items:center;gap:12px}.stepper .btn{border-radius:50%}.ticks{display:flex;justify-content:space-between;font-size:10px;color:var(--muted)}
+.summary{display:flex;gap:26px;align-items:center;flex-wrap:wrap;background:var(--dark);color:#fff8f0;border-radius:13px;padding:16px 22px;margin:16px 0}
+.summary .item{display:grid;gap:1px}.summary .item span{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#d9b9a9}.summary .item strong{font:22px var(--serif)}.summary .note{margin-left:auto;font-size:12px;color:#e7d2c7;max-width:260px}
+.cellar-layout{display:grid;grid-template-columns:1.1fr .9fr;gap:18px;align-items:start}
+.shelf-row{display:grid;grid-template-columns:auto 1fr auto;gap:13px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.shelf-row:first-of-type{border-top:0}.shelf-num{width:32px;height:32px;border-radius:9px;background:#f0e7db;color:var(--wine);display:grid;place-items:center;font-weight:700;font-size:13px}
+.shelf-row strong{font-size:13px;display:block}.shelf-row small{font-size:11px;color:var(--muted)}
+.swatch-pick{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.swatch{width:24px;height:24px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0;box-shadow:0 0 0 1px #00000012;transition:.15s}
+.swatch:hover{transform:scale(1.1)}.swatch.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--paper),0 0 0 3px var(--ink)}
+.mini{display:flex;flex-direction:column;gap:5px;background:var(--dark);border-radius:12px;padding:14px;margin-top:4px}
+.mini-bar{height:26px;border-radius:5px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;color:#fff;font-size:11px;box-shadow:inset 0 -3px 0 #0003}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:14px}.legend span{font-size:11px;color:var(--muted);display:flex;gap:5px;align-items:center}.legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.door{width:var(--w);height:var(--h);margin-left:calc(var(--w)/-2);margin-top:calc(var(--h)/-2);transform:translateZ(calc(var(--d)/2 + 3px));border:1px solid #ffffff38;border-radius:5px;background:linear-gradient(115deg,#ffffff2b,#ffffff08 45%,#ffffff1c);pointer-events:none}
+.hint{position:absolute;left:14px;bottom:12px;color:#d5bdb0;font-size:11px;background:#0005;border-radius:20px;padding:5px 10px;pointer-events:none}
+.scene-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:13px}.scene-tools .sep{width:1px;height:26px;background:var(--line);margin:0 3px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:6px 11px;font-size:11px;color:var(--muted)}.chip.on{background:var(--wine);border-color:var(--wine);color:white}
+.info-line{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:12px}.info-line:first-of-type{border-top:0}.info-line span{color:var(--muted)}.info-line strong{text-align:right}
+.big-stat{display:flex;align-items:baseline;gap:8px;margin:8px 0 4px}.big-stat strong{font:38px var(--serif);color:var(--wine)}.big-stat span{font-size:12px;color:var(--muted)}
+.progress{height:9px;border-radius:9px;background:#ece4d8;overflow:hidden;margin:11px 0}.progress i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--olive),#9aab79);transition:width .3s}
+.notice{padding:12px 14px;background:#f0eadf;border-radius:10px;color:#655b50;font-size:12px;margin-top:14px}
+.three-wrap{position:relative;height:570px;border-radius:16px;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#3d2b2d,#1b1315 72%);border:1px solid #ffffff12}
+.three-wrap .hint{top:12px;bottom:auto}
+#threeHost{position:absolute;inset:0}#threeHost canvas{display:block;width:100%;height:100%}
+.footer{margin-top:24px;padding-top:16px;border-top:1px solid var(--line);color:#948a82;font-size:11px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media(max-width:860px){.control-grid{grid-template-columns:1fr}.type-grid{grid-template-columns:1fr}.cellar-layout{grid-template-columns:1fr}.steps .step-pill span{display:none}.scene-wrap{min-height:500px}.three-wrap{height:500px}}
+@media(max-width:620px){.shell{padding:0 15px 40px}.topbar{height:64px;gap:8px}.badge-demo{display:none}.brand{letter-spacing:.12em;font-size:13px}.mark{width:32px;height:32px;font-size:20px}.steps{gap:4px}.step-pill{padding:6px 8px;font-size:11px}.step-pill b{width:17px;height:17px}.summary{gap:16px}.summary .note{margin-left:0;max-width:none}.actions{flex-direction:column-reverse}.actions .btn{width:100%}.scene-tools{gap:6px}.scene-tools .btn.small{padding:6px 8px;font-size:11px}.scene-tools .sep{margin:0}}
+</style></head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <div class="brand"><span class="mark">V</span><span>VINORA</span></div>
+    <nav class="steps" id="steps"></nav>
+    <div class="badge-demo">MAQUETTE · AUCUN CODE</div>
+  </header>
+  <main id="app"></main>
+  <footer class="footer"><span>VINORA · Votre cave, au bon moment.</span><span>Prototype interactif — aucune donnée n'est envoyée ni enregistrée.</span></footer>
+</div>
+<script>
+const TYPES={
+  service:{label:'De service',ic:'⌁',desc:'Accès quotidien, bouteilles prêtes à boire.',temp:10,cap:50,note:'Zone fraîche, ouverture fréquente.'},
+  vieillissement:{label:'De vieillissement',ic:'◷',desc:'Garde longue, température et lumière stables.',temp:13,cap:60,note:'Obscurité et stabilité avant tout.'},
+  classique:{label:'Classique',ic:'◫',desc:'Étagères murales, sans meuble ni régulation de température.',temp:18,ambient:true,cap:50,note:'Pas de régulation : privilégiez un mur frais et à l’abri de la lumière.'}
+};
+const COLORS={
+  'Rouge':'#6E2337','Blanc':'#D8C48C','Rosé':'#D98A86','Bulles':'#E4C36A',
+  'Service':'#7D8C63','Vieillissement':'#5A3A46','À boire':'#B07A3C','Mixte':'#9A8574'
+};
+const GROUPS=[['Couleur de vin',['Rouge','Blanc','Rosé','Bulles']],['Usage',['Service','Vieillissement','À boire']],['Autre',['Mixte']]];
+const state={step:1,type:'classique',capacity:50,shelves:5,temp:12,assignments:[],fill:70,rx:-8,ry:-8,door:true,selected:0};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const perShelf=()=>Math.round(state.capacity/state.shelves);
+const perLevel=()=>Math.ceil(state.capacity/(state.shelves*2));
+const colorOf=i=>COLORS[state.assignments[i]||'Mixte']||COLORS.Mixte;
+function dims(){const cols=Math.min(14,Math.max(1,perLevel()));return {w:Math.max(260,Math.min(760,cols*36+48)),h:Math.max(220,Math.min(820,state.shelves*104+60)),d:240}}
+function tempControl(){if(TYPES[state.type].ambient)return `<div class="control"><label class="title">Température</label><div class="big-num">Ambiante</div><p class="muted" style="font-size:12px;margin:6px 0 0">Pas de consigne : vos étagères sont fixées au mur. Mieux vaut un endroit frais et à l'abri de la lumière.</p></div>`;return `<div class="control"><label class="title">Température de consigne</label><div class="big-num"><span id="tempVal">${state.temp}</span><small>°C</small></div><input type="range" min="6" max="20" step="1" value="${state.temp}" oninput="state.temp=+this.value;document.querySelector('#tempVal').textContent=this.value;document.querySelector('#sumTemp').textContent=this.value+' °C'"><div class="ticks"><span>6 °C</span><span>20 °C</span></div></div>`}
+
+function applyType(k){const t=TYPES[k];state.type=k;state.capacity=t.cap;state.temp=t.temp;initAssignments();render()}
+function initAssignments(){const cycle=['Rouge','Rouge','Blanc','Rosé','Bulles','Mixte','Service','Vieillissement','À boire'];state.assignments=Array.from({length:state.shelves},(_,i)=>cycle[i%cycle.length]);state.selected=0}
+function setShelves(n){state.shelves=Math.max(2,Math.min(8,n));initAssignments();render()}
+function setAssign(i,v){state.assignments[i]=v;state.selected=i;render()}
+function go(n){state.step=n;render()}
+function nav(){const names=['Configurer','Étagères','Vue 3D'];$('#steps').innerHTML=names.map((n,i)=>`<button class="step-pill ${state.step===i+1?'active':state.step>i+1?'done':''}" onclick="go(${i+1})"><b>${state.step>i+1?'✓':i+1}</b><span>${n}</span></button>`).join('')}
+
+function step1(){return `<section class="view active"><p class="eyebrow">ÉTAPE 1 SUR 3 · VOTRE ÉQUIPEMENT</p><h1>${state.type==='classique'?'Configurer mes étagères':'Configurer ma cave'}</h1><p class="lead">Quelques réglages pour décrire votre cave réelle. Ils serviront de base à l'organisation des étagères et à la vue 3D.</p>
+<div class="type-grid">${Object.entries(TYPES).map(([k,t])=>`<button class="type-card ${state.type===k?'selected':''}" onclick="applyType('${k}')"><span class="ic">${t.ic}</span><span class="recommended">${t.ambient?'Ambiante':t.temp+' °C'} · ${t.cap} bt.</span><strong>${t.label}</strong><span>${t.desc}</span></button>`).join('')}</div>
+<div class="control-grid">
+  <div class="control"><label class="title">Capacité totale</label><div class="big-num"><span id="capVal">${state.capacity}</span><small>bouteilles</small></div><input type="range" min="24" max="480" step="12" value="${state.capacity}" oninput="state.capacity=+this.value;document.querySelector('#capVal').textContent=this.value;document.querySelector('#sumCap').textContent=this.value;document.querySelector('#sumPer').textContent=Math.round(this.value/state.shelves)"><div class="ticks"><span>24</span><span>480</span></div></div>
+  <div class="control"><label class="title">Nombre d'étagères</label><div class="stepper"><button class="btn icon" onclick="setShelves(state.shelves-1)">−</button><div class="big-num" id="shVal">${state.shelves}</div><button class="btn icon" onclick="setShelves(state.shelves+1)">＋</button></div><div class="ticks" style="margin-top:16px"><span>2</span><span>8 étagères</span></div></div>
+  ${tempControl()}
+</div>
+<div class="summary"><div class="item"><span>Capacité</span><strong id="sumCap">${state.capacity} bt.</strong></div><div class="item"><span>Étagères</span><strong id="sumSh">${state.shelves}</strong></div><div class="item"><span>Par étagère</span><strong id="sumPer">${perShelf()} bt.</strong></div><div class="item"><span>Température</span><strong id="sumTemp">${TYPES[state.type].ambient?'Ambiante':state.temp+' °C'}</strong></div><div class="note">${TYPES[state.type].note}</div></div>
+<div class="actions"><button class="btn ghost" onclick="toast()">Enregistrer et quitter plus tard</button><button class="btn primary" onclick="go(2)">Définir les étagères →</button></div></section>`}
+
+function step2(){return `<section class="view active"><p class="eyebrow">ÉTAPE 2 SUR 3 · ORGANISATION</p><h1>Quelle étagère pour quel vin ?</h1><p class="lead">Attribuez une couleur ou un usage à chaque étagère. Chaque étagère accueille environ <strong>${perShelf()} bouteilles</strong>, réparties sur <strong>deux hauteurs</strong> (${perLevel()} par niveau).</p>
+<div class="cellar-layout"><section class="panel"><div class="row"><h3>Étagères de la cave</h3><span class="muted" style="font-size:12px">${state.shelves} niveaux</span></div>
+<div style="margin-top:10px">${state.assignments.map((a,i)=>`<div class="shelf-row"><div class="shelf-num">${i+1}</div><div><strong>Étagère ${i+1}</strong><small>${perShelf()} bouteilles · ${esc(a)}</small></div><div class="swatch-pick">${GROUPS.flatMap(g=>g[1]).map(c=>`<button class="swatch ${a===c?'on':''}" style="background:${COLORS[c]}" title="${c}" aria-label="${c}" onclick="setAssign(${i},'${c}')"></button>`).join('')}</div></div>`).join('')}</div>
+<div class="legend">${Object.entries(COLORS).map(([n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join('')}</div></section>
+<aside><section class="panel"><div class="row"><h3>Aperçu de la cave</h3><button class="btn small" onclick="autoAssign()">Répartition auto</button></div><div class="mini">${state.assignments.map((a,i)=>`<div class="mini-bar" style="background:${colorOf(i)}"><span>Étagère ${i+1}</span><span>${esc(a)}</span></div>`).join('')}</div><div class="notice">Les étagères de service se placent de préférence à hauteur d'yeux ; la garde se répartit en bas, à l'abri de la lumière.</div></section></aside></div>
+<div class="actions"><button class="btn ghost" onclick="go(1)">← Retour à la configuration</button><button class="btn primary" onclick="go(3)">Voir la cave en 3D →</button></div></section>`}
+
+function infoPanel(){const i=state.selected,a=state.assignments[i]||'Mixte',cap=perShelf(),filled=Math.round(cap*state.fill/100),total=Math.round(state.capacity*state.fill/100);return `<aside><section class="panel"><p class="eyebrow" style="margin-bottom:6px">SÉLECTION</p><div class="row"><h2>Étagère ${i+1}</h2><span class="badge-demo" style="color:${colorOf(i)};border-color:${colorOf(i)}">● ${esc(a)}</span></div>
+<div class="info-line"><span>Rôle</span><strong>${esc(a)}</strong></div><div class="info-line"><span>Capacité</span><strong>${cap} bouteilles (${perLevel()} × 2)</strong></div><div class="info-line"><span>Remplissage estimé</span><strong>${filled} bouteilles</strong></div><div class="info-line"><span>Température zone</span><strong>${TYPES[state.type].ambient?'Ambiante':state.temp+' °C'}</strong></div><div class="info-line"><span>Format estimé</span><strong>${dims().w} × ${dims().h} × ${dims().d} cm</strong></div>
+<div class="chips" style="margin-top:14px">${state.assignments.map((x,n)=>`<button class="chip ${n===i?'on':''}" onclick="selectShelf(${n})">${n+1}</button>`).join('')}</div></section>
+<section class="panel" style="margin-top:14px"><h3>Remplissage global</h3><div class="big-stat"><strong>${total}</strong><span>/ ${state.capacity} bouteilles · ${state.fill} %</span></div><div class="progress"><i style="width:${state.fill}%"></i></div><div class="legend">${Object.entries(COLORS).map(([n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join('')}</div></section></aside>`}
+
+function step3(){const classic=state.type==='classique';return `<section class="view active"><p class="eyebrow">ÉTAPE 3 SUR 3 · VISUALISATION</p><h1>${classic?'Mes étagères en 3D':'Votre cave en 3D'}</h1><p class="lead">${classic?'Vue indicative de vos étagères murales.':'Vue indicative du remplissage.'} Les bouteilles sont colorées selon l'affectation de leur étagère.</p>
+<div class="cellar-layout"><div><div class="scene-tools"><button class="btn icon" onclick="turn(-15,0)" aria-label="Tourner à gauche">↶</button><button class="btn icon" onclick="turn(15,0)" aria-label="Tourner à droite">↷</button><button class="btn icon" onclick="turn(0,-6)" aria-label="Penchement haut">↑</button><button class="btn icon" onclick="turn(0,6)" aria-label="Penchement bas">↓</button><span class="sep"></span><button class="btn small" onclick="preset(0,0)">Face</button><button class="btn small" onclick="preset(-8,-10)">3/4</button><button class="btn small" onclick="preset(-30,-6)">Dessus</button></div>
+<div class="three-wrap" id="threeWrap"><div id="threeHost"></div><div class="hint">Glissez pour faire tourner ${classic?'les étagères':'la cave'} · cliquez sur une étagère</div></div>
+<div class="scene-tools"><span class="muted" style="font-size:12px">Remplissage</span><input type="range" min="0" max="100" value="${state.fill}" style="flex:1;min-width:130px" oninput="state.fill=+this.value;window.ThreeCave&&window.ThreeCave.rebuild();syncInfo()"><button class="btn small" onclick="fillAll(100)">Remplir</button><button class="btn small" onclick="fillAll(0)">Vider</button>${classic?'':'<span class="sep"></span><button class="btn small" id="doorBtn" onclick="toggleDoor()">'+(state.door?'Masquer la porte':'Afficher la porte')+'</button>'}</div>
+</div>${infoPanel()}</div>
+<div class="actions"><button class="btn ghost" onclick="go(2)">← Modifier les étagères</button><button class="btn primary" onclick="toast()">Valider cette configuration</button></div></section>`}
+
+function syncInfo(){const panel=$('#app .cellar-layout aside .panel:last-child');if(panel){const total=Math.round(state.capacity*state.fill/100);panel.querySelector('.big-stat').innerHTML=`<strong>${total}</strong><span>/ ${state.capacity} bouteilles · ${state.fill} %</span>`;panel.querySelector('.progress i').style.width=state.fill+'%'}const lines=document.querySelectorAll('#app .cellar-layout aside .info-line');if(lines[2])lines[2].querySelector('strong').textContent=Math.round(perShelf()*state.fill/100)+' bouteilles';const r=$('#app input[type=range]');if(r)r.value=state.fill}
+function selectShelf(i){state.selected=i;const a=$('#app .cellar-layout aside');if(a)a.outerHTML=infoPanel();window.ThreeCave&&window.ThreeCave.updateSelection()}
+function turn(dx,dy){state.ry+=dx;state.rx=Math.max(-40,Math.min(12,state.rx+dy));window.ThreeCave&&window.ThreeCave.view()}
+function preset(x,y){state.rx=x;state.ry=y;window.ThreeCave&&window.ThreeCave.view()}
+function fillAll(v){state.fill=v;window.ThreeCave&&window.ThreeCave.rebuild();syncInfo()}
+function toggleDoor(){state.door=!state.door;const b=$('#doorBtn');if(b)b.textContent=state.door?'Masquer la porte':'Afficher la porte';window.ThreeCave&&window.ThreeCave.updateDoor()}
+function autoAssign(){const pool=['Rouge','Blanc','Rosé','Bulles','Service','Vieillissement','À boire','Mixte'];state.assignments=state.assignments.map((_,i)=>pool[(i*3)%pool.length]);render()}
+function toast(){alert('Maquette : cette action serait enregistrée dans l’application réelle.')}
+
+function render(){nav();const app=$('#app');app.innerHTML=state.step===1?step1():state.step===2?step2():step3();if(state.step===3)requestAnimationFrame(()=>window.ThreeCave&&window.ThreeCave.mount())}
+window.state=state;initAssignments();render();
+</script>
+<script src="./maquette-assets/three.global.js"></script>
+<script>
+const THREE=window.THREE;
+
+const st=window.state;
+const HEX={Rouge:0x6E2337,Blanc:0xD8C48C,Rosé:0xD98A86,Bulles:0xE4C36A,Service:0x7D8C63,Vieillissement:0x5A3A46,'À boire':0xB07A3C,Mixte:0x9A8574};
+let W=400,H=520,D=240;
+function dimensions(){const cols=Math.min(14,Math.max(1,Math.ceil(st.capacity/(st.shelves*2))));W=Math.max(260,Math.min(760,cols*36+48));H=Math.max(220,Math.min(820,st.shelves*104+60));D=240}
+let host,renderer,scene,camera,doorGroup,bottleGroup,shelfMeshes=[],shelfMats=[],currentHost=null;
+let need=true,dragging=false,moved=0,lastX=0,lastY=0;
+const cache={},G={};
+function geo(){
+ G.body=new THREE.CylinderGeometry(11,11,54,18);
+ G.shoulder=new THREE.CylinderGeometry(4.6,11,9,18);
+ G.neck=new THREE.CylinderGeometry(4.6,4.6,13,12);
+ G.capsule=new THREE.CylinderGeometry(5.2,5.2,7,12);
+ G.label=new THREE.CylinderGeometry(11.35,11.35,18,18,1,true);
+ G.band=new THREE.CylinderGeometry(11.5,11.5,3,18,1,true);
+ G.base=new THREE.CircleGeometry(11,18);
+ G.capTop=new THREE.CircleGeometry(5,12);
+ G.capIn=new THREE.CircleGeometry(3,12);
+}
+function mats(hex){
+ if(cache[hex])return cache[hex];
+ const c=new THREE.Color(hex);
+ const glass=new THREE.MeshStandardMaterial({color:c.clone().multiplyScalar(.42),roughness:.18,metalness:.18,transparent:true,opacity:.97});
+ cache[hex]={glass,
+  label:new THREE.MeshStandardMaterial({color:0xF4E8D2,roughness:.9,side:THREE.DoubleSide}),
+  band:new THREE.MeshStandardMaterial({color:c,roughness:.7,side:THREE.DoubleSide}),
+  foil:new THREE.MeshStandardMaterial({color:0xC7A055,roughness:.35,metalness:.6}),
+  foilIn:new THREE.MeshStandardMaterial({color:0x8A6A34,roughness:.6,metalness:.35})};
+ return cache[hex];
+}
+function cyl(g,m,z){const o=new THREE.Mesh(g,m);o.rotation.x=Math.PI/2;o.position.z=z;return o}
+function shelfY(i){const top=H/2-24,bot=-H/2+24,gap=(top-bot)/st.shelves;return top-gap*(i+.5)}
+function cabinet(){
+ dimensions();
+ const group=new THREE.Group();scene.add(group);
+ const classic=st.type==='classique';
+ const wood=new THREE.MeshStandardMaterial({color:classic?0xD0A873:0xC7A172,roughness:.78});
+ const dark=new THREE.MeshStandardMaterial({color:classic?0x9A7046:0x8A6442,roughness:.8});
+ const inner=new THREE.MeshStandardMaterial({color:0x2C2220,roughness:.95});
+ const shell=new THREE.MeshStandardMaterial({color:0x3B2F2C,roughness:.8});
+ const add=(g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.receiveShadow=true;group.add(o);return o};
+ shelfMeshes=[];shelfMats=[];doorGroup=new THREE.Group();
+ if(classic){
+  const wall=new THREE.Mesh(new THREE.PlaneGeometry(Math.max(1200,W*2),Math.max(900,H*1.6)),new THREE.MeshStandardMaterial({color:0xE9DECC,roughness:.96}));
+  wall.position.set(0,20,-D/2-24);group.add(wall);
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(Math.max(1200,W*2),Math.max(900,H*1.6)),new THREE.MeshStandardMaterial({color:0xD8C9B2,roughness:.95}));
+  floor.rotation.x=-Math.PI/2;floor.position.set(0,-H/2-50,60);group.add(floor);
+  for(let i=0;i<st.shelves;i++){
+   const y=shelfY(i),sm=wood.clone();
+   const s=add(new THREE.BoxGeometry(W-24,12,D-24),sm,0,y-6,0);s.userData.shelf=i;shelfMeshes.push(s);shelfMats.push(sm);
+   [-1,1].forEach(side=>{const br=add(new THREE.BoxGeometry(8,32,74),dark,side*(W/2-40),y-25,-D/2+40);br.rotation.x=-.18});
+  }
+  doorGroup.visible=false;
+ } else {
+  add(new THREE.BoxGeometry(W,H,10),inner,0,0,-D/2);
+  add(new THREE.BoxGeometry(12,H,D),shell,-W/2,0,0);add(new THREE.BoxGeometry(12,H,D),shell,W/2,0,0);
+  add(new THREE.BoxGeometry(W,12,D),shell,0,H/2,0);add(new THREE.BoxGeometry(W,12,D),shell,0,-H/2,0);
+  for(let i=0;i<st.shelves;i++){
+   const y=shelfY(i),sm=wood.clone();
+   const s=add(new THREE.BoxGeometry(W-24,10,D-24),sm,0,y-5,0);s.userData.shelf=i;shelfMeshes.push(s);shelfMats.push(sm);
+   const cols=Math.min(14,Math.max(1,Math.ceil(st.capacity/(st.shelves*2)))),spacing=Math.min(52,(W-44)/cols);
+   for(let c=0;c<=cols;c++)add(new THREE.BoxGeometry(4,14,D-30),dark,-((cols-1)*spacing)/2+(c-.5)*spacing,y+7,0);
+   add(new THREE.BoxGeometry(W-24,8,6),wood,0,y+1,D/2-4);
+  }
+  const old=st.type==='vieillissement';
+  const glass=new THREE.Mesh(new THREE.PlaneGeometry(W,H),new THREE.MeshPhysicalMaterial({color:old?0x4a3a38:0xcfe0e6,transparent:true,opacity:old?.82:.13,roughness:old?.7:.08,metalness:0,side:THREE.DoubleSide,depthWrite:false}));
+  glass.position.z=D/2+6;doorGroup.add(glass);
+  const frame=new THREE.MeshStandardMaterial({color:0x2A2022,roughness:.6,metalness:.2});
+  const fr=(w,h,x,y)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,8),frame);o.position.set(x,y,D/2+6);doorGroup.add(o)};
+  fr(W+16,14,0,H/2+7);fr(W+16,14,0,-H/2-7);fr(14,H,-W/2-7,0);fr(14,H,W/2+7,0);
+ }
+ scene.add(doorGroup);
+}
+function rebuild(){
+ if(!bottleGroup)return;dimensions();
+ bottleGroup.clear();
+ const cols=Math.min(14,Math.max(1,Math.ceil(st.capacity/(st.shelves*2))));
+  const spacing=Math.min(52,(W-44)/cols),scale=Math.min(1,spacing/26),per=cols*2,total=Math.round(st.capacity*st.fill/100);let placed=0;
+ for(let i=0;i<st.shelves;i++){
+  const m=mats(HEX[st.assignments[i]]||HEX.Mixte),y=shelfY(i);
+  const n=Math.min(per,Math.max(0,total-placed));placed+=n;for(let j=0;j<n;j++){
+   const col=j%cols,layer=Math.floor(j/cols);
+   const b=new THREE.Group();b.position.set(-((cols-1)*spacing)/2+col*spacing,y+12+layer*24*scale,96);b.scale.setScalar(scale);b.userData.shelf=i;
+   b.add(cyl(G.body,m.glass,-49));b.add(cyl(G.shoulder,m.glass,-17.5));b.add(cyl(G.neck,m.glass,-6.5));
+   b.add(cyl(G.capsule,m.foil,-4.5));b.add(cyl(G.label,m.label,-60));b.add(cyl(G.band,m.band,-52));
+   const base=new THREE.Mesh(G.base,m.glass);base.rotation.y=Math.PI;base.position.z=-76.2;b.add(base);
+   const top=new THREE.Mesh(G.capTop,m.foil);top.position.z=-.8;b.add(top);
+   const inn=new THREE.Mesh(G.capIn,m.foilIn);inn.position.z=-.7;b.add(inn);
+   bottleGroup.add(b);
+  }
+ }
+ selection();need=true;
+}
+function selection(){shelfMats.forEach((m,i)=>{m.emissive.setHex(i===st.selected?0x5a3a1e:0x000000);m.emissiveIntensity=i===st.selected?.7:0});need=true}
+function door(){if(doorGroup)doorGroup.visible=!!st.door;need=true}
+function view(){const e=-st.rx*Math.PI/180,a=st.ry*Math.PI/180,d=Math.max(760,H*1.55,W*1.25);camera.position.set(d*Math.sin(a)*Math.cos(e),d*Math.sin(e),d*Math.cos(a)*Math.cos(e));camera.lookAt(0,0,0);need=true}
+function resize(){if(!renderer||!host)return;const w=host.clientWidth||700,h=host.clientHeight||520;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();need=true}
+function loop(){if(need&&renderer){renderer.render(scene,camera);need=false}requestAnimationFrame(loop)}
+function bind(){
+ host.addEventListener('pointerdown',e=>{dragging=true;moved=0;lastX=e.clientX;lastY=e.clientY;host.setPointerCapture(e.pointerId)});
+ host.addEventListener('pointermove',e=>{if(!dragging)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);st.ry+=dx*.32;st.rx=Math.max(-40,Math.min(12,st.rx-dy*.22));view()});
+ const up=e=>{if(!dragging)return;dragging=false;if(moved<6){const r=renderer.domElement.getBoundingClientRect(),p=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(p,camera);const hits=rc.intersectObjects([...bottleGroup.children,...shelfMeshes],true);if(hits.length){let o=hits[0].object;while(o&&o.userData.shelf===undefined)o=o.parent;if(o)window.selectShelf(o.userData.shelf)}}};
+ host.addEventListener('pointerup',up);host.addEventListener('pointercancel',()=>{dragging=false});
+}
+function init(){
+ const h=document.querySelector('#threeHost');if(!h)return false;
+ if(currentHost===h&&renderer)return true;
+ if(renderer){renderer.dispose();if(renderer.domElement.parentNode)renderer.domElement.parentNode.removeChild(renderer.domElement)}
+ currentHost=h;host=h;h.innerHTML='';
+ scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(38,1,1,4000);
+ renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+ renderer.outputColorSpace=THREE.SRGBColorSpace;
+ renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.35;
+ h.appendChild(renderer.domElement);
+ const old=st.type==='vieillissement';scene.add(new THREE.AmbientLight(0xffe8d0,old?1.15:1.6));
+ const key=new THREE.DirectionalLight(0xfff0d8,old?2.4:3.2);key.position.set(240,420,520);scene.add(key);
+ const fill=new THREE.DirectionalLight(0x9fb8d8,old?.5:1.1);fill.position.set(-340,180,260);scene.add(fill);
+ const inner=new THREE.PointLight(0xffd7a0,old?60:120,900);inner.position.set(0,180,160);scene.add(inner);
+ geo();cabinet();bottleGroup=new THREE.Group();scene.add(bottleGroup);
+ bind();resize();view();loop();return true;
+}
+function mount(){if(!init())return;rebuild();door();selection();view();resize()}
+window.ThreeCave={mount,rebuild:()=>{rebuild();door()},view,updateSelection:selection,updateDoor:door,resize};
+window.addEventListener('resize',()=>window.ThreeCave.resize());
+if(document.querySelector('#threeHost'))mount();
+</script></body></html>

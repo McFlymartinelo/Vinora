@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { useNotify } from "../../aura/notify/react"
-import { Badge, Button, Card, EmptyState, Input, ListRow, Sheet, Skeleton, Switch, cn } from "../../aura/react"
+import { Badge, Button, Card, EmptyState, Input, ListRow, Segmented, Sheet, Skeleton } from "../../aura/react"
 import { BottleFormSheet, type BottleDraft } from "../bottles/BottleFormSheet"
 import { PurchaseFormSheet } from "../purchases/PurchaseFormSheet"
 import { prepareImage, readWineLabel } from "./read-label"
@@ -66,6 +66,8 @@ const COLOR_LABELS: Record<string, string> = {
   other: "Autre",
 }
 
+type ScanMode = "ean" | "label" | "courses"
+
 const BOTTLE_COLORS = ["red", "white", "rose", "orange", "other"] as const
 
 export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) {
@@ -105,6 +107,10 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
   const barcodePhotoInputRef = useRef<HTMLInputElement>(null)
   const bottlePhotoInputRef = useRef<HTMLInputElement>(null)
 
+  const [moreOpen, setMoreOpen] = useState(false)
+  const [torchSupported, setTorchSupported] = useState(false)
+  const [torchOn, setTorchOn] = useState(false)
+  const scannerRef = useRef<import("html5-qrcode").Html5Qrcode | null>(null)
   const [shoppingMode, setShoppingMode] = useState(false)
   const [cameraMode, setCameraMode] = useState<"ean" | "photo">("ean")
   const [shoppingScans, setShoppingScans] = useState<ShoppingScan[]>([])
@@ -445,6 +451,7 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
     setFormLabelFile(file)
     setReadingLabel(true)
     setOcrText(null)
+    setMoreOpen(true)
     setOcrHint("Lecture de l’étiquette…")
     try {
       const reading = await readWineLabel(file, setOcrHint)
@@ -667,6 +674,14 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
           () => {},
         )
         if (disposed && scanner.isScanning) await scanner.stop()
+        if (!disposed) {
+          scannerRef.current = scanner
+          try {
+            setTorchSupported(scanner.getRunningTrackCameraCapabilities().torchFeature().isSupported())
+          } catch {
+            setTorchSupported(false)
+          }
+        }
       } catch {
         if (!disposed) {
           setCameraActive(false)
@@ -683,6 +698,9 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
 
     return () => {
       disposed = true
+      scannerRef.current = null
+      setTorchSupported(false)
+      setTorchOn(false)
       if (scanner?.isScanning) {
         void scanner.stop().then(() => scanner?.clear()).catch(() => scanner?.clear())
       } else {
@@ -776,6 +794,15 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
     setShoppingNotice(`${candidate.name} ajoutée à la session.`)
   }
 
+  function toggleTorch() {
+    const scanner = scannerRef.current
+    if (!scanner) return
+    const next = !torchOn
+    void scanner.getRunningTrackCameraCapabilities().torchFeature().apply(next)
+      .then(() => setTorchOn(next))
+      .catch(() => setCameraError("La lampe n’est pas disponible sur cette caméra."))
+  }
+
   function startCamera() {
     handledScan.current = false
     setCameraError(null)
@@ -807,127 +834,130 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
     else await handleLabel(file)
   }, [handleBottlePhoto, handleLabel, shoppingMode])
 
-  const cameraPanel = cameraMode === "photo" ? (
-    <BottleCapture active onCapture={handlePhotoCapture} />
-  ) : (
-    <Card variant="soft" className="vinora-scanner__camera-card">
-      {cameraActive ? (
-        <>
-          <div id={hostId} className="vinora-scanner__reader" aria-label="Vue de la caméra pour scanner un code-barres" />
-          <Button variant="outline" block onClick={() => setCameraActive(false)}>Fermer la caméra</Button>
-        </>
-      ) : (
-        <div className="vinora-scanner__camera-prompt">
-          <span className="vinora-scanner__mark" aria-hidden="true"><ScannerGlyph /></span>
-          <p className="aura-h3">Place le code-barres dans le cadre</p>
-          <p className="aura-muted">Tiens le téléphone à 15–20 cm, bien parallèle à l’étiquette. La caméra ne s’ouvre qu’après ton accord.</p>
-          <Button block onClick={startCamera}>Ouvrir la caméra</Button>
-          <Button block variant="outline" loading={scanningPhoto} onClick={() => barcodePhotoInputRef.current?.click()}>
-            Lire une photo de code-barres
-          </Button>
-          {shoppingMode ? (
-            <Button block variant="outline" loading={readingBottlePhoto} onClick={() => bottlePhotoInputRef.current?.click()}>
-              Photographier la bouteille entière
-            </Button>
-          ) : null}
-          <input
-            ref={barcodePhotoInputRef}
-            className="aura-sr-only"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              event.target.value = ""
-              if (file) void handleBarcodePhoto(file)
-            }}
-          />
-          <input
-            ref={bottlePhotoInputRef}
-            className="aura-sr-only"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            capture="environment"
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              event.target.value = ""
-              if (file) void handleBottlePhoto(file)
-            }}
-          />
-        </div>
-      )}
-      {cameraError ? <p className="aura-error-text" role="alert">{cameraError}</p> : null}
-    </Card>
+  const scanMode: ScanMode = shoppingMode ? "courses" : cameraMode === "photo" ? "label" : "ean"
+
+  function changeScanMode(next: ScanMode) {
+    if (next === scanMode) return
+    if (next === "courses") {
+      toggleShoppingMode()
+      return
+    }
+    if (shoppingMode) toggleShoppingMode()
+    setCameraActive(false)
+    setCameraMode(next === "label" ? "photo" : "ean")
+  }
+
+  const moreButton = (
+    <Button block variant="outline" onClick={() => setMoreOpen(true)}>Autre façon d’ajouter</Button>
+  )
+
+  const cameraPanel = (
+    <div className="vinora-scanner__capture">
+      {shoppingMode ? (
+        <Segmented
+          label="Source du scan en mode courses"
+          value={cameraMode}
+          onChange={(value) => { setCameraActive(false); setCameraMode(value) }}
+          options={[{ value: "ean", label: "Code-barres" }, { value: "photo", label: "Photo bouteille" }]}
+        />
+      ) : null}
+      <div className="vinora-scanner__stage">
+        {cameraMode === "photo" ? (
+          <BottleCapture active onCapture={handlePhotoCapture} />
+        ) : cameraActive ? (
+          <>
+            <div id={hostId} className="vinora-scanner__reader" aria-label="Vue de la caméra pour scanner un code-barres" />
+            <span className="vinora-scanner__viewfinder vinora-scanner__viewfinder--live" aria-hidden="true"><i /><i /><i /><i /></span>
+            <div className="vinora-scanner__stage-actions">
+              {torchSupported ? (
+                <Button variant="outline" size="sm" aria-pressed={torchOn} onClick={toggleTorch}>{torchOn ? "Éteindre la lampe" : "Allumer la lampe"}</Button>
+              ) : null}
+              <Button variant="outline" size="sm" onClick={() => setCameraActive(false)}>Fermer la caméra</Button>
+            </div>
+          </>
+        ) : (
+          <div className="vinora-scanner__camera-prompt">
+            <span className="vinora-scanner__viewfinder" aria-hidden="true"><i /><i /><i /><i /></span>
+            <span className="vinora-scanner__mark" aria-hidden="true"><ScannerGlyph /></span>
+            <p className="aura-h3">Place le code-barres dans le cadre</p>
+            <p className="aura-muted">Tiens le téléphone à 15–20 cm, parallèle à l’étiquette. La caméra ne s’ouvre qu’après ton accord.</p>
+            <Button block onClick={startCamera}>Ouvrir la caméra</Button>
+          </div>
+        )}
+      </div>
+      {cameraError ? <p className="aura-error-text vinora-scanner__error" role="alert">{cameraError}</p> : null}
+      {moreButton}
+    </div>
   )
 
   return (
-    <div className="aura-content vinora-scanner">
+    <div className="vinora-scanner">
       <header className="vinora-scanner__heading">
         <p className="aura-eyebrow">AJOUTER À LA CAVE</p>
-        <h1 className="aura-h1">Scanner un vin</h1>
-        <p className="aura-muted">Scanne l’EAN ou photographie l’étiquette. Les informations proposées restent modifiables.</p>
-        <Card variant="soft" className="vinora-scanner__modes">
-          <div className="vinora-scanner__modes-head">
-            <p className="aura-label">Mode de scan</p>
-            <p className="aura-muted">Une bouteille à la fois, ou une session courses.</p>
-          </div>
-          <div className="vinora-scanner__mode-cards" role="group" aria-label="Mode de capture">
-            <button
-              type="button"
-              aria-pressed={cameraMode === "ean"}
-              className={cn("vinora-scanner__mode-choice", cameraMode === "ean" && "is-active")}
-              onClick={() => setCameraMode("ean")}
-            >
-              <span className="vinora-scanner__mode-icon"><BarcodeGlyph /></span>
-              <span className="vinora-scanner__mode-name">Code-barres EAN</span>
-              <span className="vinora-scanner__mode-hint">Lecture rapide</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={cameraMode === "photo"}
-              className={cn("vinora-scanner__mode-choice", cameraMode === "photo" && "is-active")}
-              onClick={() => setCameraMode("photo")}
-            >
-              <span className="vinora-scanner__mode-icon"><BottleGlyph /></span>
-              <span className="vinora-scanner__mode-name">Photo bouteille</span>
-              <span className="vinora-scanner__mode-hint">Étiquette ou reconnaissance</span>
-            </button>
-          </div>
-          <div className="vinora-scanner__courses">
-            <div className="vinora-scanner__courses-copy">
-              <span className="vinora-scanner__mode-icon"><BasketGlyph /></span>
-              <div>
-                <p className="vinora-scanner__mode-name">Mode courses</p>
-                <p className="aura-muted">Enchaîne les bouteilles et enregistre à la fin.</p>
-              </div>
-            </div>
-            <Switch
-              checked={shoppingMode}
-              label="Mode courses"
-              onChange={(checked) => { if (checked !== shoppingMode) toggleShoppingMode() }}
-            />
-          </div>
-        </Card>
-        {!shoppingMode ? (
-          <div className="vinora-scanner__identify-cta">
-            <Button block loading={identifyingLabel} onClick={() => identifyInputRef.current?.click()}>
-              Scanner l’étiquette
-            </Button>
-            <input
-              ref={identifyInputRef}
-              className="aura-sr-only"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              capture="environment"
-              onChange={(event) => {
-                const file = event.target.files?.[0]
-                event.target.value = ""
-                if (file) void openIdentifyFromPhoto(file)
-              }}
-            />
-            <p className="aura-hint">Photo de l’étiquette : extraction Vision, vérification du millésime, puis enrichissement IA.</p>
-          </div>
-        ) : null}
+        <h1 className="aura-h1">Scanner</h1>
+        <Segmented
+          label="Mode de scan"
+          value={scanMode}
+          onChange={changeScanMode}
+          options={[
+            { value: "ean", label: "Code-barres" },
+            { value: "label", label: "Étiquette" },
+            { value: "courses", label: "Courses" },
+          ]}
+        />
       </header>
+
+      <input
+        ref={identifyInputRef}
+        className="aura-sr-only"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        capture="environment"
+        tabIndex={-1}
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ""
+          if (file) void openIdentifyFromPhoto(file)
+        }}
+      />
+      <input
+        ref={barcodePhotoInputRef}
+        className="aura-sr-only"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        tabIndex={-1}
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ""
+          if (file) void handleBarcodePhoto(file)
+        }}
+      />
+      <input
+        ref={bottlePhotoInputRef}
+        className="aura-sr-only"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        capture="environment"
+        tabIndex={-1}
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ""
+          if (file) void handleBottlePhoto(file)
+        }}
+      />
+      <input
+        ref={labelInputRef}
+        className="aura-sr-only"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        capture="environment"
+        tabIndex={-1}
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ""
+          if (file) setLabelPhotoFile(file)
+        }}
+      />
 
       {shoppingMode ? (
         <ShoppingSession
@@ -947,82 +977,9 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
         />
       ) : (
         <>
-          {visualStatus || visualNote ? (
-            <p className="aura-hint vinora-visual-status" role="status">
-              {visualNote ?? formatVisualStatus(visualStatus!)}
-            </p>
-          ) : null}
-
-          {visualMatch ? (
-            <Card variant="flat" className="vinora-visual-match">
-              <div className="vinora-scanner__result-heading">
-                <h2 className="aura-h3">Bouteille reconnue</h2>
-                <Badge tone="success">{Math.round(visualMatch.score * 100)} % de similarité</Badge>
-              </div>
-              <div className="vinora-visual-match__body">
-                {visualMatch.labelAssetId ? (
-                  <img
-                    className="vinora-visual-match__photo"
-                    src={`/api/media/${visualMatch.labelAssetId}`}
-                    alt={`Étiquette de ${visualMatch.name}`}
-                    loading="lazy"
-                  />
-                ) : null}
-                <div className="aura-stack">
-                  <ListRow title="Vin" subtitle={visualMatch.name} />
-                  {visualMatch.producer || visualMatch.domaine ? (
-                    <ListRow title="Producteur" subtitle={visualMatch.producer ?? visualMatch.domaine ?? ""} />
-                  ) : null}
-                  {visualMatch.appellation || visualMatch.region ? (
-                    <ListRow
-                      title="Appellation"
-                      subtitle={[visualMatch.appellation, visualMatch.region].filter(Boolean).join(" · ")}
-                    />
-                  ) : null}
-                  <ListRow
-                    title="Millésime et garde"
-                    subtitle={[
-                      visualMatch.vintageYear ? String(visualMatch.vintageYear) : "Sans millésime",
-                      `${visualMatch.drinkFromYear}–${visualMatch.drinkToYear}`,
-                    ].join(" · ")}
-                  />
-                  <ListRow
-                    title="Stock"
-                    subtitle={`${visualMatch.quantityAvailable} bouteille${visualMatch.quantityAvailable === 1 ? "" : "s"} en cave`}
-                  />
-                </div>
-              </div>
-              <p className="aura-hint">
-                Reconnue parmi les étiquettes de ta cave, sans OCR ni catalogue externe. Vérifie avant d’ajouter du stock.
-              </p>
-              <div className="vinora-wine-search__actions">
-                <Button onClick={() => acceptVisualMatch(visualMatch, "purchase")}>Ajouter un lot</Button>
-                <Button variant="outline" onClick={() => acceptVisualMatch(visualMatch, "open")}>Ouvrir la fiche</Button>
-                <Button variant="ghost" onClick={rejectVisualMatch} disabled={readingLabel}>Ce n’est pas ce vin</Button>
-              </div>
-            </Card>
-          ) : null}
-
           {cameraPanel}
 
-          <form className="vinora-scanner__manual" onSubmit={(event) => { event.preventDefault(); void searchEan(ean.trim()) }}>
-            <label className="aura-label" htmlFor="manual-ean">Ou saisir le code EAN</label>
-            <div className="vinora-scanner__manual-row">
-              <input
-                id="manual-ean"
-                className="aura-input"
-                type="text"
-                inputMode="numeric"
-                autoComplete="off"
-                maxLength={14}
-                value={ean}
-                onChange={(event) => setEan(event.target.value.replace(/\D/g, "").slice(0, 14))}
-                placeholder="8, 13 ou 14 chiffres"
-              />
-              <Button type="submit" variant="outline" loading={lookingUp} disabled={ean.length < 8}>Rechercher</Button>
-            </div>
-          </form>
-
+          <div className="vinora-scanner__results">
           {lookingUp ? (
             <div className="aura-stack" aria-live="polite" aria-busy="true">
               <Skeleton height={92} />
@@ -1064,103 +1021,171 @@ export function ScannerPage({ onCreated }: { onCreated: (id: number) => void }) 
             />
           ) : null}
 
-          <form
-            className="vinora-wine-search"
-            onSubmit={(event) => { event.preventDefault(); void searchQueries([wineQuery]) }}
-          >
-            <Card variant="soft">
-              <div className="aura-stack">
-                <h2 className="aura-h3">Rechercher par nom du vin</h2>
-                <p className="aura-muted vinora-wine-search__intro">
-                  Pour la lecture d’étiquette, cadre l’étiquette seule, droite et sans reflets. Le catalogue de vins peut proposer un nom et les années de garde : vérifie toujours avant d’ajouter.
-                </p>
-                <div className="vinora-wine-search__row">
-                  <Input
-                    id="wine-name-input"
-                    label="Nom du vin"
-                    value={wineQuery}
-                    onChange={(event) => setWineQuery(event.target.value)}
-                    placeholder="Ex. Château Margaux, Sancerre…"
-                    maxLength={255}
-                  />
-                  <Input
-                    className="vinora-wine-search__vintage"
-                    label="Millésime"
-                    type="number"
-                    min={1800}
-                    max={2200}
-                    value={wineVintage}
-                    onChange={(event) => setWineVintage(event.target.value)}
-                    placeholder="2020"
-                  />
-                </div>
-                <div className="vinora-wine-search__actions">
-                  <Button type="submit" variant="outline" loading={searchingWine} disabled={wineQuery.trim().length < 3}>Rechercher le vin</Button>
-                  <Button type="button" variant="ghost" loading={readingLabel} onClick={() => labelInputRef.current?.click()}>Lire l’étiquette</Button>
-                  <input
-                    ref={labelInputRef}
-                    className="aura-sr-only"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    capture="environment"
-                    onChange={(event) => {
-                      const file = event.target.files?.[0]
-                      event.target.value = ""
-                      if (file) setLabelPhotoFile(file)
-                    }}
-                  />
-                </div>
-                {ocrHint ? (
-                  <div className="vinora-wine-search__actions">
-                    <p className="aura-hint vinora-wine-search__ocr" role="status">{ocrHint}</p>
-                    <Button type="button" size="sm" variant="ghost" onClick={() => document.getElementById("wine-name-input")?.focus()}>Saisir le nom</Button>
-                  </div>
-                ) : null}
-                {ocrText ? <p className="aura-muted vinora-wine-search__ocr">Texte reconnu : {ocrText}</p> : null}
-              </div>
-            </Card>
-
-            {wineError ? (
-              <EmptyState
-                title="Catalogue de vins indisponible"
-                description={`${wineError} Tu peux toujours saisir la fiche manuellement.`}
-                action={<Button variant="outline" onClick={openManualForm}>Saisie manuelle</Button>}
-              />
-            ) : null}
-
-            {candidates.length > 0 ? (
-              <Card variant="flat" className="vinora-wine-search">
-                <div className="aura-stack">
-                  <div className="vinora-scanner__result-heading">
-                    <h2 className="aura-h3">Vins trouvés</h2>
-                    <Badge tone="neutral">À vérifier</Badge>
-                  </div>
-                  <div className="vinora-wine-search__candidates">
-                    {candidates.map((candidate) => (
-                      <ListRow
-                        key={candidate.id}
-                        className="vinora-wine-search__candidate"
-                        title={candidate.displayName}
-                        subtitle={[candidate.producerName, candidate.color ? COLOR_LABELS[candidate.color] : null].filter(Boolean).join(" · ")}
-                        meta={loadingWineId === candidate.id ? "Chargement…" : undefined}
-                        onClick={() => void chooseWine(candidate)}
-                      />
-                    ))}
-                  </div>
-                  <p className="aura-hint">Source : grapeminds (catalogue de vins). Les années de garde proposées restent corrigeables dans le formulaire.</p>
-                </div>
-              </Card>
-            ) : null}
-
-            {!searchingWine && candidates.length === 0 && wineQuery.trim().length >= 3 && !wineError ? (
-              <div className="vinora-wine-search__actions">
-                <p className="aura-hint">Aucun vin trouvé pour ce nom. Vérifie l’orthographe ou saisis la fiche manuellement.</p>
-                <Button type="button" size="sm" variant="ghost" onClick={openManualForm}>Saisie manuelle</Button>
-              </div>
-            ) : null}
-          </form>
+          </div>
         </>
       )}
+
+      <Sheet
+        open={visualMatch != null && !shoppingMode}
+        onClose={() => setVisualMatch(null)}
+        title="Bouteille reconnue"
+        description={visualMatch ? `${Math.round(visualMatch.score * 100)} % de similarité` : undefined}
+        className="vinora-form-sheet"
+      >
+        {visualMatch ? (
+          <div className="vinora-visual-match">
+            <div className="vinora-visual-match__body">
+              {visualMatch.labelAssetId ? (
+                <img
+                  className="vinora-visual-match__photo"
+                  src={`/api/media/${visualMatch.labelAssetId}`}
+                  alt={`Étiquette de ${visualMatch.name}`}
+                  loading="lazy"
+                />
+              ) : null}
+              <div>
+                <h3 className="aura-h3">{visualMatch.name}</h3>
+                <p className="aura-muted">{[visualMatch.producer ?? visualMatch.domaine, visualMatch.vintageYear ?? "Sans millésime"].filter(Boolean).join(" · ")}</p>
+                <p className="aura-muted">{[visualMatch.appellation, visualMatch.region].filter(Boolean).join(" · ")}</p>
+              </div>
+            </div>
+            <div className="vinora-scanner__facts">
+              <div><span className="aura-stat__label">Garde</span><strong className="aura-num">{visualMatch.drinkFromYear}–{visualMatch.drinkToYear}</strong></div>
+              <div><span className="aura-stat__label">En cave</span><strong className="aura-num">{visualMatch.quantityAvailable} bt.</strong></div>
+            </div>
+            <p className="aura-hint">Reconnue parmi les étiquettes de ta cave, sans OCR ni catalogue externe. Vérifie avant d’ajouter du stock.</p>
+            <div className="vinora-scanner__sheet-actions">
+              <Button block onClick={() => acceptVisualMatch(visualMatch, "purchase")}>Ajouter un lot</Button>
+              <Button block variant="outline" onClick={() => acceptVisualMatch(visualMatch, "open")}>Ouvrir la fiche</Button>
+              <Button block variant="ghost" onClick={rejectVisualMatch} disabled={readingLabel}>Ce n’est pas ce vin</Button>
+            </div>
+          </div>
+        ) : null}
+      </Sheet>
+
+      <Sheet
+        open={moreOpen}
+        onClose={() => setMoreOpen(false)}
+        title="Autre façon d’ajouter"
+        description="Si la caméra ne suffit pas."
+        className="vinora-form-sheet"
+      >
+        <div className="aura-stack">
+          {!shoppingMode ? (
+            <>
+              <form
+                className="vinora-scanner__manual"
+                onSubmit={(event) => { event.preventDefault(); setMoreOpen(false); void searchEan(ean.trim()) }}
+              >
+                <label className="aura-label" htmlFor="manual-ean">Saisir un code EAN</label>
+                <div className="vinora-scanner__manual-row">
+                  <input
+                    id="manual-ean"
+                    className="aura-input"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={14}
+                    value={ean}
+                    onChange={(event) => setEan(event.target.value.replace(/\D/g, "").slice(0, 14))}
+                    placeholder="8, 13 ou 14 chiffres"
+                  />
+                  <Button type="submit" loading={lookingUp} disabled={ean.length < 8}>Chercher</Button>
+                </div>
+              </form>
+
+              <form
+                className="vinora-wine-search"
+                onSubmit={(event) => { event.preventDefault(); void searchQueries([wineQuery]) }}
+              >
+                <div className="aura-stack">
+                  <div className="vinora-wine-search__row">
+                    <Input
+                      id="wine-name-input"
+                      label="Chercher par nom"
+                      value={wineQuery}
+                      onChange={(event) => setWineQuery(event.target.value)}
+                      placeholder="Ex. Château Margaux, Sancerre…"
+                      maxLength={255}
+                    />
+                    <Input
+                      className="vinora-wine-search__vintage"
+                      label="Millésime"
+                      type="number"
+                      min={1800}
+                      max={2200}
+                      value={wineVintage}
+                      onChange={(event) => setWineVintage(event.target.value)}
+                      placeholder="2020"
+                    />
+                  </div>
+                  <Button type="submit" variant="outline" loading={searchingWine} disabled={wineQuery.trim().length < 3}>Rechercher le vin</Button>
+                  {ocrHint ? <p className="aura-hint vinora-wine-search__ocr" role="status">{ocrHint}</p> : null}
+                  {ocrText ? <p className="aura-muted vinora-wine-search__ocr">Texte reconnu : {ocrText}</p> : null}
+                  {wineError ? (
+                    <p className="aura-error-text" role="alert">{`${wineError} Tu peux toujours saisir la fiche manuellement.`}</p>
+                  ) : null}
+                  {candidates.length > 0 ? (
+                    <div className="vinora-wine-search__candidates">
+                      {candidates.map((candidate) => (
+                        <ListRow
+                          key={candidate.id}
+                          className="vinora-wine-search__candidate"
+                          title={candidate.displayName}
+                          subtitle={[candidate.producerName, candidate.color ? COLOR_LABELS[candidate.color] : null].filter(Boolean).join(" · ")}
+                          meta={loadingWineId === candidate.id ? "Chargement…" : undefined}
+                          onClick={() => { setMoreOpen(false); void chooseWine(candidate) }}
+                        />
+                      ))}
+                      <p className="aura-hint">Source : grapeminds (catalogue de vins). Les années de garde proposées restent corrigeables dans le formulaire.</p>
+                    </div>
+                  ) : null}
+                  {!searchingWine && candidates.length === 0 && wineQuery.trim().length >= 3 && !wineError ? (
+                    <p className="aura-hint">Aucun vin trouvé pour ce nom. Vérifie l’orthographe ou saisis la fiche manuellement.</p>
+                  ) : null}
+                </div>
+              </form>
+            </>
+          ) : null}
+
+          {visualStatus || visualNote ? (
+            <p className="aura-hint vinora-visual-status" role="status">
+              {visualNote ?? formatVisualStatus(visualStatus!)}
+            </p>
+          ) : null}
+
+          <p className="aura-eyebrow">AUTRES OPTIONS</p>
+          <div className="vinora-scanner__options">
+            {!shoppingMode ? (
+              <button type="button" disabled={identifyingLabel} onClick={() => { setMoreOpen(false); identifyInputRef.current?.click() }}>
+                <strong>Identifier l’étiquette</strong>
+                <span>Photo de l’étiquette : lecture Vision, vérification du millésime, enrichissement IA.</span>
+              </button>
+            ) : (
+              <button type="button" disabled={readingBottlePhoto} onClick={() => { setMoreOpen(false); bottlePhotoInputRef.current?.click() }}>
+                <strong>Photographier la bouteille entière</strong>
+                <span>Reconnue si elle est déjà en cave, sinon l’étiquette est lue.</span>
+              </button>
+            )}
+            <button type="button" disabled={scanningPhoto} onClick={() => { setMoreOpen(false); barcodePhotoInputRef.current?.click() }}>
+              <strong>Lire une photo de code-barres</strong>
+              <span>Choisis une photo déjà prise ou prends-en une.</span>
+            </button>
+            {!shoppingMode ? (
+              <button type="button" disabled={readingLabel} onClick={() => { setMoreOpen(false); labelInputRef.current?.click() }}>
+                <strong>Lire l’étiquette (OCR)</strong>
+                <span>Cadre l’étiquette seule, droite et sans reflets.</span>
+              </button>
+            ) : null}
+            {!shoppingMode ? (
+              <button type="button" onClick={() => { setMoreOpen(false); openManualForm() }}>
+                <strong>Saisie manuelle</strong>
+                <span>Remplir la fiche à la main.</span>
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </Sheet>
 
       <Sheet
         open={nearMatch != null}

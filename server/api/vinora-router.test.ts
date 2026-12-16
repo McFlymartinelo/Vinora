@@ -462,6 +462,7 @@ test("dashboard agrège le stock et sépare les fenêtres de garde depuis SQLite
       drinkNow: Array<{ name: string }>
       watch: Array<{ name: string }>
       tooYoung: Array<{ name: string }>
+      allBottles: Array<{ name: string; drinkStatus: string }>
     }
     assert.equal(dashboard.summary.referenceCount, 3)
     assert.equal(dashboard.summary.bottlesCount, 6)
@@ -472,6 +473,11 @@ test("dashboard agrège le stock et sépare les fenêtres de garde depuis SQLite
     assert.deepEqual(dashboard.drinkNow.map((item) => item.name), ["Prêt"])
     assert.deepEqual(dashboard.watch.map((item) => item.name), ["Bientôt"])
     assert.deepEqual(dashboard.tooYoung.map((item) => item.name), ["Trop jeune"])
+    assert.deepEqual(dashboard.allBottles.map((item) => [item.name, item.drinkStatus]), [
+      ["Bientôt", "soon"],
+      ["Prêt", "mature"],
+      ["Trop jeune", "too_young"],
+    ])
   } finally {
     await app.close()
   }
@@ -1297,5 +1303,171 @@ test("recherche visuelle : décrit un repli propre quand le modèle est indispon
   } finally {
     await app.close()
     rmSync(mediaDirectory, { recursive: true, force: true })
+  }
+})
+
+test("configuration de cave persistée par propriétaire avec affectations par étagère", async () => {
+  const app = await setup()
+  try {
+    const alice = await app.tokenFor("cellar-alice@example.test")
+    const bob = await app.tokenFor("cellar-bob@example.test")
+    const initial = await request(app.baseUrl, alice, "/cellar-config")
+    assert.equal(initial.status, 200)
+    const defaults = await initial.json() as { type: string; capacity: number; shelves: number; assignments: string[] }
+    assert.deepEqual(
+      { type: defaults.type, capacity: defaults.capacity, shelves: defaults.shelves },
+      { type: "classique", capacity: 50, shelves: 5 },
+    )
+    assert.equal(defaults.assignments.length, 5)
+
+    const saved = await request(app.baseUrl, alice, "/cellar-config", {
+      method: "PUT",
+      body: JSON.stringify({ type: "service", capacity: 60, shelves: 3, temperature: 11, assignments: ["Rouge", "Blanc", "Bulles"] }),
+    })
+    assert.equal(saved.status, 200)
+    const reloaded = await (await request(app.baseUrl, alice, "/cellar-config")).json() as {
+      type: string; capacity: number; shelves: number; temperature: number; assignments: string[]
+    }
+    assert.equal(reloaded.type, "service")
+    assert.equal(reloaded.capacity, 60)
+    assert.equal(reloaded.shelves, 3)
+    assert.equal(reloaded.temperature, 11)
+    assert.deepEqual(reloaded.assignments, ["Rouge", "Blanc", "Bulles"])
+
+    const other = await (await request(app.baseUrl, bob, "/cellar-config")).json() as { type: string; shelves: number }
+    assert.deepEqual({ type: other.type, shelves: other.shelves }, { type: "classique", shelves: 5 })
+
+    const invalid = await request(app.baseUrl, alice, "/cellar-config", {
+      method: "PUT", body: JSON.stringify({ shelves: 99 }),
+    })
+    assert.equal(invalid.status, 400)
+    const mismatch = await request(app.baseUrl, alice, "/cellar-config", {
+      method: "PUT", body: JSON.stringify({ assignments: ["Rouge"] }),
+    })
+    assert.equal(mismatch.status, 400)
+  } finally {
+    await app.close()
+  }
+})
+
+test("stock de la cave regroupe les bouteilles par couleur pour la vue 3D", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("cellar-stock@example.test")
+    const locationResponse = await request(app.baseUrl, token, "/locations", {
+      method: "POST",
+      body: JSON.stringify({ name: "Casier 3D", kind: "rack" }),
+    })
+    const { location } = await locationResponse.json() as { location: { id: number } }
+    const bottle = (color: string, wineType: string, name: string) => ({
+      name, color, wineType, drinkFromYear: 2026, drinkToYear: 2032,
+      openingPurchase: {
+        purchasedOn: "2026-04-10", supplier: "Caviste", quantity: color === "red" ? 3 : 2,
+        unitPriceCents: 1500, locationId: location.id,
+      },
+    })
+    const red = await request(app.baseUrl, token, "/bottles", {
+      method: "POST", body: JSON.stringify(bottle("red", "still", "Rouge de test")),
+    })
+    assert.equal(red.status, 201)
+    const bubbles = await request(app.baseUrl, token, "/bottles", {
+      method: "POST", body: JSON.stringify(bottle("white", "sparkling", "Bulles de test")),
+    })
+    assert.equal(bubbles.status, 201)
+
+    const stock = await (await request(app.baseUrl, token, "/cellar-stock")).json() as {
+      buckets: { rouge: number; blanc: number; rose: number; bulles: number; autre: number }
+      total: number
+    }
+    assert.deepEqual(stock.buckets, { rouge: 3, blanc: 0, rose: 0, bulles: 2, autre: 0 })
+    assert.equal(stock.total, 5)
+  } finally {
+    await app.close()
+  }
+})
+
+test("résumé de la cave : totaux, couleurs et garde", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("bottles-summary@example.test")
+    const locationResponse = await request(app.baseUrl, token, "/locations", {
+      method: "POST",
+      body: JSON.stringify({ name: "Casier résumé", kind: "rack" }),
+    })
+    const { location } = await locationResponse.json() as { location: { id: number } }
+    const create = (color: string, name: string, quantity: number, from: number, to: number) => request(app.baseUrl, token, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({
+        name, color, wineType: "still", drinkFromYear: from, drinkToYear: to,
+        openingPurchase: { purchasedOn: "2026-04-10", supplier: "Caviste", quantity, unitPriceCents: 1500, locationId: location.id },
+      }),
+    })
+    assert.equal((await create("red", "Rouge jeune", 3, 2090, 2100)).status, 201)
+    assert.equal((await create("white", "Blanc dépassé", 2, 1990, 2000)).status, 201)
+
+    const summary = await (await request(app.baseUrl, token, "/bottles-summary")).json() as {
+      data: {
+        references: number; bottles: number
+        byColor: Record<string, { references: number; bottles: number }>
+        byStatus: Record<string, { references: number; bottles: number }>
+      }
+    }
+    assert.equal(summary.data.references, 2)
+    assert.equal(summary.data.bottles, 5)
+    assert.deepEqual(summary.data.byColor.red, { references: 1, bottles: 3 })
+    assert.deepEqual(summary.data.byStatus.too_young, { references: 1, bottles: 3 })
+    assert.deepEqual(summary.data.byStatus.overdue, { references: 1, bottles: 2 })
+  } finally {
+    await app.close()
+  }
+})
+
+test("dégustation : les notes nez, bouche et finale sont enregistrées et relues", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("tasting-notes@example.test")
+    const locationResponse = await request(app.baseUrl, token, "/locations", {
+      method: "POST",
+      body: JSON.stringify({ name: "Casier notes", kind: "rack" }),
+    })
+    const { location } = await locationResponse.json() as { location: { id: number } }
+    const created = await request(app.baseUrl, token, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Blanc de notes", color: "white", wineType: "still", drinkFromYear: 2024, drinkToYear: 2030,
+        openingPurchase: { purchasedOn: "2026-01-02", quantity: 3, locationId: location.id },
+      }),
+    })
+    const bottle = await created.json() as { id: number; positions: Array<{ id: number }> }
+    const base = { wineId: bottle.id, stockPositionId: bottle.positions[0]!.id, quantityConsumed: 1, ratingTenths: 90 }
+
+    const saved = await request(app.baseUrl, token, "/tastings", {
+      method: "POST",
+      headers: { "Idempotency-Key": "tasting-notes-0001" },
+      body: JSON.stringify({ ...base, notes: { nose: ["Agrumes", "Pierre à fusil"], palate: ["Vif"] } }),
+    })
+    assert.equal(saved.status, 201)
+    const body = await saved.json() as { tasting: { notes: { nose: string[]; palate: string[]; finish: string[] } | null } }
+    assert.deepEqual(body.tasting.notes, { nose: ["Agrumes", "Pierre à fusil"], palate: ["Vif"], finish: [] })
+
+    const withoutNotes = await request(app.baseUrl, token, "/tastings", {
+      method: "POST",
+      headers: { "Idempotency-Key": "tasting-notes-0002" },
+      body: JSON.stringify(base),
+    })
+    assert.equal(withoutNotes.status, 201)
+    assert.equal(((await withoutNotes.json()) as { tasting: { notes: unknown } }).tasting.notes, null)
+
+    const invalid = await request(app.baseUrl, token, "/tastings", {
+      method: "POST",
+      headers: { "Idempotency-Key": "tasting-notes-0003" },
+      body: JSON.stringify({ ...base, notes: { nose: [""] } }),
+    })
+    assert.equal(invalid.status, 400)
+
+    const list = await (await request(app.baseUrl, token, "/tastings")).json() as { data: Array<{ notes: { nose: string[] } | null }> }
+    assert.equal(list.data.filter((entry) => entry.notes?.nose.includes("Agrumes")).length, 1)
+  } finally {
+    await app.close()
   }
 })

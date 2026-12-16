@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f6f2e9">
+<title>VINORA — Maquette : Fiche bouteille (nouvel affichage)</title>
+<style>
+:root{--bg:#f6f2e9;--paper:#fffdf8;--ink:#302725;--muted:#817873;--line:#e9e1d6;--wine:#6E2337;--dark:#4a1d2b;--ok:#667653;--warn:#bd9452;--bad:#a8402f;--gold:#d9a441;--c:#D8C48C;--sans:Inter,'Segoe UI',Arial,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;background:#e6dfd3}body{color:var(--ink);font:15px/1.5 var(--sans)}button{font:inherit;color:inherit;cursor:pointer}
+.phone{position:relative;max-width:430px;height:100vh;min-height:700px;margin:auto;background:var(--bg);box-shadow:0 0 0 1px #0000000d,0 20px 60px #0002;overflow:hidden;display:flex;flex-direction:column}
+.demo{position:fixed;left:12px;top:12px;font-size:10px;letter-spacing:.12em;color:#6b625c;border:1px dashed #b9ab98;border-radius:6px;padding:5px 8px;background:#f6f2e9;z-index:99}
+@media(max-width:430px){.demo{display:none}.phone{height:100dvh}}
+.scroll{flex:1;overflow-y:auto;padding-bottom:150px}
+.bar{position:sticky;top:0;z-index:20;display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#f6f2e9ee;backdrop-filter:blur(12px)}
+.round{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--paper);font-size:18px;display:grid;place-items:center}
+.menu{position:absolute;right:14px;top:56px;background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 34px #30272530;padding:6px;min-width:210px;display:none;z-index:40}
+.menu.open{display:block}.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:11px 12px;border-radius:9px;font-size:14px}.menu button:hover{background:#f6efe5}.menu .danger{color:var(--bad)}
+
+/* héros */
+.hero{margin:0 14px;border-radius:24px;padding:18px 18px 16px;color:#fff;position:relative;overflow:hidden;background:radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,var(--c) 38%,#8a3049) 0%,transparent 62%),linear-gradient(150deg,#3a1722,#1d0d13);box-shadow:0 14px 30px #4a1d2b44}
+.hero-top{display:grid;grid-template-columns:1fr 84px;gap:12px;align-items:center}
+.eyebrow{font-size:10.5px;letter-spacing:.14em;font-weight:700;color:#e6c9b9}
+.hero h1{font:700 24px/1.15 var(--sans);letter-spacing:-.03em;margin:6px 0 4px}
+.hero p{margin:0;color:#ead5c9;font-size:13px}
+.label{height:116px;border-radius:12px;background:linear-gradient(160deg,#efe3c8,#d9c598);display:grid;place-items:center;position:relative;overflow:hidden;box-shadow:0 6px 16px #0005}
+.label::before{content:"";width:42px;height:92px;border-radius:18px 18px 6px 6px;background:#6E2337}
+.label::after{content:"";position:absolute;width:42px;height:32px;background:#fffdf8d9;top:50px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:#fff;background:#ffffff1f;border-radius:999px;padding:3px 11px;margin-bottom:6px}.pill i{width:7px;height:7px;border-radius:50%;background:#9dbf7a}
+
+.gauge{margin-top:16px}
+.g-track{position:relative;height:10px;border-radius:10px;background:#ffffff22}
+.g-win{position:absolute;top:0;bottom:0;border-radius:10px;background:#ffffff44}
+.g-peak{position:absolute;top:0;bottom:0;border-radius:10px;background:#9dbf7a}
+.g-now{position:absolute;top:-5px;width:3px;height:20px;background:#fff;border-radius:3px;box-shadow:0 0 0 2px #0004}
+.g-lab{display:flex;justify-content:space-between;font-size:11px;color:#e0c6b9;margin-top:8px}
+.g-leg{display:flex;gap:14px;font-size:11px;color:#e0c6b9;margin-top:6px}.g-leg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.g-text{margin-top:10px!important;font-size:12.5px!important}
+
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 14px 0}
+.stat{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.stat span{display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.stat strong{font:700 19px/1.25 var(--sans);letter-spacing:-.02em}.stat small{font:450 11px var(--sans);color:var(--muted);margin-left:3px}
+
+.tabs{position:sticky;top:60px;z-index:15;display:flex;gap:6px;overflow-x:auto;padding:14px 14px 6px;background:linear-gradient(var(--bg) 80%,#f6f2e900);scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:8px 15px;font-size:13px;font-weight:600;color:var(--muted)}
+.tab.on{background:var(--wine);border-color:var(--wine);color:#fff}
+.tab em{font-style:normal;font-size:11px;margin-left:5px;opacity:.75}
+.pane{display:none;padding:6px 14px 0}.pane.on{display:block}
+.lbl{font-size:11px;letter-spacing:.12em;color:var(--muted);font-weight:700;margin:18px 0 8px;text-transform:uppercase}
+
+/* service */
+.svc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.svc div{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 10px;text-align:center}
+.svc .ic{font-size:20px}.svc strong{display:block;font:700 18px var(--sans);letter-spacing:-.02em;margin-top:2px}.svc small{color:var(--muted);font-size:11px;line-height:1.25;display:block}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+.card p{margin:0;font-size:14px}.card .muted{color:var(--muted);font-size:13px}
+.note{border-left:3px solid var(--gold);background:#fbf6ea}
+.chips{display:flex;flex-wrap:wrap;gap:7px}.chip{background:#f1e8dd;color:#6b4a3a;border-radius:999px;padding:5px 12px;font-size:13px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}.kv span{color:var(--muted)}.kv b{font-weight:600;text-align:right}
+
+/* stock */
+.lot{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+.lot-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.lot strong{font-size:15px;display:block;line-height:1.3}.lot small{color:var(--muted);font-size:12px}
+.lot .q{font:700 24px/1 var(--sans);letter-spacing:-.03em;text-align:right}.lot .q small{display:block;font:450 11px var(--sans);letter-spacing:0;margin-top:2px}
+.lot .acts{display:flex;gap:8px;margin-top:12px}
+.sbtn{flex:1;height:38px;border:1px solid var(--line);background:#fff;border-radius:10px;font-size:13px;font-weight:600}
+.addbtn{width:100%;height:48px;border:1px dashed #cdbda9;background:transparent;border-radius:14px;font-weight:600;color:var(--wine)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--line);font-size:14px}.row:first-child{border-top:0}
+.row small{display:block;color:var(--muted);font-size:12px}.row .r{text-align:right;font-weight:600;white-space:nowrap}
+.plus{color:var(--ok)}.minus{color:var(--bad)}
+
+/* dégustations */
+.avg{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:10px}
+.avg .big{font:700 40px/1 var(--sans);letter-spacing:-.04em;color:var(--wine)}.avg .big small{font:450 14px var(--sans);color:var(--muted);letter-spacing:0}
+.avg p{margin:0 0 6px;font-size:12px;color:var(--muted)}
+.dist div{display:grid;grid-template-columns:36px 1fr 16px;gap:6px;align-items:center;font-size:11px;color:var(--muted)}
+.dist i{display:block;height:6px;border-radius:6px;background:#ece4d8;position:relative;overflow:hidden}.dist i::after{content:"";position:absolute;inset:0;width:var(--w);background:var(--gold)}
+.tast{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.tast .h{display:flex;justify-content:space-between;align-items:center}.tast .d{font-size:12px;color:var(--muted)}
+.badge{font:700 15px var(--sans);color:#fff;background:var(--ok);border-radius:10px;padding:2px 9px}.badge.mid{background:var(--warn)}
+.tast .tags{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 4px}.tast .tags span{font-size:11.5px;background:#f1e8dd;color:#6b4a3a;border-radius:999px;padding:2px 9px}
+.tast p{margin:4px 0 0;font-size:13px;color:#5b534e}
+
+/* barre d'action fixe */
+.cta-bar{position:absolute;left:0;right:0;bottom:70px;z-index:30;padding:14px 14px 10px;background:linear-gradient(#f6f2e900,var(--bg) 40%);display:flex;gap:10px}
+.cta{flex:1;height:52px;border-radius:16px;border:0;background:var(--wine);color:#fff;font-weight:700;font-size:15px;box-shadow:0 8px 20px #6e237755}
+.cta.sec{flex:none;width:52px;background:var(--paper);color:var(--wine);border:1px solid var(--line);box-shadow:none;font-size:20px}
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:70px;background:#fffdf8f2;backdrop-filter:blur(12px);border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr 1fr;z-index:40;padding-bottom:6px}
+.tabbar button{border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;color:var(--muted);font-weight:600}
+.tabbar .ti{font-size:21px;line-height:1}.tabbar button.on{color:var(--wine)}
+.tabbar button.cta2 .ti{width:46px;height:46px;border-radius:50%;background:var(--wine);color:#fff;display:grid;place-items:center;margin-top:-22px;box-shadow:0 6px 16px #6e237755;font-size:20px;border:4px solid var(--bg)}
+.toast{position:absolute;left:50%;bottom:150px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:12px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:60;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%)}
+</style></head>
+<body>
+<div class="demo">MAQUETTE · AUCUN CODE</div>
+<div class="phone" onclick="closeMenu()">
+  <div class="scroll" id="scroll">
+    <div class="bar">
+      <button class="round" aria-label="Retour" onclick="toast('Reviendrait à Ma cave')">‹</button>
+      <button class="round" aria-label="Plus d'actions" onclick="event.stopPropagation();document.querySelector('.menu').classList.toggle('open')">⋯</button>
+    </div>
+    <div class="menu" onclick="event.stopPropagation()">
+      <button onclick="act('Ouvrirait « Modifier la fiche »')">Modifier la fiche</button>
+      <button onclick="act('Ouvrirait « Ajouter un achat »')">Ajouter un achat</button>
+      <button class="danger" onclick="act('Ouvrirait la confirmation de suppression')">Supprimer la référence</button>
+    </div>
+
+    <section class="hero">
+      <div class="hero-top">
+        <div>
+          <span class="pill"><i></i>À MATURITÉ</span>
+          <div class="eyebrow">DOMAINE COTAT · 2019</div>
+          <h1>Sancerre Les Monts Damnés</h1>
+          <p>Sancerre · Loire · Blanc</p>
+        </div>
+        <div class="label" aria-label="Étiquette"></div>
+      </div>
+      <div class="gauge">
+        <div class="g-track">
+          <div class="g-win" style="left:8%;width:80%"></div>
+          <div class="g-peak" style="left:34%;width:34%"></div>
+          <div class="g-now" style="left:52%"></div>
+        </div>
+        <div class="g-lab"><span>2023</span><span>à boire jusqu'en 2030</span></div>
+        <div class="g-leg"><span><i style="background:#ffffff66"></i>Fenêtre de garde</span><span><i style="background:#9dbf7a"></i>Apogée 2025–2027</span></div>
+        <p class="g-text">Le vin est dans sa belle fenêtre : c'est le bon moment.</p>
+      </div>
+    </section>
+
+    <section class="stats">
+      <div class="stat"><span>En stock</span><strong>4<small>bt.</small></strong></div>
+      <div class="stat"><span>Prix moyen</span><strong>38<small>€/bt.</small></strong></div>
+      <div class="stat"><span>Note moy.</span><strong>8,5<small>/10</small></strong></div>
+    </section>
+
+    <nav class="tabs" id="tabs">
+      <button class="tab on" data-p="res">Résumé</button>
+      <button class="tab" data-p="stock">Stock<em>2 lots</em></button>
+      <button class="tab" data-p="tast">Dégustations<em>3</em></button>
+      <button class="tab" data-p="hist">Historique</button>
+    </nav>
+
+    <!-- Résumé -->
+    <div class="pane on" id="p-res">
+      <p class="lbl" style="margin-top:8px">Service et préparation</p>
+      <div class="svc">
+        <div><span class="ic">❄</span><strong>10 °C</strong><small>service</small></div>
+        <div><span class="ic">⏱</span><strong>45 min</strong><small>sortir de la cave avant</small></div>
+        <div><span class="ic">◍</span><strong>Non</strong><small>carafage</small></div>
+      </div>
+      <div class="card note" style="margin-top:10px"><p class="muted" style="color:#7a5a24;font-size:11px;letter-spacing:.1em;font-weight:700">CONSEIL DU SOMMELIER</p><p style="margin-top:4px">Servir frais mais pas glacé : le minéral s'exprime mieux autour de 10 °C.</p></div>
+
+      <p class="lbl">Accords mets-vins</p>
+      <div class="chips"><span class="chip">Chèvre chaud</span><span class="chip">Poisson grillé</span><span class="chip">Huîtres</span><span class="chip">Asperges</span></div>
+
+      <p class="lbl">Origine et cépages</p>
+      <div class="card"><div class="kv"><span>Producteur</span><b>Domaine Cotat</b><span>Région</span><b>Loire, France</b><span>Cépage</span><b>Sauvignon blanc</b><span>Alcool</span><b>13 % vol</b></div></div>
+      <p class="muted" style="font-size:12px;color:var(--muted)">Fenêtre de garde : une estimation modifiable, qui ne préjuge pas seule de l'état du vin.</p>
+    </div>
+
+    <!-- Stock -->
+    <div class="pane" id="p-stock">
+      <p class="lbl" style="margin-top:8px">Emplacements et lots</p>
+      <div class="lot"><div class="lot-top"><div><strong>Casier cuisine</strong><small>Achat du 10 avr. 2026 · 38 €/bt.</small></div><div class="q">3<small>bt.</small></div></div>
+        <div class="acts"><button class="sbtn" onclick="toast('Ouvrirait « Déplacer »')">Déplacer</button><button class="sbtn" onclick="toast('Ouvrirait « Corriger le stock »')">Corriger</button></div></div>
+      <div class="lot"><div class="lot-top"><div><strong>Cave principale · étagère 2</strong><small>Achat du 2 oct. 2025 · 36 €/bt.</small></div><div class="q">1<small>bt.</small></div></div>
+        <div class="acts"><button class="sbtn" onclick="toast('Ouvrirait « Déplacer »')">Déplacer</button><button class="sbtn" onclick="toast('Ouvrirait « Corriger le stock »')">Corriger</button></div></div>
+      <button class="addbtn" onclick="toast('Ouvrirait « Ajouter un achat »')">+ Ajouter un achat</button>
+
+      <p class="lbl">Historique des achats</p>
+      <div class="card" style="padding:4px 14px">
+        <div class="row"><div>Achat du 10 avr. 2026<small>Caviste Dupont</small></div><div class="r">3 achetées<small>38 €</small></div></div>
+        <div class="row"><div>Achat du 2 oct. 2025<small>Salon des vignerons</small></div><div class="r">3 achetées<small>36 €</small></div></div>
+      </div>
+    </div>
+
+    <!-- Dégustations -->
+    <div class="pane" id="p-tast">
+      <div class="avg" style="margin-top:8px"><div class="big">8,5<small>/10</small></div><div><p>Excellent · 3 notes</p><div class="dist"><div><span>9–10</span><i style="--w:33%"></i><span>1</span></div><div><span>7–8,9</span><i style="--w:67%"></i><span>2</span></div><div><span>&lt; 7</span><i style="--w:0%"></i><span>0</span></div></div></div></div>
+      <div class="tast"><div class="h"><span class="d">12 déc. 2026 · 1 bt.</span><span class="badge">9,0</span></div><div class="tags"><span>Agrumes</span><span>Pierre à fusil</span><span>Vif</span><span>Longue</span></div><p>Superbe tension, parfait avec les huîtres.</p></div>
+      <div class="tast"><div class="h"><span class="d">28 oct. 2026 · 1 bt.</span><span class="badge">8,5</span></div><div class="tags"><span>Fleurs blanches</span><span>Minéral</span></div><p>Très élégant, un peu jeune encore.</p></div>
+      <div class="tast"><div class="h"><span class="d">3 août 2026 · 2 bt.</span><span class="badge mid">7,5</span></div><p>Servi trop froid, il s'est ouvert à la fin du repas.</p></div>
+    </div>
+
+    <!-- Historique -->
+    <div class="pane" id="p-hist">
+      <p class="lbl" style="margin-top:8px">Mouvements de stock</p>
+      <div class="card" style="padding:4px 14px">
+        <div class="row"><div>Dégustation<small>Casier cuisine · 12 déc. 2026</small></div><div class="r minus">− 1 bt.</div></div>
+        <div class="row"><div>Dégustation<small>Casier cuisine · 28 oct. 2026</small></div><div class="r minus">− 1 bt.</div></div>
+        <div class="row"><div>Dégustation<small>Casier cuisine · 3 août 2026</small></div><div class="r minus">− 2 bt.</div></div>
+        <div class="row"><div>Réception<small>Casier cuisine · 10 avr. 2026</small></div><div class="r plus">+ 3 bt.</div></div>
+        <div class="row"><div>Réception<small>Cave principale · 2 oct. 2025</small></div><div class="r plus">+ 3 bt.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cta-bar">
+    <button class="cta sec" aria-label="Ajouter un achat" onclick="toast('Ouvrirait « Ajouter un achat »')">+</button>
+    <button class="cta" onclick="toast('Ouvrirait « Déguster une bouteille »')">🍷 Déguster une bouteille</button>
+  </div>
+  <nav class="tabbar">
+    <button onclick="toast('Irait à l’accueil')"><span class="ti">⌂</span>Accueil</button>
+    <button class="cta2" onclick="toast('Ouvrirait le scanner')"><span class="ti">◎</span>Scanner</button>
+    <button class="on"><span class="ti">▥</span>Ma cave</button>
+  </nav>
+  <div class="toast" id="toast"></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b)return;
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.p));
+  const t=$('#tabs').offsetTop;if($('#scroll').scrollTop>t)$('#scroll').scrollTo({top:t-56,behavior:'smooth'})});
+function closeMenu(){document.querySelector('.menu').classList.remove('open')}
+function act(m){closeMenu();toast(m)}
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),1800)}
+</script>
+</body></html>
