@@ -50,7 +50,7 @@ const DRINK_LABELS: Record<DrinkStatus, string> = {
   too_young: "Trop jeune",
   mature: "À maturité",
   soon: "À boire bientôt",
-  overdue: "Dépassé",
+  overdue: "À boire vite",
 }
 
 const DRINK_TONES: Record<DrinkStatus, BadgeTone> = {

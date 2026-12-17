@@ -162,7 +162,7 @@ export function DashboardPage({ onOpenStatistics, onOpenAdvisor, onOpenCellar, o
         </button>
         <button type="button" data-status="overdue" onClick={() => onOpenCellar("overdue")}>
           <strong className="aura-num">{data.summary.overdueBottles}</strong>
-          <span>{plural(data.summary.overdueBottles, "Dépassée", "Dépassées")}<small>à ouvrir vite</small></span>
+          <span>À boire vite<small>{plural(data.summary.overdueBottles, "bouteille", "bouteilles")}</small></span>
         </button>
       </section>
 
@@ -345,7 +345,7 @@ function statusLabel(status?: DrinkStatus) {
     case "soon": return "À surveiller"
     case "mature": return "À maturité"
     case "too_young": return "Trop jeune"
-    case "overdue": return "Dépassé"
+    case "overdue": return "À boire vite"
     default: return "À découvrir"
   }
 }

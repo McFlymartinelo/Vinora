@@ -57,7 +57,7 @@ const STATUS_LABELS: Record<DrinkStatus, string> = {
   too_young: "Trop jeune",
   mature: "À maturité",
   soon: "À boire bientôt",
-  overdue: "Dépassé",
+  overdue: "À boire vite",
 }
 
 const COLOR_LABELS: Record<Color, string> = {
@@ -486,7 +486,7 @@ export function InventoryPage({
 const STATUS_SHORT: Record<"mature" | "soon" | "overdue", string> = {
   mature: "À maturité",
   soon: "À boire bientôt",
-  overdue: "Dépassées",
+  overdue: "À boire vite",
 }
 
 const VIEW_LABELS: Record<InventoryView, string> = {

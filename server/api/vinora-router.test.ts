@@ -404,6 +404,45 @@ test("pagination par curseur et filtre de maturité restent déterministes", asy
   }
 })
 
+test("la dernière année de garde est « à boire vite » dans la liste et sur la fiche", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("urgent@example.test")
+    const currentYear = new Date().getFullYear()
+    const created = await request(app.baseUrl, token, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Dernière année",
+        color: "rose",
+        wineType: "still",
+        drinkFromYear: currentYear - 3,
+        drinkToYear: currentYear,
+      }),
+    })
+    assert.equal(created.status, 201)
+    const { id } = await created.json() as { id: number }
+
+    const list = await request(app.baseUrl, token, "/bottles")
+    const listed = await list.json() as { data: Array<{ id: number; drinkStatus: string }> }
+    assert.equal(listed.data.find((item) => item.id === id)?.drinkStatus, "overdue")
+
+    const urgent = await request(app.baseUrl, token, "/bottles?drink_status=overdue")
+    const urgentData = await urgent.json() as { data: Array<{ id: number }> }
+    assert.ok(urgentData.data.some((item) => item.id === id))
+
+    const soon = await request(app.baseUrl, token, "/bottles?drink_status=soon")
+    const soonData = await soon.json() as { data: Array<{ id: number }> }
+    assert.ok(!soonData.data.some((item) => item.id === id))
+
+    const detail = await request(app.baseUrl, token, `/bottles/${id}`)
+    const bottle = await detail.json() as { drinkStatus: string; cellarStatus: { label: string } }
+    assert.equal(bottle.drinkStatus, "overdue")
+    assert.equal(bottle.cellarStatus.label, "À boire vite")
+  } finally {
+    await app.close()
+  }
+})
+
 test("valide les EAN et rejette les champs inattendus côté serveur", async () => {
   const app = await setup()
   try {

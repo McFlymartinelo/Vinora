@@ -2552,6 +2552,12 @@
 .vinora-fiche__plus { color: var(--aura-success); }
 .vinora-fiche__minus { color: var(--aura-danger); }
 
+/* La barre d’action doit rester collée juste au-dessus des onglets. Le padding
+   bas de l’écran (réservé aux onglets) ferait sinon « flotter » le bouton au
+   milieu du contenu et masquerait les cartes de service. */
+.aura-screen:has(.vinora-fiche) { padding-bottom: 0; }
+.vinora-fiche { padding-bottom: 0; }
+
 .vinora-fiche__cta {
   position: sticky;
   bottom: var(--aura-space-2);
@@ -2559,7 +2565,7 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--aura-space-2);
-  padding: var(--aura-space-3) 0 var(--aura-space-1);
+  padding: var(--aura-space-3) 0 calc(20px + env(safe-area-inset-bottom));
   background: linear-gradient(transparent, var(--aura-bg) 35%);
 }
 

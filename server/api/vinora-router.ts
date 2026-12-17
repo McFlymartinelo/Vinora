@@ -2976,7 +2976,9 @@ function encodeBottleCursor(sort: string, last: Record<string, unknown>) {
 
 function classifyDrinkStatus(currentYear: number, from: number, to: number, warningYears: number): DrinkStatus {
   if (currentYear < from) return "too_young"
-  if (currentYear > to) return "overdue"
+  // Même frontière que getCellarStatus() : l’année de fin de garde est déjà
+  // « à boire vite », et non « à boire bientôt ».
+  if (currentYear >= to) return "overdue"
   if (currentYear >= to - warningYears) return "soon"
   return "mature"
 }
@@ -3006,10 +3008,10 @@ function isValidEan(value: string | null | undefined) {
 
 function drinkStatusCondition(status: string, currentYear: number, warningYears: number) {
   if (status === "too_young") return { sql: "? < w.drink_from_year", params: [currentYear] }
-  if (status === "overdue") return { sql: "? > w.drink_to_year", params: [currentYear] }
+  if (status === "overdue") return { sql: "? >= w.drink_to_year", params: [currentYear] }
   if (status === "soon") {
     return {
-      sql: "? >= w.drink_from_year AND ? <= w.drink_to_year AND ? >= w.drink_to_year - ?",
+      sql: "? >= w.drink_from_year AND ? < w.drink_to_year AND ? >= w.drink_to_year - ?",
       params: [currentYear, currentYear, currentYear, warningYears],
     }
   }
