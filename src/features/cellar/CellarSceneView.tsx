@@ -7,15 +7,18 @@ interface CellarSceneViewProps {
   stock: CellarStock
   selectedShelf: number
   onSelectShelf: (index: number) => void
+  onZoomChange?: (zoom: number) => void
   onReady?: (handle: CellarSceneHandle | null) => void
 }
 
-export function CellarSceneView({ config, stock, selectedShelf, onSelectShelf, onReady }: CellarSceneViewProps) {
+export function CellarSceneView({ config, stock, selectedShelf, onSelectShelf, onZoomChange, onReady }: CellarSceneViewProps) {
   const host = useRef<HTMLDivElement>(null)
   const handle = useRef<CellarSceneHandle | null>(null)
   const [error, setError] = useState<string | null>(null)
   const onSelectShelfRef = useRef(onSelectShelf)
   onSelectShelfRef.current = onSelectShelf
+  const onZoomChangeRef = useRef(onZoomChange)
+  onZoomChangeRef.current = onZoomChange
 
   useEffect(() => {
     if (!host.current) return
@@ -26,6 +29,7 @@ export function CellarSceneView({ config, stock, selectedShelf, onSelectShelf, o
         stock,
         selectedShelf,
         onSelectShelf: (index) => onSelectShelfRef.current(index),
+        onZoomChange: (zoom) => onZoomChangeRef.current?.(zoom),
       })
     } catch {
       setError("La vue 3D n'est pas disponible sur cet appareil.")

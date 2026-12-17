@@ -71,6 +71,17 @@ d'Orion, définir dans `.env` un jeton partagé `ORION_BRIDGE_TOKEN` (au moins
 et `updatedAt` pour les vins non archivés. Sans jeton, la route n'est pas
 montée.
 
+## Jeux, calendrier, bilan et partage
+
+L’accueil propose quatre accès directs, également disponibles depuis le profil pour le partage :
+
+- **Quiz du sommelier** (`GET /api/games/quiz`) : questions générées depuis les régions, cépages et millésimes de ta cave, avec un repli de culture générale quand la cave est encore petite. Score, série de bonnes réponses et lien vers la fiche du vin.
+- **Bingo des cépages** (`GET /api/games/bingo`) : seize cases cochées automatiquement lorsqu’une dégustation est enregistrée pour un vin contenant ce cépage. Les cases « goûté ailleurs » sont mémorisées localement sur l’appareil.
+- **Calendrier de garde** (`GET /api/calendar`) : frise de l’année précédente aux cinq prochaines années avec ouverture, apogée, dernière année et fin de fenêtre pour chaque bouteille en stock.
+- **Santé de la cave** (`GET /api/cellar-health`) : score sur 100 et six repères (régions, cépages, couleurs, bouteilles prêtes, millésimes, profondeur) avec une suggestion par axe. Ce sont des indicateurs personnels, pas des notes de qualité.
+
+Le **partage entre amis** (`/api/friends`) fonctionne par code : depuis Profil → Amis et caves partagées, crée un code à transmettre (cinq codes actifs maximum, révocables) ; l’autre compte le saisit pour obtenir un accès **en lecture seule** à ta cave. Chaque campagne peut retirer l’accès. Les routes `/api/friends/:id/summary` et `/api/friends/:id/bottles/:bottleId` vérifient le partage côté serveur : aucun ami ne peut modifier la cave d’un autre compte. Les tentatives de saisie sont limitées par débit ; un code révoqué ne peut plus être utilisé et un partage supprimé coupe immédiatement l’accès.
+
 ## Base de données et vérifications
 
 Les migrations SQL versionnées de `server/db/migrations/` sont appliquées au démarrage. Une migration déjà appliquée est immuable : toute évolution du schéma doit être ajoutée dans un nouveau fichier numéroté.

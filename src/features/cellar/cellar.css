@@ -305,6 +305,20 @@
   flex: 1 1 180px;
 }
 
+.vinora-cellar__zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--aura-space-1);
+}
+
+.vinora-cellar__zoom-value {
+  min-width: 3.25rem;
+  text-align: center;
+  font-size: var(--aura-text-xs, 0.75rem);
+  font-variant-numeric: tabular-nums;
+  color: var(--aura-ink-2);
+}
+
 .vinora-cellar__info {
   display: grid;
   gap: var(--aura-space-2);

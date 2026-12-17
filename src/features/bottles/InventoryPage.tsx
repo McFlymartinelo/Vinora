@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { useNotify } from "../../aura/notify/react"
 import { Button, Card, EmptyState, Input, Select, Sheet, Skeleton } from "../../aura/react"
 import { announceInventoryChanged } from "../../shared/app-events"
+import { WINE_REGIONS } from "../../../lib/wine-regions"
 import { BottleDetailPage } from "./BottleDetailPage"
 import { BottleExitSheet } from "./BottleExitSheet"
 import { BottleFormSheet, type BottleFormValue } from "./BottleFormSheet"
@@ -71,11 +72,13 @@ const COLOR_LABELS: Record<Color, string> = {
 export function InventoryPage({
   initialSelectedId = null,
   initialDrinkStatus,
+  initialBadge,
   initialView,
   onInitialSelectionHandled,
 }: {
   initialSelectedId?: number | null
   initialDrinkStatus?: DrinkStatus
+  initialBadge?: string
   initialView?: "config" | "locations"
   onInitialSelectionHandled?: () => void
 }) {
@@ -86,6 +89,7 @@ export function InventoryPage({
   const [search, setSearch] = useState("")
   const [color, setColor] = useState("")
   const [drinkStatus, setDrinkStatus] = useState<string>(initialDrinkStatus ?? "")
+  const [badge, setBadge] = useState(initialBadge ?? "")
   const [sort, setSort] = useState("newest")
   const [bottles, setBottles] = useState<BottleRow[]>([])
   const [nextCursor, setNextCursor] = useState<string | null>(null)
@@ -125,6 +129,7 @@ export function InventoryPage({
     if (search) params.set("q", search)
     if (color) params.set("color", color)
     if (drinkStatus) params.set("drink_status", drinkStatus)
+    if (badge) params.set("badge", badge)
     if (cursor) params.set("cursor", cursor)
 
     try {
@@ -148,7 +153,7 @@ export function InventoryPage({
         setLoadingMore(false)
       }
     }
-  }, [color, drinkStatus, search, sort])
+  }, [badge, color, drinkStatus, search, sort])
 
   useEffect(() => {
     void loadPage()
@@ -270,7 +275,7 @@ export function InventoryPage({
     )
   }
 
-  const filtersActive = Boolean(search || color || drinkStatus)
+  const filtersActive = Boolean(search || color || drinkStatus || badge)
   const shownBottles = bottles.reduce((total, bottle) => total + bottle.quantityAvailable, 0)
 
   function renderCard(bottle: BottleRow) {
@@ -375,6 +380,13 @@ export function InventoryPage({
             </button>
           ))}
         </div>
+        {badge ? (
+          <div className="vinora-cave-chips" role="group" aria-label="Région">
+            <button type="button" aria-pressed="true" onClick={() => setBadge("")}>
+              Région : {WINE_REGIONS.find((region) => region.id === badge)?.label ?? badge} ✕
+            </button>
+          </div>
+        ) : null}
       </div>
 
       <div className="vinora-inventory__sub-actions">
@@ -382,7 +394,7 @@ export function InventoryPage({
           {loading ? "Mise à jour…" : `${bottles.length} référence${bottles.length === 1 ? "" : "s"} · ${shownBottles} bouteille${shownBottles === 1 ? "" : "s"}`}
         </p>
         {filtersActive ? (
-          <Button variant="ghost" size="sm" onClick={() => { setSearchInput(""); setSearch(""); setColor(""); setDrinkStatus("") }}>Effacer les filtres</Button>
+          <Button variant="ghost" size="sm" onClick={() => { setSearchInput(""); setSearch(""); setColor(""); setDrinkStatus(""); setBadge("") }}>Effacer les filtres</Button>
         ) : null}
       </div>
 

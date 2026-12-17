@@ -52,10 +52,12 @@ interface ProfileFigures {
 }
 
 /** Écran de profil : identité, chiffres, réglages en lignes, feuilles de modification. */
-export function ProfilePage({ onBack, onOpenCellarConfig, onOpenLocations }: {
+export function ProfilePage({ onBack, onOpenCellarConfig, onOpenLocations, onOpenBadges, onOpenFriends }: {
   onBack: () => void
   onOpenCellarConfig: () => void
   onOpenLocations: () => void
+  onOpenBadges: () => void
+  onOpenFriends: () => void
 }) {
   const { user, updateProfile, changePassword, signOut } = useAuth()
   const [displayName, setDisplayName] = useState(user?.displayName ?? "")
@@ -259,6 +261,14 @@ export function ProfilePage({ onBack, onOpenCellarConfig, onOpenLocations }: {
           <SettingRow icon={<GearGlyph />} title="Configurer ma cave" hint="Type, étagères, capacité" value={figures.cellarType ? CELLAR_TYPE_LABELS[figures.cellarType] ?? figures.cellarType : undefined} onClick={onOpenCellarConfig} />
           <SettingRow icon={<SnowGlyph />} title="Température de la cave" hint="Sert au temps de sortie et à la garde" value={`${cellarTempC} °C`} onClick={() => { setCellarError(null); setSheet("temp") }} />
           <SettingRow icon={<PinGlyph />} title="Emplacements" hint="Où est rangée chaque bouteille" value={figures.locations == null ? undefined : String(figures.locations)} onClick={onOpenLocations} />
+          <SettingRow icon={<AtlasGlyph />} title="Mon atlas" hint="Collectionne les badges des régions viticoles" onClick={onOpenBadges} />
+        </div>
+      </section>
+
+      <section className="vinora-profile__group-wrap" aria-labelledby="profile-sharing-title">
+        <h2 className="vinora-profile__lbl" id="profile-sharing-title">Partage</h2>
+        <div className="vinora-profile__group">
+          <SettingRow icon={<FriendsGlyph />} title="Amis et caves partagées" hint="Donner ou recevoir un accès en lecture seule" onClick={onOpenFriends} />
         </div>
       </section>
 
@@ -443,6 +453,26 @@ function PinGlyph() {
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 21s6-5.2 6-10a6 6 0 0 0-12 0c0 4.800 6 10 6 10Z" />
       <circle cx="12" cy="11" r="2" />
+    </svg>
+  )
+}
+
+function AtlasGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="6" strokeDasharray="2 2" />
+      <path d="M12 8.5v2M10 12h4M11 15h2" />
+    </svg>
+  )
+}
+
+function FriendsGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="9" cy="8" r="3" />
+      <path d="M3 20a6 6 0 0 1 12 0" />
+      <path d="M16 5.5a3 3 0 0 1 0 5.5M18 14a6 6 0 0 1 3 5" />
     </svg>
   )
 }

@@ -1,0 +1,147 @@
+.vinora-health {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aura-space-5);
+}
+
+.vinora-health__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vinora-health__hero {
+  display: flex;
+  align-items: center;
+  gap: var(--aura-space-5);
+}
+
+.vinora-health__hero-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.vinora-health__summary {
+  margin: 0;
+}
+
+.vinora-health__figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aura-space-4);
+  color: inherit;
+  opacity: 0.82;
+  font-size: var(--aura-text-sm);
+}
+
+.vinora-health__figures strong {
+  color: inherit;
+  font-weight: 700;
+}
+
+.vinora-health__gauge {
+  position: relative;
+  flex: 0 0 112px;
+  width: 112px;
+  height: 112px;
+}
+
+.vinora-health__gauge svg {
+  width: 100%;
+  height: 100%;
+}
+
+.vinora-health__gauge circle {
+  fill: none;
+  stroke-width: 10;
+}
+
+.vinora-health__gauge-track {
+  stroke: var(--aura-surface-3);
+}
+
+.vinora-health__gauge-value {
+  stroke: var(--aura-accent);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 400ms ease;
+}
+
+.vinora-health__gauge-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.vinora-health__gauge-label strong {
+  font-size: var(--aura-text-h1);
+  line-height: 1;
+}
+
+.vinora-health__gauge-label span {
+  color: inherit;
+  opacity: 0.82;
+  font-size: var(--aura-text-xs);
+}
+
+.vinora-health__dimensions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aura-space-4);
+  margin-top: var(--aura-space-3);
+}
+
+.vinora-health__dimension {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vinora-health__dimension p {
+  margin: 0;
+}
+
+.vinora-health__row,
+.vinora-health__meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vinora-health__meta {
+  color: var(--aura-ink-2);
+  font-size: var(--aura-text-xs);
+}
+
+.vinora-health__bar {
+  height: 8px;
+  border-radius: var(--aura-r-full);
+  background: var(--aura-surface-3);
+  overflow: hidden;
+}
+
+.vinora-health__bar > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width 300ms ease;
+}
+
+.vinora-health__bar > i[data-level="high"] {
+  background: var(--aura-success);
+}
+
+.vinora-health__bar > i[data-level="medium"] {
+  background: var(--aura-accent);
+}
+
+.vinora-health__bar > i[data-level="low"] {
+  background: var(--aura-warn);
+}

@@ -1,0 +1,146 @@
+.vinora-friends {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aura-space-5);
+}
+
+.vinora-friends__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vinora-friends__section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vinora-friends__section-head h2 {
+  margin: 0;
+}
+
+.vinora-friends__join {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vinora-friends__join h2 {
+  margin: 0;
+}
+
+.vinora-friends__join p {
+  margin: 0;
+}
+
+.vinora-friends__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aura-space-3);
+}
+
+.vinora-friends__invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--aura-space-3);
+  padding: var(--aura-space-3) 0;
+  border-bottom: 1px solid var(--aura-line);
+}
+
+.vinora-friends__invite:last-child {
+  border-bottom: 0;
+}
+
+.vinora-friends__invite > div:first-child {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.vinora-friends__invite[data-revoked="true"] {
+  opacity: 0.6;
+}
+
+.vinora-friends__code {
+  font-family: var(--aura-font-mono);
+  font-size: var(--aura-text-h3);
+  letter-spacing: 0.08em;
+  user-select: all;
+}
+
+.vinora-friends__invite-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vinora-friends__summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aura-space-3);
+}
+
+.vinora-friends__big {
+  margin: 0;
+  font-family: var(--aura-font-display);
+  font-size: var(--aura-text-display);
+  line-height: 1;
+}
+
+.vinora-friends__big > small {
+  margin-left: 8px;
+  color: var(--aura-ink-2);
+  font-family: var(--aura-font-sans);
+  font-size: var(--aura-text-body);
+  font-weight: 500;
+}
+
+.vinora-friends__figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aura-space-5);
+  color: inherit;
+  opacity: 0.82;
+  font-size: var(--aura-text-sm);
+}
+
+.vinora-friends__figures strong {
+  color: inherit;
+  font-weight: 700;
+}
+
+.vinora-friends__regions {
+  margin: 0;
+  color: inherit;
+  opacity: 0.7;
+  font-size: var(--aura-text-xs);
+}
+
+.vinora-friends__bottle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aura-space-3);
+}
+
+.vinora-friends__bottle p {
+  margin: 0;
+}
+
+.vinora-friends__bottle-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.vinora-friends__note {
+  padding-left: 12px;
+  border-left: 2px solid var(--aura-accent);
+  font-style: italic;
+}

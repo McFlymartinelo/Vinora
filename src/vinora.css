@@ -502,6 +502,20 @@
   --stat-other: #9a8574;
 }
 
+.vinora-statistics__atlas-link {
+  display: block;
+  width: 100%;
+  margin-top: var(--aura-space-2);
+  padding: var(--aura-space-3);
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-r-md);
+  background: var(--aura-surface-2);
+  color: var(--aura-accent-strong);
+  font-size: var(--aura-text-sm);
+  font-weight: 600;
+  text-align: left;
+}
+
 .vinora-statistics__presets {
   display: flex;
   gap: var(--aura-space-2);

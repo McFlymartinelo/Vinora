@@ -22,7 +22,7 @@ import {
   type CellarType,
 } from "./cellar-model"
 import { CellarSceneView } from "./CellarSceneView"
-import type { CellarSceneHandle } from "./cellar-scene"
+import { MAX_ZOOM, MIN_ZOOM, type CellarSceneHandle } from "./cellar-scene"
 import "./cellar.css"
 
 interface CellarConfigPageProps {
@@ -48,6 +48,7 @@ export function CellarConfigPage({ onBack, onChanged }: CellarConfigPageProps) {
   const [selected, setSelected] = useState(0)
   const [rx, setRx] = useState(-8)
   const [ry, setRy] = useState(-8)
+  const [zoom, setZoom] = useState(1)
   const [sceneReady, setSceneReady] = useState(false)
   const scene = useRef<CellarSceneHandle | null>(null)
 
@@ -283,12 +284,19 @@ export function CellarConfigPage({ onBack, onChanged }: CellarConfigPageProps) {
             <Button type="button" variant="ghost" size="sm" onClick={() => { setRx(0); setRy(0); scene.current?.setView(0, 0) }}>Face</Button>
             <Button type="button" variant="ghost" size="sm" onClick={() => { setRx(-8); setRy(-8); scene.current?.resetView() }}>3/4</Button>
             <Button type="button" variant="ghost" size="sm" onClick={() => { setRx(-30); setRy(-6); scene.current?.setView(-30, -6) }}>Dessus</Button>
+            <span className="vinora-cellar__zoom" role="group" aria-label="Zoom">
+              <Button type="button" variant="outline" size="sm" onClick={() => scene.current?.zoomOut()} disabled={zoom <= MIN_ZOOM} aria-label="Dézoomer">−</Button>
+              <span className="vinora-cellar__zoom-value">{Math.round(zoom * 100)} %</span>
+              <Button type="button" variant="outline" size="sm" onClick={() => scene.current?.zoomIn()} disabled={zoom >= MAX_ZOOM} aria-label="Zoomer">+</Button>
+            </span>
           </div>
+          <p className="aura-hint">Glissez pour tourner la cave. Molette ou pincement à deux doigts pour zoomer.</p>
           <CellarSceneView
             config={draft}
             stock={stock}
             selectedShelf={selected}
             onSelectShelf={setSelected}
+            onZoomChange={setZoom}
             onReady={(handle) => { scene.current = handle; setSceneReady(Boolean(handle)) }}
           />
           <p className="aura-small">{stock.total} bouteille{stock.total === 1 ? "" : "s"} en stock · capacité {draft.capacity}</p>

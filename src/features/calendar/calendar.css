@@ -1,0 +1,121 @@
+.vinora-calendar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aura-space-5);
+}
+
+.vinora-calendar__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vinora-calendar__years {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+
+.vinora-calendar__years::-webkit-scrollbar {
+  display: none;
+}
+
+.vinora-calendar__year {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 66px;
+  min-height: 56px;
+  padding: 8px 10px;
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-r-sm);
+  background: var(--aura-surface);
+  color: var(--aura-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.vinora-calendar__year > small {
+  color: var(--aura-ink-2);
+  font-size: var(--aura-text-xs);
+}
+
+.vinora-calendar__year[data-current="true"] {
+  border-color: var(--aura-accent);
+}
+
+.vinora-calendar__year[data-active="true"] {
+  background: var(--aura-accent);
+  border-color: var(--aura-accent);
+  color: var(--aura-on-accent);
+}
+
+.vinora-calendar__year[data-active="true"] > small {
+  color: var(--aura-on-accent);
+}
+
+.vinora-calendar__year-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aura-space-4);
+}
+
+.vinora-calendar__year-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vinora-calendar__year-head h2 {
+  margin: 0;
+}
+
+.vinora-calendar__group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vinora-calendar__group-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.vinora-calendar__group-title::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--aura-ink-3);
+}
+
+.vinora-calendar__group-title[data-kind="closing"]::before {
+  background: var(--aura-danger);
+}
+
+.vinora-calendar__group-title[data-kind="last_call"]::before {
+  background: var(--aura-warn);
+}
+
+.vinora-calendar__group-title[data-kind="opening"]::before {
+  background: var(--aura-success);
+}
+
+.vinora-calendar__group-title[data-kind="peak"]::before {
+  background: var(--aura-accent);
+}
+
+.vinora-calendar__dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--c, var(--aura-ink-3));
+}

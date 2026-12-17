@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { Badge, Button, Card, EmptyState, ListRow, Segmented, Skeleton } from "../../aura/react"
 import { PwaInstallCard } from "../../aura/react"
 import { BottleGlyph } from "../../shared/BottleGlyph"
+import "./dashboard-links.css"
 
 type DrinkStatus = "too_young" | "mature" | "soon" | "overdue"
 
@@ -60,11 +61,15 @@ const COLOR_LABELS: Record<string, string> = {
 const COLOR_ORDER = ["red", "white", "rose", "orange", "other"] as const
 const STATUS_RANK: Record<DrinkStatus, number> = { overdue: 0, soon: 1, mature: 2, too_young: 3 }
 
-export function DashboardPage({ onOpenStatistics, onOpenAdvisor, onOpenCellar, onOpenBottle }: {
+export function DashboardPage({ onOpenStatistics, onOpenAdvisor, onOpenCellar, onOpenBottle, onOpenQuiz, onOpenBingo, onOpenCalendar, onOpenHealth }: {
   onOpenStatistics: () => void
   onOpenAdvisor: () => void
   onOpenCellar: (status?: DrinkStatus) => void
   onOpenBottle: (id: number) => void
+  onOpenQuiz: () => void
+  onOpenBingo: () => void
+  onOpenCalendar: () => void
+  onOpenHealth: () => void
 }) {
   const [activity, setActivity] = useState<"additions" | "tastings">("additions")
   const [data, setData] = useState<DashboardData | null>(null)
@@ -254,6 +259,28 @@ export function DashboardPage({ onOpenStatistics, onOpenAdvisor, onOpenCellar, o
             ))}
           </div>
         ) : <p className="aura-muted">Vos dégustations s’afficheront ici.</p>}
+      </section>
+
+      <section className="vinora-home__section" aria-labelledby="discover-title">
+        <h2 className="aura-h2" id="discover-title">Explorer ma cave</h2>
+        <div className="vinora-home__extras" role="group" aria-label="Jeux et outils">
+          <button type="button" onClick={onOpenQuiz}>
+            <strong>Quiz du sommelier</strong>
+            <span>Teste tes connaissances sur tes bouteilles</span>
+          </button>
+          <button type="button" onClick={onOpenBingo}>
+            <strong>Bingo des cépages</strong>
+            <span>Coche les cépages au fil des dégustations</span>
+          </button>
+          <button type="button" onClick={onOpenCalendar}>
+            <strong>Calendrier de garde</strong>
+            <span>Vois les années où tout se boit</span>
+          </button>
+          <button type="button" onClick={onOpenHealth}>
+            <strong>Santé de la cave</strong>
+            <span>Découvre ses forces et ses manques</span>
+          </button>
+        </div>
       </section>
 
       <Button variant="outline" block onClick={onOpenStatistics}>Voir les statistiques</Button>

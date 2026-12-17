@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto"
+import { createHash, randomBytes, randomUUID } from "node:crypto"
 import { createReadStream } from "node:fs"
 import { mkdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
@@ -15,6 +15,7 @@ import { lookupOpenFoodFacts } from "../integrations/open-food-facts.js"
 import { extractLabelWithVision, enrichWineWithAI, type VisionLabelExtraction, type WineEnrichmentRequest } from "../integrations/wine-ai.js"
 import { getWineCatalogById, identifyWine, parseStringArray, type IdentifyWineInput, type WineCatalogRecord } from "../modules/wine-identification.js"
 import { WINE_COLORS, buildWineCacheKey, foldWineText, getCellarStatus, getPreparationAdvice, normalizeWineColor, type WineColor, type WineType } from "../../lib/wineRules.js"
+import { BADGE_TIERS, COLLECTION_BADGES, WINE_REGIONS, matchWineRegion, regionBadgeTier } from "../../lib/wine-regions.js"
 import { defaultVisualEmbedder, extractVisualEmbeddingCrops, VisualModelUnavailableError, type ImageEmbedder } from "../integrations/visual-embedder.js"
 import { normalizeVector, rankVisualEmbeddingsWithQueries, readVisualThreshold, vectorToBuffer } from "../integrations/visual-index.js"
 import { registerOpenApi } from "./openapi.js"
@@ -32,6 +33,7 @@ import {
   type ExportableSample,
 } from "../modules/dataset-export.js"
 import { createZip, type ZipEntry } from "../modules/zip.js"
+import { buildBingo, buildCalendar, buildFriendSummary, buildHealth, buildQuiz } from "../modules/cellar-insights.js"
 
 type Database = ReturnType<typeof openDatabase>["db"]
 
@@ -83,6 +85,11 @@ const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
   const date = new Date(`${value}T00:00:00.000Z`)
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
 })
+
+const shareInviteSchema = z.object({ label: optionalText(80) }).strict()
+const shareJoinSchema = z.object({
+  code: z.string().trim().toUpperCase().regex(/^[0-9A-F]{16}$/, "Code invalide."),
+}).strict()
 
 const bottleFields = {
   name: z.string().trim().min(1).max(180),
@@ -1393,6 +1400,7 @@ export function createVinoraRouter({
       q: z.string().trim().max(120).optional(),
       color: z.enum(["red", "white", "rose", "orange", "other"]).optional(),
       region: z.string().trim().max(120).optional(),
+      badge: z.string().trim().max(60).optional(),
       vintage: z.coerce.number().int().min(1800).max(2200).optional(),
       in_stock: z.enum(["true", "false"]).optional(),
       location_id: z.coerce.number().int().positive().optional(),
@@ -1416,6 +1424,15 @@ export function createVinoraRouter({
     }
     if (query.color) { conditions.push("w.color = ?"); params.push(query.color) }
     if (query.region) { conditions.push("w.region = ? COLLATE NOCASE"); params.push(query.region) }
+    if (query.badge) {
+      const region = WINE_REGIONS.find((item) => item.id === query.badge)
+      if (!region) throw new ApiError(400, "Badge de région inconnu.", "invalid_badge")
+      const matchingIds = (db.all("SELECT id, region FROM wines WHERE user_id = ? AND archived_at IS NULL", [user.id]) as Array<{ id: number; region: string | null }>)
+        .filter((row) => matchWineRegion(row.region)?.id === region.id)
+        .map((row) => row.id)
+      conditions.push(matchingIds.length > 0 ? `w.id IN (${matchingIds.map(() => "?").join(",")})` : "0 = 1")
+      params.push(...matchingIds)
+    }
     if (query.vintage) { conditions.push("w.vintage_year = ?"); params.push(query.vintage) }
     if (query.in_stock) {
       conditions.push(`${query.in_stock === "true" ? "" : "NOT "}EXISTS (
@@ -1506,6 +1523,69 @@ export function createVinoraRouter({
       status.bottles += quantity
     }
     res.json({ data: { currentYear, references: rows.length, bottles, byColor, byStatus } })
+  }))
+
+  router.get("/badges", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const rows = db.all(
+      `SELECT w.id, w.region, w.appellation,
+              COALESCE(sum(sp.quantity_on_hand), 0) AS quantity
+       FROM wines w
+       LEFT JOIN stock_positions sp ON sp.user_id = w.user_id AND sp.wine_id = w.id
+       WHERE w.user_id = ? AND w.archived_at IS NULL
+       GROUP BY w.id`,
+      [user.id],
+    ) as Array<{ id: number; region: string | null; appellation: string | null; quantity: number }>
+
+    const byRegion = new Map<string, { bottles: number; references: number; appellations: Set<string> }>()
+    const unmatched = { references: 0, bottles: 0 }
+    for (const row of rows) {
+      const bottles = Math.max(0, Number(row.quantity))
+      const region = matchWineRegion(row.region)
+      if (!region) {
+        unmatched.references += 1
+        unmatched.bottles += bottles
+        continue
+      }
+      const entry = byRegion.get(region.id) ?? { bottles: 0, references: 0, appellations: new Set<string>() }
+      entry.bottles += bottles
+      entry.references += 1
+      if (bottles > 0 && row.appellation?.trim()) entry.appellations.add(row.appellation.trim())
+      byRegion.set(region.id, entry)
+    }
+
+    const regions = WINE_REGIONS.map((region, index) => {
+      const entry = byRegion.get(region.id)
+      const bottles = entry?.bottles ?? 0
+      return {
+        ...region,
+        bottles,
+        references: entry?.references ?? 0,
+        tier: regionBadgeTier(bottles),
+        unlocked: regionBadgeTier(bottles) > 0,
+        appellations: [...(entry?.appellations ?? [])].sort((first, second) => first.localeCompare(second, "fr")).slice(0, 4),
+        order: index,
+      }
+    })
+      .sort((first, second) =>
+        Number(second.unlocked) - Number(first.unlocked)
+        || second.tier - first.tier
+        || second.bottles - first.bottles
+        || first.order - second.order)
+      .map(({ order: _order, ...region }) => region)
+
+    const unlockedCount = regions.filter((region) => region.unlocked).length
+    const collections = COLLECTION_BADGES.map((badge) => ({
+      ...badge,
+      progress: Math.min(unlockedCount, badge.required),
+      unlocked: unlockedCount >= badge.required,
+    }))
+    const tiers = {
+      bronze: regions.filter((region) => region.tier === 1).length,
+      silver: regions.filter((region) => region.tier === 2).length,
+      gold: regions.filter((region) => region.tier === 3).length,
+    }
+    res.json({ data: { regions, unlockedCount, collections, tiers, unmatched, tierThresholds: BADGE_TIERS } })
   }))
 
   router.get("/dashboard", asyncRoute(async (req, res) => {
@@ -2259,6 +2339,157 @@ export function createVinoraRouter({
     })
   }))
 
+  // --- Jeux, calendrier et bilan -------------------------------------------
+  router.get("/games/quiz", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    res.json({ questions: buildQuiz(db, user.id) })
+  }))
+
+  router.get("/games/bingo", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    res.json(buildBingo(db, user.id))
+  }))
+
+  router.get("/calendar", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const settings = readUserSettings(db, user.id)
+    res.json(buildCalendar(db, user.id, currentYearForUser(db, user.id), settings.warningYears))
+  }))
+
+  router.get("/cellar-health", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    res.json(buildHealth(db, user.id, currentYearForUser(db, user.id)))
+  }))
+
+  // --- Partage de cave (lecture seule) ------------------------------------
+  const shareJoinLimit = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 20,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    handler: (_req, res) => res.status(429).json({ error: "Trop de tentatives. Réessaie plus tard.", code: "rate_limited" }),
+  })
+
+  router.get("/friends", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const display = (row: Record<string, unknown>) => ({
+      id: Number(row.id),
+      friendId: Number(row.friendId),
+      displayName: typeof row.displayName === "string" && row.displayName.trim() ? row.displayName : "Un ami",
+      createdAt: String(row.createdAt),
+    })
+    const incoming = db.all(
+      `SELECT s.id, s.owner_id AS friendId, s.created_at AS createdAt, u.display_name AS displayName
+       FROM cellar_shares s JOIN aura_users u ON u.id = s.owner_id
+       WHERE s.guest_id = ? ORDER BY s.created_at DESC`,
+      [user.id],
+    ) as Record<string, unknown>[]
+    const outgoing = db.all(
+      `SELECT s.id, s.guest_id AS friendId, s.created_at AS createdAt, u.display_name AS displayName
+       FROM cellar_shares s JOIN aura_users u ON u.id = s.guest_id
+       WHERE s.owner_id = ? ORDER BY s.created_at DESC`,
+      [user.id],
+    ) as Record<string, unknown>[]
+    const invites = db.all(
+      `SELECT id, code, label, created_at AS createdAt, revoked_at AS revokedAt
+       FROM cellar_share_invites WHERE owner_id = ? ORDER BY created_at DESC`,
+      [user.id],
+    ) as Record<string, unknown>[]
+    res.json({
+      incoming: incoming.map(display),
+      outgoing: outgoing.map(display),
+      invites: invites.map((invite) => ({
+        id: Number(invite.id),
+        code: String(invite.code),
+        label: invite.label == null ? null : String(invite.label),
+        createdAt: String(invite.createdAt),
+        revokedAt: invite.revokedAt == null ? null : String(invite.revokedAt),
+      })),
+    })
+  }))
+
+  router.post("/friends/invites", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const input = parse(shareInviteSchema, req.body ?? {})
+    const active = db.get(
+      "SELECT count(*) AS count FROM cellar_share_invites WHERE owner_id = ? AND revoked_at IS NULL",
+      [user.id],
+    ) as { count: number }
+    if (Number(active.count) >= 5) throw new ApiError(409, "Tu as déjà cinq codes actifs.", "invite_limit")
+    const code = randomBytes(8).toString("hex").toUpperCase()
+    const createdAt = new Date().toISOString()
+    const id = db.run(
+      "INSERT INTO cellar_share_invites (owner_id, code, label, created_at) VALUES (?, ?, ?, ?)",
+      [user.id, code, input.label ?? null, createdAt],
+    ).lastInsertRowid
+    res.status(201).json({ id: Number(id), code, label: input.label ?? null, createdAt })
+  }))
+
+  router.delete("/friends/invites/:code", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const code = String(req.params.code).toUpperCase()
+    const changes = db.run(
+      "UPDATE cellar_share_invites SET revoked_at = ? WHERE code = ? AND owner_id = ? AND revoked_at IS NULL",
+      [new Date().toISOString(), code, user.id],
+    ).changes
+    if (changes !== 1) throw new ApiError(404, "Code introuvable ou déjà révoqué.", "not_found")
+    res.status(204).end()
+  }))
+
+  router.post("/friends/join", shareJoinLimit, asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const input = parse(shareJoinSchema, req.body)
+    const invite = db.get(
+      "SELECT id, owner_id AS ownerId, revoked_at AS revokedAt FROM cellar_share_invites WHERE code = ?",
+      [input.code],
+    ) as { id: number; ownerId: number; revokedAt: string | null } | undefined
+    if (!invite || invite.revokedAt != null) throw new ApiError(404, "Ce code n’est plus valide.", "invalid_share_code")
+    const ownerId = Number(invite.ownerId)
+    if (ownerId === user.id) throw new ApiError(400, "Tu ne peux pas joindre ta propre cave.", "self_share")
+    if (db.get("SELECT id FROM cellar_shares WHERE owner_id = ? AND guest_id = ?", [ownerId, user.id])) {
+      throw new ApiError(409, "Cette cave est déjà partagée avec toi.", "already_shared")
+    }
+    const now = new Date().toISOString()
+    const id = withTransaction(db, () => db.run(
+      "INSERT INTO cellar_shares (owner_id, guest_id, created_at) VALUES (?, ?, ?)",
+      [ownerId, user.id, now],
+    ).lastInsertRowid)
+    const owner = db.get("SELECT display_name AS displayName FROM aura_users WHERE id = ?", [ownerId]) as { displayName: string | null } | undefined
+    res.status(201).json({ id: Number(id), ownerId, displayName: owner?.displayName ?? "Un ami", createdAt: now })
+  }))
+
+  router.get("/friends/:id/summary", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const share = requireShare(db, user.id, parseId(req.params.id))
+    const owner = db.get("SELECT display_name AS displayName FROM aura_users WHERE id = ?", [share.ownerId]) as { displayName: string | null } | undefined
+    const settings = readUserSettings(db, user.id)
+    res.json(buildFriendSummary(
+      db,
+      share.ownerId,
+      owner?.displayName ?? "Un ami",
+      share.createdAt,
+      currentYearForUser(db, user.id),
+      settings.warningYears,
+    ))
+  }))
+
+  router.get("/friends/:id/bottles/:bottleId", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const share = requireShare(db, user.id, parseId(req.params.id))
+    res.json(await getBottle(db, share.ownerId, parseId(req.params.bottleId)))
+  }))
+
+  router.delete("/friends/:id", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const id = parseId(req.params.id)
+    const share = db.get("SELECT owner_id AS ownerId, guest_id AS guestId FROM cellar_shares WHERE id = ?", [id]) as { ownerId: number; guestId: number } | undefined
+    if (!share || (Number(share.ownerId) !== user.id && Number(share.guestId) !== user.id)) {
+      throw new ApiError(404, "Partage introuvable.", "not_found")
+    }
+    db.run("DELETE FROM cellar_shares WHERE id = ?", [id])
+    res.status(204).end()
+  }))
+
   return router
 }
 
@@ -2328,6 +2559,17 @@ async function requireUser(req: Request, auth: AuthGateway) {
     ? authorization.slice(7).trim()
     : readCookie(req.headers.cookie, auth.config.cookieName)
   return auth.requireSession({ token: token ?? undefined })
+}
+
+/** Autorisation de lecture d'une cave partagée : seul l'invité peut la consulter. */
+function requireShare(db: Database, viewerId: number, shareId: number) {
+  const share = db.get(
+    `SELECT id, owner_id AS ownerId, guest_id AS guestId, created_at AS createdAt
+     FROM cellar_shares WHERE id = ? AND guest_id = ?`,
+    [shareId, viewerId],
+  ) as { id: number; ownerId: number; guestId: number; createdAt: string } | undefined
+  if (!share) throw new ApiError(404, "Cave partagée introuvable.", "not_found")
+  return share
 }
 
 function asyncRoute(handler: (req: Request, res: Response, next: NextFunction) => Promise<unknown>) {

@@ -1795,3 +1795,83 @@ test("dégustation : les notes nez, bouche et finale sont enregistrées et relue
     await app.close()
   }
 })
+
+test("l'atlas des régions débloque des badges par quantité et filtre la cave", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("atlas@example.test")
+    const empty = await (await request(app.baseUrl, token, "/badges")).json() as {
+      data: { unlockedCount: number; regions: Array<{ id: string; tier: number; unlocked: boolean }> }
+    }
+    assert.equal(empty.data.unlockedCount, 0)
+    assert.equal(empty.data.regions.length, 15)
+    assert.equal(empty.data.regions.every((region) => region.tier === 0 && !region.unlocked), true)
+
+    const locationResponse = await request(app.baseUrl, token, "/locations", {
+      method: "POST",
+      body: JSON.stringify({ name: "Cave", kind: "cellar" }),
+    })
+    const { location } = await locationResponse.json() as { location: { id: number } }
+    const currentYear = new Date().getFullYear()
+    const bottles = [
+      { name: "Médoc", region: "Médoc Grand vin de Bordeaux", appellation: "Médoc", qty: 3 },
+      { name: "Bordeaux en réserve", region: "Bordeaux", appellation: "Saint-Émilion", qty: 3 },
+      { name: "Chablis", region: "Bourgogne", appellation: "Chablis", qty: 1 },
+      { name: "Hors catalogue", region: "Patagonie", appellation: null, qty: 2 },
+    ]
+    for (const bottle of bottles) {
+      const created = await request(app.baseUrl, token, "/bottles", {
+        method: "POST",
+        body: JSON.stringify({
+          name: bottle.name,
+          region: bottle.region,
+          appellation: bottle.appellation,
+          color: "red",
+          wineType: "still",
+          drinkFromYear: currentYear - 1,
+          drinkToYear: currentYear + 4,
+          openingPurchase: {
+            purchasedOn: `${currentYear}-01-01`,
+            quantity: bottle.qty,
+            unitPriceCents: 1000,
+            locationId: location.id,
+          },
+        }),
+      })
+      assert.equal(created.status, 201)
+    }
+
+    const atlas = await (await request(app.baseUrl, token, "/badges")).json() as {
+      data: {
+        unlockedCount: number
+        regions: Array<{ id: string; bottles: number; tier: number; unlocked: boolean; appellations: string[] }>
+        collections: Array<{ id: string; required: number; progress: number; unlocked: boolean }>
+        tiers: { bronze: number; silver: number; gold: number }
+        unmatched: { references: number; bottles: number }
+      }
+    }
+    assert.equal(atlas.data.unlockedCount, 2)
+    const bordeaux = atlas.data.regions.find((region) => region.id === "bordeaux")
+    assert.deepEqual([bordeaux?.bottles, bordeaux?.tier, bordeaux?.unlocked], [6, 3, true])
+    assert.deepEqual(bordeaux?.appellations, ["Médoc", "Saint-Émilion"])
+    assert.equal(atlas.data.regions.find((region) => region.id === "bourgogne")?.tier, 1)
+    assert.equal(atlas.data.regions.find((region) => region.id === "champagne")?.tier, 0)
+    assert.deepEqual(atlas.data.tiers, { bronze: 1, silver: 0, gold: 1 })
+    assert.deepEqual(atlas.data.unmatched, { references: 1, bottles: 2 })
+    assert.deepEqual(atlas.data.collections.map((badge) => [badge.id, badge.progress, badge.unlocked]), [
+      ["first-vignoble", 1, true],
+      ["explorateur", 2, false],
+      ["grand-tour", 2, false],
+      ["tour-de-france", 2, false],
+    ])
+
+    const filtered = await (await request(app.baseUrl, token, "/bottles?badge=bordeaux")).json() as {
+      data: Array<{ name: string }>
+    }
+    assert.deepEqual(filtered.data.map((bottle) => bottle.name), ["Bordeaux en réserve", "Médoc"])
+    const invalid = await request(app.baseUrl, token, "/bottles?badge=inconnu")
+    assert.equal(invalid.status, 400)
+  } finally {
+    await app.close()
+  }
+})

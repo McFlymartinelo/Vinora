@@ -32,7 +32,7 @@ const COLOR_META: Record<string, { label: string; token: string }> = {
   other: { label: "Autre", token: "var(--stat-other)" },
 }
 
-export function StatisticsPage({ onBack }: { onBack: () => void }) {
+export function StatisticsPage({ onBack, onOpenBadges }: { onBack: () => void; onOpenBadges: () => void }) {
   const today = new Date()
   const [preset, setPreset] = useState<Preset>("year")
   const [from, setFrom] = useState(`${today.getFullYear()}-01-01`)
@@ -180,6 +180,9 @@ export function StatisticsPage({ onBack }: { onBack: () => void }) {
           <span className="aura-small">{data.byRegion.length} région{data.byRegion.length > 1 ? "s" : ""}</span>
         </div>
         <RegionMap items={data.byRegion} />
+        <button type="button" className="vinora-statistics__atlas-link" onClick={onOpenBadges}>
+          🏅 Découvrir l’atlas des régions et collectionner les badges ›
+        </button>
       </section>
 
       <section className="vinora-statistics__section" aria-labelledby="vintage-title">

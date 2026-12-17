@@ -1,11 +1,16 @@
 import * as THREE from "three"
 import { ASSIGNMENT_BUCKETS, ASSIGNMENT_COLORS, dimensions, EMPTY_STOCK, type Assignment, type CellarConfig, type CellarStock } from "./cellar-model"
 
+export const MIN_ZOOM = 0.4
+export const MAX_ZOOM = 4
+const ZOOM_STEP = 1.25
+
 export interface CellarSceneOptions {
   config: CellarConfig
   stock: CellarStock
   selectedShelf: number
   onSelectShelf: (index: number) => void
+  onZoomChange?: (zoom: number) => void
 }
 
 export interface CellarSceneHandle {
@@ -13,6 +18,10 @@ export interface CellarSceneHandle {
   setStock: (stock: CellarStock) => void
   setSelectedShelf: (index: number) => void
   setView: (rx: number, ry: number) => void
+  zoomIn: () => void
+  zoomOut: () => void
+  setZoom: (zoom: number) => void
+  getZoom: () => number
   resetView: () => void
   dispose: () => void
 }
@@ -31,6 +40,7 @@ export function createCellarScene(container: HTMLElement, options: CellarSceneOp
   let selected = options.selectedShelf
   let rx = -8
   let ry = -8
+  let zoom = 1
   let disposed = false
   let need = true
   let frame = 0
@@ -38,6 +48,11 @@ export function createCellarScene(container: HTMLElement, options: CellarSceneOp
   let moved = 0
   let lastX = 0
   let lastY = 0
+  const pointers = new Map<number, { x: number; y: number }>()
+  let pinching = false
+  let pinchStartDistance = 0
+  let pinchStartZoom = 1
+  let suppressClick = false
 
   let renderer: THREE.WebGLRenderer | null = null
   let scene: THREE.Scene | null = null
@@ -251,12 +266,26 @@ export function createCellarScene(container: HTMLElement, options: CellarSceneOp
     need = true
   }
 
+  function zoomTo(next: number) {
+    const clamped = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, next))
+    if (clamped === zoom) return
+    zoom = clamped
+    updateView()
+    options.onZoomChange?.(zoom)
+  }
+
   function updateView() {
     if (!camera) return
     const { width: W, height: H } = dimensions(config)
+    // Cadre la cave entière quelle que soit la forme du conteneur (portrait comme paysage).
+    const verticalFov = (camera.fov * Math.PI) / 180
+    const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * camera.aspect)
+    const margin = 1.25
+    const fitHeight = (H * margin / 2) / Math.tan(verticalFov / 2)
+    const fitWidth = (W * margin / 2) / Math.tan(horizontalFov / 2)
+    const distance = Math.max(420, fitHeight, fitWidth) / zoom
     const elevation = -rx * Math.PI / 180
     const azimuth = ry * Math.PI / 180
-    const distance = Math.max(760, H * 1.55, W * 1.25)
     camera.position.set(
       distance * Math.sin(azimuth) * Math.cos(elevation),
       distance * Math.sin(elevation),
@@ -273,6 +302,7 @@ export function createCellarScene(container: HTMLElement, options: CellarSceneOp
     renderer.setSize(width, height, false)
     camera.aspect = width / height
     camera.updateProjectionMatrix()
+    updateView()
     need = true
   }
 
@@ -290,17 +320,39 @@ export function createCellarScene(container: HTMLElement, options: CellarSceneOp
     container.addEventListener("pointermove", onPointerMove)
     container.addEventListener("pointerup", onPointerUp)
     container.addEventListener("pointercancel", onPointerCancel)
+    container.addEventListener("wheel", onWheel, { passive: false })
   }
 
   function onPointerDown(event: PointerEvent) {
-    dragging = true
-    moved = 0
-    lastX = event.clientX
-    lastY = event.clientY
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
     container.setPointerCapture(event.pointerId)
+    if (pointers.size === 2) {
+      pinching = true
+      dragging = false
+      suppressClick = true
+      const [first, second] = [...pointers.values()]
+      pinchStartDistance = Math.hypot(second.x - first.x, second.y - first.y) || 1
+      pinchStartZoom = zoom
+      return
+    }
+    if (pointers.size === 1) {
+      dragging = true
+      moved = 0
+      lastX = event.clientX
+      lastY = event.clientY
+      suppressClick = false
+    }
   }
 
   function onPointerMove(event: PointerEvent) {
+    if (!pointers.has(event.pointerId)) return
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    if (pinching && pointers.size >= 2) {
+      const [first, second] = [...pointers.values()]
+      const distance = Math.hypot(second.x - first.x, second.y - first.y)
+      zoomTo(pinchStartZoom * (distance / pinchStartDistance))
+      return
+    }
     if (!dragging) return
     const dx = event.clientX - lastX
     const dy = event.clientY - lastY
@@ -313,9 +365,21 @@ export function createCellarScene(container: HTMLElement, options: CellarSceneOp
   }
 
   function onPointerUp(event: PointerEvent) {
-    if (!dragging) return
-    dragging = false
-    if (moved > 6 || !renderer || !camera || !scene || !bottleGroup) return
+    const selectable = !pinching && pointers.size === 1 && !suppressClick && moved <= 6
+    pointers.delete(event.pointerId)
+    if (container.hasPointerCapture(event.pointerId)) container.releasePointerCapture(event.pointerId)
+    if (pointers.size < 2) pinching = false
+    if (pointers.size === 1) {
+      const remaining = [...pointers.values()][0]
+      dragging = true
+      lastX = remaining.x
+      lastY = remaining.y
+      moved = 7
+    } else if (pointers.size === 0) {
+      dragging = false
+      suppressClick = false
+    }
+    if (!selectable || !renderer || !camera || !scene || !bottleGroup) return
     const rect = renderer.domElement.getBoundingClientRect()
     const pointer = new THREE.Vector2(
       ((event.clientX - rect.left) / rect.width) * 2 - 1,
@@ -330,8 +394,17 @@ export function createCellarScene(container: HTMLElement, options: CellarSceneOp
     if (object) options.onSelectShelf(Number(object.userData.shelf))
   }
 
-  function onPointerCancel() {
-    dragging = false
+  function onPointerCancel(event: PointerEvent) {
+    pointers.delete(event.pointerId)
+    if (container.hasPointerCapture(event.pointerId)) container.releasePointerCapture(event.pointerId)
+    pinching = pointers.size >= 2
+    dragging = pointers.size === 1
+    if (pointers.size === 0) suppressClick = false
+  }
+
+  function onWheel(event: WheelEvent) {
+    event.preventDefault()
+    zoomTo(zoom * Math.exp(-event.deltaY * 0.0015))
   }
 
   function rebuildAll() {
@@ -403,9 +476,22 @@ export function createCellarScene(container: HTMLElement, options: CellarSceneOp
       ry = nextRy
       updateView()
     },
+    zoomIn() {
+      zoomTo(zoom * ZOOM_STEP)
+    },
+    zoomOut() {
+      zoomTo(zoom / ZOOM_STEP)
+    },
+    setZoom(next) {
+      zoomTo(next)
+    },
+    getZoom() {
+      return zoom
+    },
     resetView() {
       rx = -8
       ry = -8
+      zoomTo(1)
       updateView()
     },
     dispose() {
@@ -416,6 +502,7 @@ export function createCellarScene(container: HTMLElement, options: CellarSceneOp
       container.removeEventListener("pointermove", onPointerMove)
       container.removeEventListener("pointerup", onPointerUp)
       container.removeEventListener("pointercancel", onPointerCancel)
+      container.removeEventListener("wheel", onWheel)
       if (renderer) {
         renderer.dispose()
         if (renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement)

@@ -13,6 +13,12 @@ import { AlertScheduleSync } from "./features/alerts/AlertScheduleSync"
 import { AdvisorPage } from "./features/recommendations/AdvisorPage"
 
 const StatisticsPage = lazy(() => import("./features/statistics/StatisticsPage").then((module) => ({ default: module.StatisticsPage })))
+const BadgesPage = lazy(() => import("./features/badges/BadgesPage").then((module) => ({ default: module.BadgesPage })))
+const QuizPage = lazy(() => import("./features/games/QuizPage").then((module) => ({ default: module.QuizPage })))
+const BingoPage = lazy(() => import("./features/games/BingoPage").then((module) => ({ default: module.BingoPage })))
+const CalendarPage = lazy(() => import("./features/calendar/CalendarPage").then((module) => ({ default: module.CalendarPage })))
+const CellarHealthPage = lazy(() => import("./features/health/CellarHealthPage").then((module) => ({ default: module.CellarHealthPage })))
+const FriendsPage = lazy(() => import("./features/friends/FriendsPage").then((module) => ({ default: module.FriendsPage })))
 
 export function App() {
   const { status, user } = useAuth()
@@ -20,7 +26,16 @@ export function App() {
   const [focusedBottleId, setFocusedBottleId] = useState<number | null>(null)
   const [cellarView, setCellarView] = useState<"config" | "locations" | null>(null)
   const [cellarStatus, setCellarStatus] = useState<"too_young" | "mature" | "soon" | "overdue" | null>(null)
+  const [cellarBadge, setCellarBadge] = useState<string | null>(null)
   const [datasetOpen, setDatasetOpen] = useState(false)
+
+  function openBottle(id: number) {
+    setCellarView(null)
+    setCellarStatus(null)
+    setCellarBadge(null)
+    setFocusedBottleId(id)
+    setTab("cellar")
+  }
 
   if (status === "loading") {
     return (
@@ -74,21 +89,62 @@ export function App() {
           {tab === "home" ? <DashboardPage
               onOpenStatistics={() => setTab("stats")}
               onOpenAdvisor={() => setTab("advisor")}
-              onOpenCellar={(status) => { setCellarView(null); setFocusedBottleId(null); setCellarStatus(status ?? null); setTab("cellar") }}
-              onOpenBottle={(id) => { setCellarView(null); setCellarStatus(null); setFocusedBottleId(id); setTab("cellar") }}
+              onOpenCellar={(status) => { setCellarView(null); setCellarBadge(null); setFocusedBottleId(null); setCellarStatus(status ?? null); setTab("cellar") }}
+              onOpenBottle={openBottle}
+              onOpenQuiz={() => setTab("quiz")}
+              onOpenBingo={() => setTab("bingo")}
+              onOpenCalendar={() => setTab("calendar")}
+              onOpenHealth={() => setTab("health")}
             /> : tab === "cellar" ? (
-            <InventoryPage key={`${cellarStatus ?? "all"}-${cellarView ?? "list"}`} initialView={cellarView ?? undefined} initialDrinkStatus={cellarStatus ?? undefined} initialSelectedId={focusedBottleId} onInitialSelectionHandled={() => setFocusedBottleId(null)} />
+            <InventoryPage
+              key={`${cellarStatus ?? "all"}-${cellarBadge ?? "all"}-${cellarView ?? "list"}`}
+              initialView={cellarView ?? undefined}
+              initialDrinkStatus={cellarStatus ?? undefined}
+              initialBadge={cellarBadge ?? undefined}
+              initialSelectedId={focusedBottleId}
+              onInitialSelectionHandled={() => setFocusedBottleId(null)}
+            />
           ) : tab === "advisor" ? (
-            <AdvisorPage onBack={() => setTab("home")} onOpenBottle={(id) => { setFocusedBottleId(id); setTab("cellar") }} />
+            <AdvisorPage onBack={() => setTab("home")} onOpenBottle={(id) => { setCellarBadge(null); setFocusedBottleId(id); setTab("cellar") }} />
           ) : tab === "stats" ? (
             <Suspense fallback={<div className="aura-content vinora-statistics"><Skeleton height={36} /><Skeleton height={220} /><span className="aura-sr-only">Chargement des statistiques</span></div>}>
-              <StatisticsPage onBack={() => setTab("home")} />
+              <StatisticsPage onBack={() => setTab("home")} onOpenBadges={() => setTab("badges")} />
+            </Suspense>
+          ) : tab === "badges" ? (
+            <Suspense fallback={<div className="aura-content"><Skeleton height={36} /><Skeleton height={180} /><span className="aura-sr-only">Chargement de l’atlas des régions</span></div>}>
+              <BadgesPage
+                onBack={() => setTab("home")}
+                onOpenCellar={() => { setCellarView(null); setCellarBadge(null); setCellarStatus(null); setTab("cellar") }}
+                onOpenBottlesByRegion={(regionId) => { setCellarView(null); setCellarStatus(null); setFocusedBottleId(null); setCellarBadge(regionId); setTab("cellar") }}
+              />
+            </Suspense>
+          ) : tab === "quiz" ? (
+            <Suspense fallback={<div className="aura-content"><Skeleton height={36} /><Skeleton height={260} /><span className="aura-sr-only">Chargement du quiz</span></div>}>
+              <QuizPage onBack={() => setTab("home")} onOpenBottle={openBottle} />
+            </Suspense>
+          ) : tab === "bingo" ? (
+            <Suspense fallback={<div className="aura-content"><Skeleton height={36} /><Skeleton height={320} /><span className="aura-sr-only">Chargement du bingo</span></div>}>
+              <BingoPage onBack={() => setTab("home")} onOpenBottle={openBottle} />
+            </Suspense>
+          ) : tab === "calendar" ? (
+            <Suspense fallback={<div className="aura-content"><Skeleton height={36} /><Skeleton height={220} /><span className="aura-sr-only">Chargement du calendrier</span></div>}>
+              <CalendarPage onBack={() => setTab("home")} onOpenBottle={openBottle} />
+            </Suspense>
+          ) : tab === "health" ? (
+            <Suspense fallback={<div className="aura-content"><Skeleton height={36} /><Skeleton height={190} /><span className="aura-sr-only">Calcul du bilan</span></div>}>
+              <CellarHealthPage onBack={() => setTab("home")} onOpenCalendar={() => setTab("calendar")} />
+            </Suspense>
+          ) : tab === "friends" ? (
+            <Suspense fallback={<div className="aura-content"><Skeleton height={36} /><Skeleton height={180} /><span className="aura-sr-only">Chargement des partages</span></div>}>
+              <FriendsPage onBack={() => setTab("home")} />
             </Suspense>
           ) : tab === "profile" ? (
             <ProfilePage
               onBack={() => setTab("home")}
-              onOpenCellarConfig={() => { setCellarStatus(null); setFocusedBottleId(null); setCellarView("config"); setTab("cellar") }}
-              onOpenLocations={() => { setCellarStatus(null); setFocusedBottleId(null); setCellarView("locations"); setTab("cellar") }}
+              onOpenBadges={() => setTab("badges")}
+              onOpenFriends={() => setTab("friends")}
+              onOpenCellarConfig={() => { setCellarStatus(null); setCellarBadge(null); setFocusedBottleId(null); setCellarView("config"); setTab("cellar") }}
+              onOpenLocations={() => { setCellarStatus(null); setCellarBadge(null); setFocusedBottleId(null); setCellarView("locations"); setTab("cellar") }}
             />
           ) : datasetOpen ? (
             <DatasetPage onBack={() => setDatasetOpen(false)} />
@@ -98,8 +154,8 @@ export function App() {
           />}
         </Screen>
         <BottomTabs
-          value={tab === "stats" || tab === "advisor" || tab === "profile" ? "home" : tab}
-          onChange={(id) => { setTab(id); setCellarStatus(null); setCellarView(null); if (id !== "scanner") setDatasetOpen(false); if (id !== "cellar") setFocusedBottleId(null) }}
+          value={tab === "stats" || tab === "badges" || tab === "advisor" || tab === "profile" || tab === "quiz" || tab === "bingo" || tab === "calendar" || tab === "health" || tab === "friends" ? "home" : tab}
+          onChange={(id) => { setTab(id); setCellarStatus(null); setCellarBadge(null); setCellarView(null); if (id !== "scanner") setDatasetOpen(false); if (id !== "cellar") setFocusedBottleId(null) }}
           items={[
             { id: "home", label: "Accueil", icon: <HomeGlyph /> },
             { id: "scanner", label: "Scanner", icon: <ScannerTabGlyph />, cta: true },

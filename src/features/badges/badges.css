@@ -1,0 +1,411 @@
+.vinora-badges {
+  --badge-bronze: #a9763f;
+  --badge-silver: #8f8d86;
+  --badge-gold: #c39a4f;
+  --tone-wine: var(--aura-accent-solid);
+  --tone-clay: #a8402f;
+  --tone-gold: #d8c48c;
+  --tone-olive: #667653;
+  --tone-rose: #d98a86;
+  --tone-orange: #d58a4a;
+}
+
+.vinora-badges__heading {
+  margin-top: var(--aura-space-3);
+}
+
+.vinora-badges__heading .aura-h1 {
+  margin: 2px 0 var(--aura-space-4);
+}
+
+.vinora-badges__hero .aura-eyebrow {
+  color: color-mix(in srgb, var(--aura-surface) 72%, transparent);
+}
+
+.vinora-badges__hero-count {
+  margin: var(--aura-space-3) 0 2px;
+  font-size: clamp(44px, 11vw, 56px);
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.vinora-badges__hero-count small {
+  font: 400 20px var(--aura-font-sans);
+  color: color-mix(in srgb, var(--aura-surface) 74%, transparent);
+  letter-spacing: 0;
+}
+
+.vinora-badges__hero .aura-hero__meta {
+  margin: 0;
+}
+
+.vinora-badges__progress {
+  height: 7px;
+  margin: var(--aura-space-4) 0 var(--aura-space-3);
+  border-radius: var(--aura-r-full);
+  background: color-mix(in srgb, var(--aura-surface) 24%, transparent);
+  overflow: hidden;
+}
+
+.vinora-badges__progress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #d8c48c;
+}
+
+.vinora-badges__hero-mini {
+  display: flex;
+  gap: var(--aura-space-4);
+  color: color-mix(in srgb, var(--aura-surface) 74%, transparent);
+  font-size: var(--aura-text-xs);
+}
+
+.vinora-badges__hero-mini b {
+  color: var(--aura-surface);
+}
+
+.vinora-badges__section {
+  margin-top: var(--aura-space-6);
+}
+
+.vinora-badges__link {
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  color: var(--aura-accent-strong);
+  font-size: var(--aura-text-sm);
+  font-weight: 600;
+}
+
+.vinora-badges__map-card {
+  padding: var(--aura-space-2);
+  overflow: hidden;
+}
+
+.vinora-badges__map {
+  display: block;
+  width: min(100%, 360px);
+  height: auto;
+  margin-inline: auto;
+}
+
+.vinora-badges__france {
+  fill: var(--aura-surface-2);
+  stroke: var(--aura-line-strong);
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+}
+
+.vinora-badges__pin-locked {
+  fill: none;
+  stroke: var(--aura-line-strong);
+  stroke-width: 1.6;
+  stroke-dasharray: 2.5 2.5;
+}
+
+.vinora-badges__pin {
+  cursor: pointer;
+  outline: none;
+}
+
+.vinora-badges__pin-core {
+  fill: var(--badge-bronze);
+  stroke: var(--aura-surface);
+  stroke-width: 2;
+  filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--aura-ink) 22%, transparent));
+}
+
+.vinora-badges__pin[data-tier="2"] .vinora-badges__pin-core { fill: var(--badge-silver) }
+.vinora-badges__pin[data-tier="3"] .vinora-badges__pin-core { fill: var(--badge-gold) }
+
+.vinora-badges__pin text {
+  font-size: 9px;
+  font-weight: 700;
+  fill: #fffdf8;
+  pointer-events: none;
+}
+
+.vinora-badges__pin text.vinora-badges__pin-label {
+  font-size: 8px;
+  font-weight: 600;
+  fill: var(--aura-ink-2);
+  paint-order: stroke;
+  stroke: var(--aura-surface);
+  stroke-width: 3px;
+}
+
+.vinora-badges__pin:focus-visible .vinora-badges__pin-core {
+  stroke: var(--aura-ink);
+  stroke-width: 3;
+}
+
+.vinora-badges__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aura-space-3);
+  justify-content: center;
+  color: var(--aura-ink-3);
+  font-size: var(--aura-text-xs);
+}
+
+.vinora-badges__legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: var(--aura-r-full);
+  vertical-align: middle;
+  background: var(--badge-bronze);
+}
+
+.vinora-badges__legend i[data-kind="gold"] { background: var(--badge-gold) }
+.vinora-badges__legend i[data-kind="locked"] { background: transparent; border: 1px dashed var(--aura-line-strong) }
+
+.vinora-badges__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--aura-space-2);
+}
+
+.vinora-badges__badge-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 76px;
+  padding: var(--aura-space-2);
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-r-md);
+  background: var(--aura-surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.vinora-badges__badge-card:disabled {
+  cursor: default;
+  background: var(--aura-surface-2);
+}
+
+@media (hover: hover) {
+  .vinora-badges__badge-card:not(:disabled):hover {
+    border-color: var(--aura-line-strong);
+  }
+}
+
+.vinora-badges__badge-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.vinora-badges__badge-copy strong {
+  font-size: var(--aura-text-sm);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.vinora-badges__badge-copy small {
+  color: var(--aura-ink-3);
+  font-size: var(--aura-text-xs);
+}
+
+.vinora-badges__tier-tag {
+  align-self: flex-start;
+  margin-top: 3px;
+  padding: 2px 7px;
+  border-radius: var(--aura-r-full);
+  background: #f6e6d6;
+  color: var(--badge-bronze);
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.vinora-badges__tier-tag[data-tier="2"] { background: #ece9e4; color: #6b6660 }
+.vinora-badges__tier-tag[data-tier="3"] { background: #f5ecd3; color: #94702f }
+.vinora-badges__tier-tag.is-locked { background: var(--aura-surface-2); color: var(--aura-ink-3) }
+
+.vinora-badges__medal {
+  display: inline-grid;
+  flex: none;
+  width: 52px;
+  height: 52px;
+}
+
+.vinora-badges__medal.is-large { width: 104px; height: 104px }
+
+.vinora-badges__medal svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.vinora-badges__medal[data-tier="1"] { --ring: var(--badge-bronze) }
+.vinora-badges__medal[data-tier="2"] { --ring: var(--badge-silver) }
+.vinora-badges__medal[data-tier="3"] { --ring: var(--badge-gold) }
+.vinora-badges__medal[data-tone="wine"] { --tone: var(--tone-wine) }
+.vinora-badges__medal[data-tone="clay"] { --tone: var(--tone-clay) }
+.vinora-badges__medal[data-tone="gold"] { --tone: var(--tone-gold) }
+.vinora-badges__medal[data-tone="olive"] { --tone: var(--tone-olive) }
+.vinora-badges__medal[data-tone="rose"] { --tone: var(--tone-rose) }
+.vinora-badges__medal[data-tone="orange"] { --tone: var(--tone-orange) }
+
+.vinora-badges__medal-ring {
+  fill: var(--ring);
+  stroke: color-mix(in srgb, var(--aura-surface) 70%, transparent);
+  stroke-width: 1;
+}
+
+.vinora-badges__medal-disc { fill: var(--tone) }
+
+.vinora-badges__medal-rib {
+  fill: none;
+  stroke: color-mix(in srgb, var(--aura-surface) 80%, transparent);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+.vinora-badges__medal use {
+  color: color-mix(in srgb, var(--aura-surface) 94%, transparent);
+}
+
+.vinora-badges__medal.is-locked {
+  --ring: var(--aura-line-strong);
+  --tone: var(--aura-surface-2);
+}
+
+.vinora-badges__medal.is-locked .vinora-badges__medal-ring {
+  stroke-dasharray: 3 3;
+}
+
+.vinora-badges__medal-lock {
+  font-size: 24px;
+  font-weight: 700;
+  fill: var(--aura-ink-3);
+}
+
+.vinora-badges__collections {
+  display: flex;
+  gap: var(--aura-space-2);
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.vinora-badges__collections::-webkit-scrollbar { display: none }
+
+.vinora-badges__collection {
+  flex: 0 0 132px;
+  padding: var(--aura-space-3);
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-r-md);
+  background: var(--aura-surface);
+}
+
+.vinora-badges__collection[data-unlocked="true"] {
+  border-color: color-mix(in srgb, var(--aura-success) 40%, var(--aura-line));
+  background: var(--aura-success-soft);
+}
+
+.vinora-badges__collection-mark {
+  float: right;
+  color: var(--aura-ink-3);
+  font-size: 16px;
+}
+
+.vinora-badges__collection[data-unlocked="true"] .vinora-badges__collection-mark {
+  color: var(--aura-success);
+}
+
+.vinora-badges__collection strong {
+  display: block;
+  font-size: var(--aura-text-sm);
+  line-height: 1.25;
+}
+
+.vinora-badges__collection > span:last-child {
+  color: var(--aura-ink-3);
+  font-size: var(--aura-text-xs);
+}
+
+.vinora-badges__nudge {
+  display: flex;
+  align-items: center;
+  gap: var(--aura-space-3);
+  margin-top: var(--aura-space-6);
+  padding: var(--aura-space-3);
+  border-radius: var(--aura-r-md);
+  background: var(--aura-surface-2);
+}
+
+.vinora-badges__nudge > span:first-child { font-size: 22px }
+
+.vinora-badges__nudge > span:nth-child(2) { flex: 1 }
+
+.vinora-badges__nudge strong {
+  display: block;
+  font-size: var(--aura-text-sm);
+}
+
+.vinora-badges__nudge small {
+  color: var(--aura-ink-3);
+  font-size: var(--aura-text-xs);
+}
+
+.vinora-badges__sheet-head {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding-bottom: var(--aura-space-4);
+}
+
+.vinora-badges__sheet-head .aura-badge { margin: var(--aura-space-2) 0 }
+
+.vinora-badges__sheet-head .aura-small { margin: 0 }
+
+.vinora-badges__stars {
+  margin: var(--aura-space-2) 0 0;
+  color: var(--badge-gold);
+  letter-spacing: 0.3em;
+}
+
+.vinora-badges__next { margin-bottom: var(--aura-space-4) }
+
+.vinora-badges__next-label {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  color: var(--aura-ink-3);
+  font-size: var(--aura-text-xs);
+}
+
+.vinora-badges__next-label b { color: var(--aura-ink) }
+
+.vinora-badges__next-track {
+  height: 8px;
+  border-radius: var(--aura-r-full);
+  background: var(--aura-surface-2);
+  overflow: hidden;
+}
+
+.vinora-badges__next-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--aura-accent-solid);
+}
+
+.vinora-badges__appellations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aura-space-2);
+  justify-content: center;
+  margin-bottom: var(--aura-space-4);
+}
+
+.vinora-badges__appellations span {
+  padding: 4px 10px;
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-r-full);
+  color: var(--aura-ink-2);
+  font-size: var(--aura-text-xs);
+}

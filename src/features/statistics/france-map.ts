@@ -1,14 +1,17 @@
-/* Carte de France pour les statistiques : contour métropolitain détaillé
-   (Natural Earth, domaine public, simplifié pour l'affichage), frontières
-   administratives très discrètes en fond de carte et points placés par région
-   viticole. Aucune dépendance cartographique à l'exécution. */
+/* Carte de France pour les statistiques et l'atlas des régions : contour
+   métropolitain détaillé (Natural Earth, domaine public, simplifié pour
+   l'affichage), frontières administratives très discrètes en fond de carte et
+   points placés par région viticole. Aucune dépendance cartographique à
+   l'exécution. */
+
+import { matchWineRegion } from "../../../lib/wine-regions"
 
 type LonLat = [number, number]
 
 export const FRANCE_MAP_VIEWBOX = { width: 390, height: 372 }
 
 // Projection équirectangulaire corrigée à la latitude de la France (~46° N).
-function project([lon, lat]: LonLat) {
+export function projectLonLat([lon, lat]: LonLat) {
   return {
     x: Math.round(((lon + 5.132802) * 25 + 11.3452) * 10) / 10,
     y: Math.round(((51.087541 - lat) * 36 + 11.0107) * 10) / 10,
@@ -264,37 +267,6 @@ export const FRANCE_REGION_BORDERS_PATH = [
   "6Z",
 ].join("")
 
-interface WineRegion {
-  id: string
-  label: string
-  /** Fragments (sans accents, en minuscules) qui rattachent un texte libre à la région. */
-  keywords: string[]
-  position: LonLat
-}
-
-// Ordre significatif : le premier fragment trouvé gagne (ex. « Languedoc-Roussillon » → Languedoc).
-const WINE_REGIONS: WineRegion[] = [
-  { id: "bordeaux", label: "Bordeaux", keywords: ["bordeaux", "bordelais", "medoc", "saint-emilion", "pomerol", "sauternes", "graves"], position: [-0.6, 44.9] },
-  { id: "bourgogne", label: "Bourgogne", keywords: ["bourgogne", "burgundy", "chablis", "cote de nuits", "cote de beaune"], position: [4.8, 47] },
-  { id: "beaujolais", label: "Beaujolais", keywords: ["beaujolais", "morgon", "fleurie"], position: [4.5, 46.1] },
-  { id: "champagne", label: "Champagne", keywords: ["champagne"], position: [4, 49] },
-  { id: "alsace", label: "Alsace", keywords: ["alsace"], position: [7.35, 48.3] },
-  { id: "loire", label: "Loire", keywords: ["loire", "anjou", "touraine", "muscadet", "sancerre", "chinon", "vouvray"], position: [0.5, 47.4] },
-  { id: "rhone", label: "Vallée du Rhône", keywords: ["rhone", "chateauneuf", "cote-rotie", "hermitage"], position: [4.8, 44.4] },
-  { id: "provence", label: "Provence", keywords: ["provence", "bandol", "cassis", "bellet"], position: [6.1, 43.55] },
-  { id: "languedoc", label: "Languedoc", keywords: ["languedoc", "minervois", "corbieres", "faugeres", "pic saint-loup"], position: [3.25, 43.5] },
-  { id: "roussillon", label: "Roussillon", keywords: ["roussillon", "banyuls", "maury"], position: [2.7, 42.65] },
-  { id: "sud-ouest", label: "Sud-Ouest", keywords: ["sud-ouest", "sud ouest", "bergerac", "cahors", "gascogne", "madiran", "jurancon", "gaillac", "fronton"], position: [0.8, 43.9] },
-  { id: "jura", label: "Jura", keywords: ["jura", "chateau-chalon", "vin jaune"], position: [5.75, 46.7] },
-  { id: "savoie", label: "Savoie", keywords: ["savoie", "bugey"], position: [6.1, 45.55] },
-  { id: "charentes", label: "Cognac / Charentes", keywords: ["cognac", "charente"], position: [-0.3, 45.7] },
-  { id: "corse", label: "Corse", keywords: ["corse", "corsica", "patrimonio", "ajaccio"], position: [9.05, 42.2] },
-]
-
-function normalize(value: string) {
-  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim()
-}
-
 export interface MapRegion {
   id: string
   label: string
@@ -308,15 +280,14 @@ export function placeRegionsOnMap(items: Array<{ region: string; bottles: number
   const placed = new Map<string, MapRegion>()
   const unplaced: Array<{ region: string; bottles: number }> = []
   for (const item of items) {
-    const text = normalize(item.region)
-    const match = WINE_REGIONS.find((region) => region.keywords.some((keyword) => text.includes(keyword)))
+    const match = matchWineRegion(item.region)
     if (!match) {
       unplaced.push(item)
       continue
     }
     const existing = placed.get(match.id)
     if (existing) existing.bottles += item.bottles
-    else placed.set(match.id, { id: match.id, label: match.label, bottles: item.bottles, ...project(match.position) })
+    else placed.set(match.id, { id: match.id, label: match.label, bottles: item.bottles, ...projectLonLat(match.position) })
   }
   return {
     regions: [...placed.values()].sort((a, b) => b.bottles - a.bottles),

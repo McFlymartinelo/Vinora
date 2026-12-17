@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f6f2e9">
+<title>VINORA — Maquette : Atlas des régions (badges)</title>
+<style>
+:root{--bg:#f6f2e9;--paper:#fffdf8;--ink:#302725;--muted:#817873;--line:#e9e1d6;--wine:#6E2337;--dark:#4a1d2b;--ok:#667653;--warn:#bd9452;--bad:#a8402f;--gold:#D8C48C;--rose:#D98A86;--orange:#D58A4A;--sans:Inter,'Segoe UI',Arial,sans-serif;--serif:Georgia,'Times New Roman',serif}
+*{box-sizing:border-box}html,body{margin:0;background:#e6dfd3}body{color:var(--ink);font:15px/1.5 var(--sans)}button{font:inherit;color:inherit;cursor:pointer}
+.demo{position:fixed;left:12px;top:12px;font-size:10px;letter-spacing:.12em;color:#6b625c;border:1px dashed #b9ab98;border-radius:6px;padding:5px 8px;background:#f6f2e9;z-index:99}
+.brief{max-width:920px;margin:56px auto 20px;padding:0 16px}
+.brief h1{font:700 27px/1.15 var(--serif);letter-spacing:-.03em;margin:0 0 6px}
+.brief p{margin:0;color:#6b625c;font-size:13px;max-width:720px}
+.brief b{color:var(--wine)}
+.deck{display:flex;gap:22px;justify-content:center;align-items:flex-start;flex-wrap:wrap;padding:0 16px 34px}
+.frame{width:430px}.cap{margin:0 0 8px 4px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#7a6f67}
+.phone{position:relative;width:430px;height:880px;background:var(--bg);border-radius:26px;box-shadow:0 0 0 1px #0000000d,0 20px 60px #0003;overflow:hidden;display:flex;flex-direction:column}
+.scroll{flex:1;overflow-y:auto;padding:0 14px 92px;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
+.bar{position:sticky;top:0;z-index:20;margin:0 -14px;padding:10px 14px;background:#f6f2e9ee;backdrop-filter:blur(12px);display:flex;align-items:center;gap:10px}
+.round{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--paper);font-size:18px;display:grid;place-items:center}
+.bar b{font-size:16px;letter-spacing:-.02em}.bar .sp{flex:1}.bar .info{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--paper);color:var(--wine);font-weight:700}
+
+/* hero */
+.hero{margin-top:12px;border-radius:20px;padding:18px;background:linear-gradient(150deg,#3a1722,#6E2337 58%,#4a1d2b);color:#fff;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;right:-40px;top:-52px;width:180px;height:180px;border-radius:50%;background:#ffffff0b}
+.eyebrow{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#e8caba;font-weight:700}
+.hero .big{font:700 52px/1 var(--serif);letter-spacing:-.04em;margin:10px 0 2px;position:relative}
+.hero .big small{font:400 20px var(--sans);color:#e8caba;letter-spacing:0}
+.hero .cap{font-size:13px;color:#f1ddd2;margin:0}
+.pbar{height:7px;border-radius:99px;background:#ffffff2e;overflow:hidden;margin:15px 0 8px;position:relative}
+.pbar i{display:block;height:100%;background:var(--gold);border-radius:99px}
+.hero .mini{display:flex;gap:18px;font-size:11.5px;color:#e8caba;position:relative}
+.hero .mini b{color:#fff}
+
+/* cartes */
+.h{font-size:11px;letter-spacing:.12em;color:var(--muted);font-weight:700;margin:20px 0 8px;text-transform:uppercase;display:flex;justify-content:space-between;align-items:baseline}
+.h button{border:0;background:none;color:var(--wine);font-size:12px;font-weight:600;letter-spacing:0;text-transform:none}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:10px}
+.map{width:100%;height:auto;display:block}
+.map .land{fill:#efe7d9;stroke:#d8ccbb;stroke-width:1.2}
+.map .pin{fill:var(--wine);stroke:#fff;stroke-width:2;cursor:pointer}
+.map .pin.num1{fill:#a9763f}.map .pin.num2{fill:#8f8d86}.map .pin.num3{fill:#c39a4f}
+.map .pin.locked{fill:none;stroke:#c9bba9;stroke-width:1.4;stroke-dasharray:2.5 2.5;cursor:default}
+.map .pin-num{font:700 8px var(--sans);fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.map .pin-label{font:600 8px var(--sans);fill:#5d4f47;paint-order:stroke;stroke:#fffdf8;stroke-width:2.4px;pointer-events:none}
+.legend{display:flex;gap:12px;justify-content:center;color:var(--muted);font-size:10.5px;margin:2px 0 4px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
+
+/* médailles */
+.medal{display:inline-grid;place-items:center;width:var(--m,56px);height:var(--m,56px);flex:none}
+.medal svg{width:100%;height:100%;display:block}
+.medal .ring{fill:var(--tier);stroke:#fff8;stroke-width:1}
+.medal .disc{fill:var(--tone)}
+.medal .rib{fill:none;stroke:#fff9;stroke-width:1;stroke-dasharray:2 3}
+.medal use{color:#fff6e4}
+.t1{--tier:#a9763f}.t2{--tier:#8f8d86}.t3{--tier:#c39a4f}
+.medal.locked .ring{fill:#e7ded2;stroke:#cdbfae;stroke-dasharray:3 3}
+.medal.locked .disc{fill:#f0e9df}.medal.locked use{color:#b9ab98}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.bcard{display:flex;gap:10px;align-items:center;text-align:left;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:10px}
+.bcard:active{background:#f6efe5}
+.bcard strong{font-size:13px;display:block;line-height:1.25}
+.bcard small{font-size:11px;color:var(--muted)}
+.tag{font-size:9.5px;font-weight:700;border-radius:99px;padding:2px 7px;background:#f6e6d6;color:#a9763f;display:inline-block;margin-top:3px}
+.tag.s{background:#ece9e4;color:#6b6660}.tag.g{background:#f5ecd3;color:#94702f}.tag.off{background:#f0ebe3;color:#a79b8f}
+.goals{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.goals::-webkit-scrollbar{display:none}
+.goal{flex:0 0 132px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:10px}
+.goal.done{border-color:#d9e1cf;background:#f6f8f1}
+.goal b{font-size:12px;display:block}.goal span{font-size:10.5px;color:var(--muted)}
+.goal .dot{font-size:15px;float:right;color:var(--ok)}
+.nudge{display:flex;align-items:center;gap:10px;background:#f1e8dd;border-radius:14px;padding:12px;margin-top:18px;font-size:12.5px;color:#6a5d52}
+.nudge b{color:var(--ink)}.nudge button{border:0;background:none;color:var(--wine);font-weight:700;font-size:12px;white-space:nowrap}
+
+/* tabbar, feuille, toast */
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:70px;background:#fffdf8f2;backdrop-filter:blur(12px);border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr 1fr;z-index:40;padding-bottom:6px}
+.tabbar button{border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;color:var(--muted);font-weight:600}
+.tabbar .ti{font-size:21px;line-height:1}.tabbar button.on{color:var(--wine)}
+.tabbar button.cta .ti{width:46px;height:46px;border-radius:50%;background:var(--wine);color:#fff;display:grid;place-items:center;margin-top:-22px;box-shadow:0 6px 16px #6e237755;font-size:20px;border:4px solid var(--bg)}
+.scrim{position:absolute;inset:0;background:#0008;z-index:50;opacity:0;pointer-events:none;transition:.25s}.scrim.show{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:51;background:var(--bg);border-radius:22px 22px 0 0;padding:10px 18px 22px;transform:translateY(105%);visibility:hidden;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s .3s;max-height:90%;overflow:auto}
+.sheet.show{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s}
+.grab{width:42px;height:4px;border-radius:4px;background:#d6cbbd;margin:0 auto 12px}
+.sheet .head{text-align:center;padding:2px 0 14px}
+.sheet h2{font:700 23px/1.1 var(--serif);letter-spacing:-.03em;margin:8px 0 4px}
+.sheet .sub{color:var(--muted);font-size:12.5px;margin:0}
+.stars{color:#bd9452;letter-spacing:.32em;font-size:14px}
+.sheet .tiershow{display:inline-flex;gap:6px;align-items:center;font-size:11px;font-weight:700;color:#8a5c2c;background:#f6e6d6;border-radius:99px;padding:3px 11px}
+.prog{margin:4px 0 14px}
+.prog .lbl{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-bottom:6px}
+.prog .lbl b{color:var(--ink)}
+.prog .track{height:8px;border-radius:99px;background:#e7ded2;overflow:hidden}
+.prog .track i{display:block;height:100%;background:var(--wine);border-radius:99px}
+.deco{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:0 0 14px}
+.deco span{font-size:11px;background:var(--paper);border:1px solid var(--line);border-radius:99px;padding:4px 10px;color:#6a5d52}
+.btn{width:100%;min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--paper);font-weight:700;font-size:13.5px;margin-top:6px}
+.btn.primary{background:var(--wine);border-color:var(--wine);color:#fff}
+.toast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:12.5px;opacity:0;pointer-events:none;transition:.25s;z-index:70;white-space:nowrap;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%)}
+@media(max-width:900px){.frame,.phone{width:100%}.phone{height:100dvh;min-height:720px}.brief{margin-top:52px}}
+</style></head>
+<body>
+<div class="demo">MAQUETTE · AUCUN CODE · DONNÉES FICTIVES</div>
+<header class="brief">
+  <h1>Mon atlas des régions</h1>
+  <p><b>15 badges</b> à collecter, un par région viticole. Un vin dans la cave débloque le badge <b>Éclaireur</b> (bronze), 3 bouteilles donnent <b>Connaisseur</b> (argent), 6 donnent <b>Gardien</b> (or). Des badges de collection récompensent 1, 5, 10 puis 15 régions explorées. Tout est calculé automatiquement à partir de la région renseignée sur les vins.</p>
+</header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="grape" viewBox="0 0 32 32">
+  <path d="M16 4c0 4-2 6-5 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  <path d="M12 5c-4-3-7-2-9 0 3 3 6 3 9 1z" fill="currentColor" opacity=".85"/>
+  <g fill="currentColor"><circle cx="16" cy="12" r="3.1"/><circle cx="11" cy="16" r="3.1"/><circle cx="21" cy="16" r="3.1"/><circle cx="8.8" cy="21" r="3.1"/><circle cx="16" cy="20.4" r="3.1"/><circle cx="23.2" cy="21" r="3.1"/><circle cx="12" cy="25.5" r="3"/><circle cx="20" cy="25.5" r="3"/><circle cx="16" cy="29.6" r="2.6"/></g>
+</symbol></svg>
+
+<div class="deck">
+  <section class="frame">
+    <p class="cap">01 · Écran « Mon atlas »</p>
+    <div class="phone" id="p1">
+      <div class="scroll" id="screen1"></div>
+      <nav class="tabbar"><button onclick="toast(1,'Retour au profil')"><span class="ti">‹</span>Profil</button><button class="cta" onclick="toast(1,'Ouvrirait le scanner')"><span class="ti">◎</span>Scanner</button><button onclick="toast(1,'Irait à Ma cave')"><span class="ti">▥</span>Ma cave</button></nav>
+      <div class="scrim" id="scrim1" onclick="closeSheet(1)"></div>
+      <section class="sheet" id="sheet1"><div class="grab"></div><div id="sheetBody1"></div></section>
+      <div class="toast" id="toast1"></div>
+    </div>
+  </section>
+
+  <section class="frame">
+    <p class="cap">02 · Fiche de badge (bottom sheet)</p>
+    <div class="phone" id="p2">
+      <div class="scroll" id="screen2"></div>
+      <nav class="tabbar"><button onclick="toast(2,'Retour au profil')"><span class="ti">‹</span>Profil</button><button class="cta" onclick="toast(2,'Ouvrirait le scanner')"><span class="ti">◎</span>Scanner</button><button onclick="toast(2,'Irait à Ma cave')"><span class="ti">▥</span>Ma cave</button></nav>
+      <div class="scrim show" id="scrim2" onclick="closeSheet(2)"></div>
+      <section class="sheet show" id="sheet2"><div class="grab"></div><div id="sheetBody2"></div></section>
+      <div class="toast" id="toast2"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+const OUTLINE = "M20 106.5L21.6 101.7L25.2 101.7L24.5 100.5L26.4 100.5L25.6 99.5L29.5 99L29 98.5L31.1 97.7L32.2 98.3L32 99.1L34.8 98.8L34.3 98.4L35.3 97.3L38.1 97.5L38.3 96.5L40.3 95.8L40.8 98.5L42.4 97.8L42 98.2L43.4 99.5L43.2 97.5L43.7 98L44.4 95.8L50 97.6L50.2 95.8L51.5 95.5L50.1 93.7L51.8 91.9L54.7 93.1L58.9 90.8L59.5 91.4L59.2 93.6L61 91.1L62.4 90.8L62.7 92.3L61.5 94.8L63 92.5L64.5 92.6L63.6 93.8L66.3 94.5L66 95.8L69 98.5L69.3 100.6L71.8 102L71.3 102.9L72.6 103.8L72.8 102.7L74.2 102.6L78.2 99.2L77.5 98.8L80 98.8L81.8 97L82.6 98L81.4 99.5L83.4 98.8L84.3 101.2L84.8 100L85.3 101.2L85.6 100.1L86.6 100.2L86 99.2L88.4 98.8L90.2 103.7L91.2 102.9L90.2 101L90.8 101.5L88.9 99L91 97L93.6 96.5L93.1 99.1L94.8 100L105.8 99L103.6 98.3L100.8 95.3L100.5 92.6L99.6 91.6L101.1 88.5L100.6 87.7L101 85.1L102 84.9L99.8 85.1L99.5 82.5L100.4 81L99.4 78.4L101 78L99.2 77.6L99 78.3L97.2 74.9L97.2 73.4L96.8 74L95.5 72.3L94.3 72.3L94.2 69.9L92.5 67L93.7 63.9L92.9 62.3L91 61.8L91.3 60.1L99.5 62.8L104.4 60.5L108.1 61.1L109 63.7L107 66.1L110.3 71.2L110.1 73.3L111.6 73.7L112.9 71.9L116.2 72L119.1 73.1L129.4 73.8L134.2 76.1L140 74.1L143.7 71.2L149.9 69.9L152 68.4L150.2 69.4L146.1 69.5L142.3 68.4L141.6 66.9L143.9 61.3L145.6 59.9L154.6 55.3L170.2 50.9L176.1 45.7L177.7 42.4L181.5 43.2L180.8 42.5L181.3 42.2L178.2 40.2L178.5 37.6L179.9 36.8L178.5 35.6L179.1 31L179.9 30.4L178.7 25.7L179.8 21.7L179.2 18.9L187.7 14.3L202.7 11L203.6 14.1L204.9 15.6L204.1 17.3L204.3 19.7L207 21L209.3 24.1L211.8 25.1L214 22.9L217.9 22.1L220.5 25.1L221.4 31.2L223.7 32.5L226.6 31.4L227.1 32.6L229.9 33L230.8 34.1L231.2 38.7L232.1 39.4L233.5 37.7L237.1 38.5L239.7 37.8L242.8 40.9L244.6 40.9L242.8 45.5L244.2 45.6L244.9 48L243.1 49.3L243 51.1L250.5 52.6L255.8 50.7L256.7 47.1L260.1 44.4L261.5 45.1L259.3 51.7L261.2 53.3L260.5 55.5L260.9 57.6L263.9 57.5L268.9 61.4L271.1 61.3L272.2 62.3L272.1 64.1L274.7 64.5L276.1 68.2L283.3 66.4L287.9 68.8L288.7 70.3L291.6 69.9L294.5 68.2L297.8 69.7L299.7 69.4L302.5 70.9L304.1 73.4L303.6 74.4L306.7 78.7L307.2 78.5L307.5 80.4L310.2 80.8L310.5 78.6L312.5 78.7L314.9 79.6L315.7 82.3L316.7 81L321.5 82.4L324.9 80.1L326.6 80.7L327.7 83.1L330.5 84.8L338 84.9L344.7 87.7L341.9 93.1L338.9 94.9L338.6 96.2L334.9 100L335 103.5L334.1 104.2L333.1 107.5L333.4 109.9L332.2 111L331.8 113.1L329.3 117.5L329.1 120.2L330.2 123.2L328.6 126.4L327.8 130L328.1 131.8L327.5 132.7L329.3 137.1L326.7 138.6L327.3 139L326.8 140.4L325 140.5L325.3 141.8L324.1 142.7L320.6 143.2L318.9 142.2L319.2 140.6L314 140.6L314.4 141.9L312.8 142.9L311.3 145.4L314.8 144.9L315.6 146.3L313.6 147.7L313.6 149.3L306.9 155.3L306.3 157.4L300.7 160.2L300.4 166.8L292.6 173.2L293.3 174.3L291.3 177.2L291 179.1L293 180.8L292 185.1L288.5 187L289.2 188L288.6 189.5L293.2 188.8L296.7 185.5L295 182.8L296.4 180.7L301.7 178L305 177.7L309.3 179.3L308.4 181.7L310.4 184.5L308.8 188.7L311.4 190.1L310.9 192.4L312.5 192.4L314.4 194.4L315.2 196.9L313.4 199.3L309.7 200.4L309.6 204.3L313.7 207.1L314.2 211.8L318.7 215.4L317 218.5L317.4 220.8L316.1 222.5L313.6 222.6L310.8 225.5L308.1 224.5L304.7 226.4L306 228.9L307.8 229.7L308.3 233.5L314.8 236.6L316 241.5L313.7 241.6L313.3 243.6L310.6 246.9L311.2 249.1L312.6 250.5L311.3 252.8L314.2 257.5L318.3 258.7L322.9 261.7L331.1 259.8L330.7 261L331.9 263.7L326.6 271L327.2 273.6L326.6 274.6L325.6 275.4L324.4 274.9L322.9 277.5L321.1 277.3L319.8 279L318.5 278.6L317.8 280.4L318.1 282.2L316.9 281.7L315.6 282.9L313.7 282.7L312 286.8L307.9 287.5L307.6 289.5L306.5 289.7L304.4 292.5L307 292.3L306.4 293.5L306.7 294.9L299.7 296.9L298.8 297.9L299 298.9L296.7 297.9L294.5 298.2L293.5 299.6L294.2 300.9L291.9 300.9L292.9 299.6L290.3 299.3L288 298.1L288.2 297.3L286.7 297.8L288.4 299.3L286.1 300.5L284.2 299.3L285 298.3L282.1 296.9L281.5 295.7L280.5 295.4L280 296.4L277.8 294.5L273.3 294.4L273.9 292.4L273.1 290.1L272 289.4L270.6 290.4L265.5 290.1L264.8 288.4L265.3 287.4L269 286.7L270.3 284.9L270.2 284L268.2 284.7L267.3 283L265.4 282.1L264.9 283.5L266.2 285.9L265.9 286.7L261.4 287L261.4 289L262.2 289L261.1 289.9L258.6 287L258.2 283.3L257 281.3L258.2 287L260.2 289.7L254.5 289.2L253.8 288.8L254.2 286.7L252.5 285.8L244.2 285.5L243 284.6L242.3 282.3L238.5 282.7L233.2 287.3L230.2 288.7L227.5 292L222.6 292.7L217.5 298.3L215.6 304.2L215.7 315.5L216 318.2L218.1 319.3L219.2 322.6L216.8 322.8L215.4 321.4L213 321.2L209.4 323.3L206.9 323.5L205.7 324.7L206.2 326L203.4 325.5L202.5 326.4L196.6 322.7L193.1 323.2L191 325.5L189.6 325.6L187.9 322.4L182.5 320.4L182.7 318.4L183.8 317.9L182.5 316.9L182.7 316.2L178.2 314.8L176.3 315.1L175.4 316.7L173.2 312.7L168.5 312.7L166.9 310.4L162.7 309.9L160 308.2L156.1 308L155.5 311.4L156.3 313L155.8 313.5L149.9 313.6L148.5 312.3L146.5 314.1L145.6 312.6L143.9 312L138.7 313.5L136.7 312.4L135.6 309.5L133.8 309.9L131.6 307.8L129.1 309.7L126.3 309.1L125.4 310.3L123.5 307.6L121.2 306.3L120.7 304.1L116.1 304L110.9 302L107.3 300.2L106.8 299.2L107.5 298.2L106 298.8L105.5 301L103.8 300.9L102.5 299.2L104 297.3L104.6 293.4L100.7 291.9L99.1 293.3L98.3 291.5L96 291.7L94.8 288.7L98.1 287.8L102.7 281.3L107.6 255.3L108.2 246.1L110 242.2L113.5 242.1L113 240.3L110.4 238.1L108.2 243.6L111.2 212.5L112.5 209.7L113.2 209.7L113.7 211.9L116.8 213.9L120.5 218.4L121.8 225.3L122.6 227.4L125.4 230.2L126.3 233.9L126.2 231L124.8 229.3L127.3 230.2L123.3 226.6L121.7 217.2L119.8 213L112.6 206.4L108.5 204.6L108.9 201.6L110.6 201.1L115 204.3L111.5 201.1L110.9 198.9L112.8 197.6L112.4 195.9L112.9 195.4L111.9 193.5L112.8 193.9L113.4 192.8L111.7 189.5L109.4 187.9L110.2 185.9L111.9 184.8L111.9 183.3L110.2 182.4L109.3 183L109.3 184.1L108.7 183.9L105.4 181.4L103.4 181.8L102.6 179.5L99 178.6L95.6 176.4L94.9 175L94.8 176.4L94.1 172.8L91.9 169.3L86.7 164.6L86.4 162L89.9 156.9L88.9 154.8L83.6 153L85.5 152.1L85.7 148.4L89.3 147.4L96.5 150.6L89.4 146.7L86 146.9L82.7 149.3L80.4 147.9L78.5 148.6L76.1 147.4L78.8 147.1L77.6 145.6L77.1 146.6L76.8 145L75.8 144.4L79.9 142.9L78.5 142.7L77.3 140.5L80.6 139.9L73.9 139.4L75.2 138.2L73 139L72.6 140L69.2 140.2L66.9 138.1L71.1 138.3L72.4 136.4L72 135L72 136.5L69.9 135L66.7 136.7L65.3 134.3L66.2 138L64.8 136.7L64.6 137.3L64.4 136.3L64.3 137.2L62.8 137.4L61.6 136.6L61.6 139.5L62.6 140.9L61.4 140.9L61.1 136.6L59.7 135.1L60 133.7L61.9 132.8L61.7 131.8L59.8 131.3L60.7 132.6L59.5 133.1L59.8 133.5L59.1 134.5L55.7 133.1L57.6 133.3L55.7 132.6L57.6 129.8L55.1 131.6L55.6 132.3L53.5 132.8L51.5 130.1L46.6 128.9L43.4 129.3L40.6 125.8L38.7 127.4L37 126.5L36.4 124.9L36.9 126.9L35 126.7L35.2 127.9L35.8 127.9L35 128.9L30.4 129.1L31 127.1L28.8 123L26.3 121.2L25.4 121.9L21.5 120.7L22.1 119.5L32.5 118L32.1 115.1L30.2 113.8L27.5 113.4L25.7 115.8L26 113.1L24 112.6L24 111.8L25.3 111.7L26 109.7L26.1 111.2L26.8 111.5L35 111.1L31.5 110.6L32.9 109.1L28.3 110.1L32.4 106.6L24.7 109.6L20.8 109.9ZM353.3 329.8L356.9 328.3L354.8 327L355.5 326L355 325.5L353.5 326L353.4 324.6L356.2 322.7L356.4 319.8L357.6 319.1L357.4 317.3L359.3 317.9L359.8 316.3L365.9 314.3L367.6 311.8L370.6 312.1L372 313.9L373.2 311.2L372.3 307.9L373.7 304.7L373.3 302L375.2 301.5L376.3 302.5L376.7 309.3L375.7 315.1L376.6 317.3L377.5 317.8L376.9 316.1L377.9 317.9L378.7 332.9L374.7 339.9L374.7 348.7L373.3 351.9L372 351.6L371.6 352.6L373.3 352.4L373.4 353.2L371.3 355.1L371.4 357.3L369.9 358L369.9 359.5L370.9 358.8L370.2 360.8L367.1 359.6L367.7 358.5L366.3 357.5L366.7 356.8L365.6 357.5L363.1 356.6L359.5 354L359.7 351.2L361.5 350.7L362.7 349.2L359.4 348.5L359.3 347.4L357.1 347.9L356 347.2L357.6 346.4L357.4 345.2L359.3 344.5L358.4 343.7L359.5 343.2L359.8 341.5L358.8 340.5L355 341.7L354.3 339.3L356 338.9L356.3 337.6L358.3 336.1L357.1 334.2L353.7 332.6L354.5 331.9L353.8 331.9L354 330.2Z"
+const REGIONS = [
+  {id:"bordeaux",  label:"Bordeaux",           x:124.7,y:233.8,qty:6,tone:"#6E2337"},
+  {id:"bourgogne", label:"Bourgogne",          x:259.7,y:158.2,qty:4,tone:"#8e3b2f"},
+  {id:"champagne", label:"Champagne",          x:239.7,y:86.2, qty:3,tone:"#D8C48C"},
+  {id:"rhone",     label:"Vallée du Rhône",    x:259.7,y:251.8,qty:2,tone:"#a8402f"},
+  {id:"provence",  label:"Provence",           x:292.2,y:282.4,qty:1,tone:"#D98A86"},
+  {id:"languedoc", label:"Languedoc",          x:220.9,y:284.2,qty:1,tone:"#8e3b2f"},
+  {id:"beaujolais",label:"Beaujolais",         x:252.2,y:190.6,qty:0,tone:"#a8402f"},
+  {id:"alsace",    label:"Alsace",             x:323.4,y:111.4,qty:0,tone:"#D8C48C"},
+  {id:"loire",     label:"Loire",              x:152.2,y:143.8,qty:0,tone:"#667653"},
+  {id:"roussillon",label:"Roussillon",         x:207.2,y:314.8,qty:0,tone:"#8e3b2f"},
+  {id:"sud-ouest", label:"Sud-Ouest",          x:159.7,y:269.8,qty:0,tone:"#D58A4A"},
+  {id:"jura",      label:"Jura",               x:283.4,y:169,  qty:0,tone:"#bd9452"},
+  {id:"savoie",    label:"Savoie",             x:292.2,y:210.4,qty:0,tone:"#667653"},
+  {id:"charentes", label:"Cognac / Charentes", x:132.2,y:205,  qty:0,tone:"#bd9452"},
+  {id:"corse",     label:"Corse",              x:365.9,y:331,  qty:0,tone:"#D58A4A"},
+]
+const tier = (q) => q >= 6 ? 3 : q >= 3 ? 2 : q >= 1 ? 1 : 0
+const tierName = (t) => ["", "Éclaireur", "Connaisseur", "Gardien"][t]
+const tierCss = (t) => "t" + t
+const discovered = REGIONS.filter((r) => r.qty > 0)
+
+function medal(r, size, locked) {
+  const t = locked ? 0 : tier(r.qty)
+  return `<span class="medal ${locked ? 'locked' : tierCss(t)}" style="--m:${size}px;--tone:${r.tone}">
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <circle class="ring" cx="32" cy="32" r="30"/>
+      <circle class="disc" cx="32" cy="32" r="24.5"/>
+      <circle class="rib" cx="32" cy="32" r="21"/>
+      ${locked ? `<text x="32" y="42" text-anchor="middle" font-size="24" font-weight="700" fill="#b9ab98">?</text>`
+               : `<use href="#grape" x="20" y="16" width="24" height="24"/>`}
+    </svg></span>`
+}
+
+function mapSvg() {
+  const pins = REGIONS.map((r) => {
+    if (r.qty === 0) return `<circle class="pin locked" cx="${r.x}" cy="${r.y}" r="4.5"/>`
+    const t = tier(r.qty)
+    return `<g onclick="openBadge('${r.id}',1)"><circle class="pin num${t}" cx="${r.x}" cy="${r.y}" r="10"/>
+      <text class="pin-num" x="${r.x}" y="${r.y}">${r.qty}</text>
+      ${t >= 2 ? `<text class="pin-label" x="${r.x + 12}" y="${r.y + 3}">${r.label}</text>` : ""}</g>`
+  }).join("")
+  return `<svg class="map" viewBox="0 0 390 372" role="img" aria-label="Carte des régions débloquées">
+    <path class="land" d="${OUTLINE}"/>${pins}</svg>`
+}
+
+function screenHTML() {
+  const sorted = [...discovered].sort((a, b) => b.qty - a.qty)
+  const shown = [...sorted.slice(0, 4), ...REGIONS.filter((r) => r.qty === 0).slice(0, 2)]
+  const cards = shown.map((r) => {
+    const locked = r.qty === 0, t = tier(r.qty)
+    const tag = locked ? `<span class="tag off">À débloquer</span>` : `<span class="tag ${t === 3 ? 'g' : t === 2 ? 's' : ''}">${tierName(t)}</span>`
+    return `<button class="bcard" ${locked ? 'onclick="toast(1,\'Ajoute un vin de cette région pour débloquer le badge\')\"' : `onclick="openBadge('${r.id}',1)"`}>
+      ${medal(r, 52, locked)}<span><strong>${locked ? 'Région secrète' : r.label}</strong><small>${locked ? 'Pas encore explorée' : r.qty + ' bouteille' + (r.qty > 1 ? 's' : '')}</small>${tag}</span></button>`
+  }).join("")
+  const medalCount = discovered.filter((r) => tier(r.qty) === 3).length
+  return `<div class="bar"><button class="round" onclick="toast(1,'Retour au profil')">‹</button><b>Mon atlas</b><span class="sp"></span><button class="info" onclick="toast(1,'1 bt. = Éclaireur · 3 = Connaisseur · 6 = Gardien')">?</button></div>
+
+  <section class="hero">
+    <span class="eyebrow">Votre collection</span>
+    <p class="big">${discovered.length}<small> / 15 régions</small></p>
+    <p class="cap">Encore 4 régions pour le badge « Grand tour »</p>
+    <div class="pbar"><i style="width:${Math.round(discovered.length / 15 * 100)}%"></i></div>
+    <div class="mini"><span><b>${medalCount}</b> badge${medalCount > 1 ? 's' : ''} or</span><span><b>${discovered.length}</b> débloqués</span><span><b>15</b> à collectionner</span></div>
+  </section>
+
+  <p class="h">La carte <button onclick="toast(1,'Ouvrirait la carte détaillée')">Agrandir</button></p>
+  <div class="card">${mapSvg()}
+    <div class="legend"><span><i style="background:#6E2337"></i>Débloquée</span><span><i style="background:#c39a4f"></i>Gardien</span><span><i style="background:#c9bba9"></i>À explorer</span></div>
+  </div>
+
+  <p class="h">Mes badges <button onclick="toast(1,'Afficher les 15 régions')">Voir tout</button></p>
+  <div class="grid">${cards}</div>
+
+  <p class="h">Badges de collection</p>
+  <div class="goals">
+    <div class="goal done"><span class="dot">✓</span><b>Premier vignoble</b><span>1 région débloquée</span></div>
+    <div class="goal done"><span class="dot">✓</span><b>Explorateur</b><span>5 régions débloquées</span></div>
+    <div class="goal"><span class="dot" style="color:#b9ab98">◌</span><b>Grand tour</b><span>${discovered.length} / 10 régions</span></div>
+    <div class="goal"><span class="dot" style="color:#b9ab98">◌</span><b>Tour de France</b><span>${discovered.length} / 15 régions</span></div>
+  </div>
+
+  <div class="nudge"><span>🍇</span><span><b>Plus de régions à collecter ?</b><br>Renseigne la région de tes vins dans leur fiche.</span><button onclick="toast(1,'Irait à Ma cave')">Ma cave ›</button></div>`
+}
+
+function sheetContent(r) {
+  const t = tier(r.qty)
+  const next = t < 3 ? [1, 3, 6][t] : null
+  const prev = t === 0 ? 0 : [0, 1, 3][t]
+  const pct = next === null ? 100 : Math.max(0, Math.min(100, Math.round((r.qty - prev) / (next - prev) * 100)))
+  const star = "✦".repeat(t) + "✧".repeat(3 - t)
+  return `<div class="head">
+    ${medal(r, 104, false)}
+    <h2>${r.label}</h2>
+    <div class="stars">${star}</div>
+    <span class="tiershow">${tierName(t)} · ${['', 'Bronze', 'Argent', 'Or'][t]}</span>
+    <p class="sub">${r.qty} bouteille${r.qty > 1 ? 's' : ''} de cette région dans ta cave</p>
+  </div>
+  <div class="prog"><div class="lbl"><span>${next === null ? 'Niveau maximum atteint' : 'Prochain niveau : ' + tierName(t + 1)}</span><b>${next === null ? r.qty + ' bt.' : r.qty + ' / ' + next + ' bt.'}</b></div><div class="track"><i style="width:${pct}%"></i></div></div>
+  <div class="deco"><span>Médoc</span><span>Saint-Émilion</span><span>Graves</span></div>
+  <button class="btn primary" onclick="toast(1,'Ouvrirait Ma cave filtrée : ' + '${r.label}')">Voir mes ${r.qty} bouteilles</button>
+  <button class="btn" onclick="toast(1,'Préparerait une carte à partager')">Partager mon badge</button>`
+}
+
+function openBadge(id, which) {
+  const r = REGIONS.find((item) => item.id === id)
+  if (!r) return
+  document.getElementById("sheetBody" + which).innerHTML = sheetContent(r)
+  document.getElementById("sheet" + which).classList.add("show")
+  document.getElementById("scrim" + which).classList.add("show")
+}
+function closeSheet(which) {
+  document.getElementById("sheet" + which).classList.remove("show")
+  document.getElementById("scrim" + which).classList.remove("show")
+}
+let timers = {}
+function toast(which, message) {
+  const el = document.getElementById("toast" + which)
+  el.textContent = message
+  el.classList.add("show")
+  clearTimeout(timers[which])
+  timers[which] = setTimeout(() => el.classList.remove("show"), 2100)
+}
+
+document.getElementById("screen1").innerHTML = screenHTML()
+document.getElementById("screen2").innerHTML = screenHTML()
+document.getElementById("sheetBody2").innerHTML = sheetContent(REGIONS.find((r) => r.id === "bourgogne"))
+</script>
+</body></html>

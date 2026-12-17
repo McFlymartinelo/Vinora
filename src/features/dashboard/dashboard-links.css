@@ -1,0 +1,36 @@
+.vinora-home__extras {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.vinora-home__extras > button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 92px;
+  padding: 14px;
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-r-sm);
+  background: var(--aura-surface);
+  color: var(--aura-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vinora-home__extras > button:hover {
+  border-color: var(--aura-accent);
+  background: var(--aura-surface-2);
+}
+
+.vinora-home__extras strong {
+  font-size: var(--aura-text-body);
+}
+
+.vinora-home__extras span {
+  color: var(--aura-ink-2);
+  font-size: var(--aura-text-xs);
+  line-height: 1.35;
+}
