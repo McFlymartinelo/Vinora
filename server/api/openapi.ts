@@ -102,6 +102,34 @@ export const openapiDocument = {
       get: { summary: "Historique des dégustations", responses: { "200": { description: "Dégustations" } } },
       post: { summary: "Déguster (transaction atomique, Idempotency-Key requis)", parameters: [{ name: "Idempotency-Key", in: "header", required: true, schema: { type: "string" } }], responses: { "201": { description: "Dégustation enregistrée" } } },
     },
+    "/spirits": {
+      get: { summary: "Spiritueux paginés (recherche, famille, tri)", parameters: [
+        { name: "q", in: "query", schema: { type: "string" } },
+        { name: "category", in: "query", schema: { type: "string", enum: ["whisky", "rhum", "cognac", "gin", "liqueur", "other"] } },
+        { name: "gift", in: "query", schema: { type: "string", enum: ["true", "false"] } },
+        { name: "sort", in: "query", schema: { type: "string", enum: ["newest", "name"] } },
+        { name: "cursor", in: "query", schema: { type: "string" } },
+        { name: "limit", in: "query", schema: { type: "integer", maximum: 100 } },
+      ], responses: { "200": { description: "Page de références spiritueuses" } } },
+      post: { summary: "Créer une référence spiritueuse (+ stock scellé initial optionnel, repère cadeau)", parameters: [{ name: "Idempotency-Key", in: "header", required: false, schema: { type: "string", minLength: 16, maxLength: 128 } }], responses: { "200": { description: "Référence déjà créée (relecture de la clé)" }, "201": { description: "Référence créée" }, "409": { description: "Clé réutilisée avec une requête différente" } } },
+    },
+    "/spirits-summary": {
+      get: { summary: "Totaux du bar à spiritueux (références, bouteilles scellées et entamées, cadeaux, valeur, familles)", responses: { "200": { description: "Résumé" } } },
+    },
+    "/spirits/{id}": {
+      get: { summary: "Fiche détaillée d’un spiritueux (stock scellé, bouteilles entamées, dégustations)", responses: { "200": { description: "Fiche" }, "404": { description: "Introuvable" } } },
+      put: { summary: "Modifier les informations éditables d’un spiritueux, y compris le repère cadeau", responses: { "200": { description: "Fiche mise à jour" }, "404": { description: "Introuvable" } } },
+      delete: { summary: "Archiver la référence et solder le stock (historique de dégustation conservé)", responses: { "204": { description: "Archivé" }, "404": { description: "Introuvable" } } },
+    },
+    "/spirits/{id}/open": {
+      post: { summary: "Ouvrir une bouteille scellée à 100 % (Idempotency-Key requis)", parameters: [{ name: "Idempotency-Key", in: "header", required: true, schema: { type: "string" } }], responses: { "201": { description: "Bouteille ouverte" }, "409": { description: "Aucune bouteille scellée en stock" } } },
+    },
+    "/spirits/{id}/stock": {
+      post: { summary: "Ajouter des bouteilles scellées et mettre à jour le prix (Idempotency-Key requis)", parameters: [{ name: "Idempotency-Key", in: "header", required: true, schema: { type: "string" } }], responses: { "201": { description: "Stock ajouté" } } },
+    },
+    "/spirits/{id}/tastings": {
+      post: { summary: "Déguster un spiritueux (bouteille entamée ou scellée) et mettre à jour le niveau restant (Idempotency-Key requis)", parameters: [{ name: "Idempotency-Key", in: "header", required: true, schema: { type: "string" } }], responses: { "201": { description: "Dégustation enregistrée" }, "409": { description: "Stock insuffisant ou niveau invalide" } } },
+    },
     "/stock/adjustments": { post: { summary: "Corriger le stock (motif obligatoire)", responses: { "201": { description: "Correction enregistrée" } } } },
     "/stock/transfers": { post: { summary: "Transférer un lot entre emplacements", responses: { "201": { description: "Transfert enregistré" } } } },
     "/locations": {

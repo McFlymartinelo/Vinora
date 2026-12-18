@@ -15,6 +15,7 @@ import { lookupOpenFoodFacts } from "../integrations/open-food-facts.js"
 import { extractLabelWithVision, enrichWineWithAI, type VisionLabelExtraction, type WineEnrichmentRequest } from "../integrations/wine-ai.js"
 import { getWineCatalogById, identifyWine, parseStringArray, type IdentifyWineInput, type WineCatalogRecord } from "../modules/wine-identification.js"
 import { WINE_COLORS, buildWineCacheKey, foldWineText, getCellarStatus, getPreparationAdvice, normalizeWineColor, type WineColor, type WineType } from "../../lib/wineRules.js"
+import { SPIRIT_CATEGORIES } from "../../lib/spirits.js"
 import { BADGE_TIERS, COLLECTION_BADGES, WINE_REGIONS, matchWineRegion, regionBadgeTier } from "../../lib/wine-regions.js"
 import { defaultVisualEmbedder, extractVisualEmbeddingCrops, VisualModelUnavailableError, type ImageEmbedder } from "../integrations/visual-embedder.js"
 import { normalizeVector, rankVisualEmbeddingsWithQueries, readVisualThreshold, vectorToBuffer } from "../integrations/visual-index.js"
@@ -169,6 +170,61 @@ const tastingSchema = z.object({
     finish: tastingNoteTags.default([]),
   }).strict().optional(),
 }).strict()
+
+const spiritCategory = z.enum(SPIRIT_CATEGORIES)
+const spiritAromas = z.array(z.string().trim().min(1).max(40)).max(16)
+const spiritFields = {
+  name: z.string().trim().min(1).max(180),
+  category: spiritCategory,
+  spiritType: optionalText(120),
+  producer: optionalText(180),
+  region: optionalText(160),
+  ageLabel: optionalText(60),
+  abvTenths: z.number().int().min(10).max(1000).nullable().optional(),
+  volumeCl: z.number().int().min(1).max(1000).optional(),
+  cask: optionalText(160),
+  bottledYear: year.nullable().optional(),
+  locationLabel: optionalText(160),
+  priceCents: priceCents,
+  aromas: spiritAromas.optional(),
+  personalNotes: optionalText(4000),
+  isGift: z.boolean().optional(),
+  giftFrom: optionalText(120),
+  giftOccasion: optionalText(120),
+}
+
+const spiritCreateSchema = z.object({
+  ...spiritFields,
+  initialSealedQuantity: z.number().int().min(0).max(10000).default(0),
+}).strict()
+
+const spiritUpdateSchema = z.object(spiritFields).partial().strict()
+  .refine((value) => Object.values(value).some((entry) => entry !== undefined), {
+    message: "Aucun champ à modifier.",
+  })
+
+const spiritStockSchema = z.object({
+  quantity: z.number().int().min(1).max(10000),
+  unitPriceCents: priceCents,
+}).strict()
+
+const spiritTastingSchema = z.object({
+  source: z.enum(["open", "sealed"]),
+  openBottleId: z.number().int().positive().nullable().optional(),
+  remainingPercent: z.number().int().min(0).max(100),
+  ratingTenths: z.number().int().min(0).max(100).nullable().optional(),
+  moment: optionalText(60),
+  comment: optionalText(4000),
+  tastedAt: z.string().datetime({ offset: true }).optional(),
+}).strict()
+  .refine((value) => value.source !== "open" || value.openBottleId != null, {
+    message: "Bouteille entamée requise.",
+    path: ["openBottleId"],
+  })
+  .refine((value) => value.source !== "sealed" || value.openBottleId == null, {
+    message: "Ne pas préciser de bouteille entamée pour une bouteille scellée.",
+    path: ["openBottleId"],
+  })
 
 const bottleExitReasons = {
   drunk: "Bue",
@@ -2016,6 +2072,359 @@ export function createVinoraRouter({
     res.json({ tasting: withTastingNotes(row) })
   }))
 
+  router.get("/spirits", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const querySchema = z.object({
+      q: z.string().trim().max(120).optional(),
+      category: spiritCategory.optional(),
+      gift: z.enum(["true", "false"]).optional(),
+      sort: z.enum(["newest", "name"]).default("newest"),
+      cursor: z.string().max(500).optional(),
+      limit: z.coerce.number().int().min(1).max(100).default(30),
+    }).strict()
+    const query = parse(querySchema, req.query)
+    const cursor = decodeBottleCursor(query.cursor, query.sort)
+    const conditions = ["s.user_id = ?", "s.archived_at IS NULL"]
+    const params: unknown[] = [user.id]
+
+    if (query.q) {
+      const q = `%${query.q.replace(/[\\%_]/g, "\\$&")}%`
+      conditions.push(`(s.name LIKE ? ESCAPE '\\' COLLATE NOCASE OR COALESCE(s.producer, '') LIKE ? ESCAPE '\\' COLLATE NOCASE OR COALESCE(s.region, '') LIKE ? ESCAPE '\\' COLLATE NOCASE OR COALESCE(s.spirit_type, '') LIKE ? ESCAPE '\\' COLLATE NOCASE)`)
+      params.push(q, q, q, q)
+    }
+    if (query.category) { conditions.push("s.category = ?"); params.push(query.category) }
+    if (query.gift) { conditions.push("s.is_gift = ?"); params.push(query.gift === "true" ? 1 : 0) }
+    if (cursor) {
+      const cursorCondition = query.sort === "name"
+        ? "(s.name COLLATE NOCASE > ? OR (s.name COLLATE NOCASE = ? AND s.id > ?))"
+        : "(s.created_at < ? OR (s.created_at = ? AND s.id < ?))"
+      conditions.push(cursorCondition)
+      params.push(cursor.value, cursor.value, cursor.id)
+    }
+    const orderBy = query.sort === "name" ? "s.name COLLATE NOCASE ASC, s.id ASC" : "s.created_at DESC, s.id DESC"
+    const rows = db.all(
+      `SELECT s.id, s.name, s.category, s.spirit_type AS spiritType, s.producer, s.region,
+              s.age_label AS ageLabel, s.abv_tenths AS abvTenths, s.volume_cl AS volumeCl,
+              s.cask, s.bottled_year AS bottledYear, s.location_label AS locationLabel,
+              s.price_cents AS priceCents, s.aromas_json AS aromasJson, s.personal_notes AS personalNotes,
+              s.is_gift AS isGift, s.gift_from AS giftFrom, s.gift_occasion AS giftOccasion,
+              s.created_at AS createdAt, s.updated_at AS updatedAt,
+              COALESCE(st.sealed_quantity, 0) AS sealedQuantity
+       FROM spirits s
+       LEFT JOIN spirit_stock st ON st.spirit_id = s.id AND st.user_id = s.user_id
+       WHERE ${conditions.join(" AND ")} ORDER BY ${orderBy} LIMIT ?`,
+      [...params, query.limit + 1],
+    ) as Record<string, unknown>[]
+    const hasMore = rows.length > query.limit
+    const pageRows = rows.slice(0, query.limit)
+    const ids = pageRows.map((row) => Number(row.id))
+    const openRows = ids.length
+      ? db.all(
+          `SELECT id, spirit_id AS spiritId, fill_percent AS fillPercent, opened_at AS openedAt
+           FROM spirit_open_bottles
+           WHERE user_id = ? AND finished_at IS NULL AND spirit_id IN (${ids.map(() => "?").join(",")})
+           ORDER BY id DESC`,
+          [user.id, ...ids],
+        ) as Array<{ id: number; spiritId: number; fillPercent: number; openedAt: string }>
+      : []
+    const data = pageRows.map((row) => {
+      const { aromasJson, ...rest } = row
+      const sealedQuantity = Number(row.sealedQuantity)
+      const openBottles = openRows
+        .filter((bottle) => Number(bottle.spiritId) === Number(row.id))
+        .map(({ spiritId: _spiritId, ...bottle }) => bottle)
+      return {
+        ...rest,
+        isGift: Number(row.isGift) === 1,
+        giftFrom: row.giftFrom ?? null,
+        giftOccasion: row.giftOccasion ?? null,
+        sealedQuantity,
+        openBottles,
+        totalQuantity: sealedQuantity + openBottles.length,
+        aromas: parseSpiritAromas(aromasJson),
+      }
+    })
+    const last = data.at(-1)
+    res.json({
+      data,
+      page: {
+        hasMore,
+        nextCursor: hasMore && last ? encodeBottleCursor(query.sort, last) : null,
+      },
+    })
+  }))
+
+  router.get("/spirits-summary", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const rows = db.all(
+      `SELECT s.id, s.category, s.price_cents AS priceCents, s.is_gift AS isGift,
+              COALESCE(st.sealed_quantity, 0) AS sealedQuantity,
+              (SELECT count(*) FROM spirit_open_bottles ob WHERE ob.user_id = s.user_id AND ob.spirit_id = s.id AND ob.finished_at IS NULL) AS openCount
+       FROM spirits s
+       LEFT JOIN spirit_stock st ON st.spirit_id = s.id AND st.user_id = s.user_id
+       WHERE s.user_id = ? AND s.archived_at IS NULL`,
+      [user.id],
+    ) as Array<{ id: number; category: string; priceCents: number | null; isGift: number; sealedQuantity: number; openCount: number }>
+    const byCategory: Record<string, { references: number; bottles: number; sealed: number; open: number }> = {}
+    let bottles = 0, sealed = 0, open = 0, gifts = 0, valueCents = 0
+    for (const row of rows) {
+      const sealedQuantity = Number(row.sealedQuantity)
+      const openCount = Number(row.openCount)
+      const total = sealedQuantity + openCount
+      bottles += total
+      sealed += sealedQuantity
+      open += openCount
+      if (Number(row.isGift) === 1) gifts += 1
+      valueCents += total * Number(row.priceCents ?? 0)
+      const entry = (byCategory[row.category] ??= { references: 0, bottles: 0, sealed: 0, open: 0 })
+      entry.references += 1
+      entry.bottles += total
+      entry.sealed += sealedQuantity
+      entry.open += openCount
+    }
+    res.json({ data: { references: rows.length, bottles, sealed, open, gifts, valueCents, byCategory } })
+  }))
+
+  router.post("/spirits", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const input = parse(spiritCreateSchema, req.body)
+    const now = new Date().toISOString()
+    const keyHeader = req.get("idempotency-key")
+    const key = keyHeader ? requireIdempotencyKey(keyHeader) : null
+    const requestHash = key ? createHash("sha256").update(JSON.stringify(input)).digest("hex") : null
+    if (key && requestHash) {
+      const previous = readIdempotencyResponse(db, user.id, key, requestHash)
+      if (previous) return res.status(200).json(previous)
+    }
+    const created = withTransaction(db, () => {
+      const id = db.run(
+        `INSERT INTO spirits
+          (user_id, name, category, spirit_type, producer, region, age_label, abv_tenths, volume_cl,
+           cask, bottled_year, location_label, price_cents, aromas_json, personal_notes,
+           is_gift, gift_from, gift_occasion, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [user.id, input.name, input.category, input.spiritType ?? null, input.producer ?? null, input.region ?? null,
+          input.ageLabel ?? null, input.abvTenths ?? null, input.volumeCl ?? 70, input.cask ?? null,
+          input.bottledYear ?? null, input.locationLabel ?? null, input.priceCents ?? null,
+          input.aromas && input.aromas.length > 0 ? JSON.stringify(input.aromas) : null,
+          input.personalNotes ?? null,
+          input.isGift ? 1 : 0,
+          input.isGift ? input.giftFrom ?? null : null,
+          input.isGift ? input.giftOccasion ?? null : null,
+          now, now],
+      ).lastInsertRowid
+      db.run(
+        "INSERT INTO spirit_stock (spirit_id, user_id, sealed_quantity, updated_at) VALUES (?, ?, ?, ?)",
+        [id, user.id, input.initialSealedQuantity, now],
+      )
+      return id
+    })
+    const body = getSpirit(db, user.id, created)
+    if (key && requestHash) storeIdempotencyResponse(db, user.id, key, requestHash, body, now)
+    res.status(201).json(body)
+  }))
+
+  router.get("/spirits/:id", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    res.json(getSpirit(db, user.id, parseId(req.params.id)))
+  }))
+
+  router.put("/spirits/:id", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const id = parseId(req.params.id)
+    const input = parse(spiritUpdateSchema, req.body)
+    const { aromas, isGift, giftFrom, giftOccasion, ...fields } = input
+    const columnMap: Record<string, string> = {
+      name: "name", category: "category", spiritType: "spirit_type", producer: "producer", region: "region",
+      ageLabel: "age_label", abvTenths: "abv_tenths", volumeCl: "volume_cl", cask: "cask",
+      bottledYear: "bottled_year", locationLabel: "location_label", priceCents: "price_cents",
+      personalNotes: "personal_notes",
+    }
+    withTransaction(db, () => {
+      const existing = db.get(
+        "SELECT id, is_gift FROM spirits WHERE id = ? AND user_id = ? AND archived_at IS NULL",
+        [id, user.id],
+      ) as { id: number; is_gift: number } | undefined
+      if (!existing) throw new ApiError(404, "Spiritueux introuvable.", "not_found")
+      const entries = Object.entries(fields).filter(([key, value]) => key in columnMap && value !== undefined)
+      const setters = entries.map(([key]) => `${columnMap[key]} = ?`)
+      const values = entries.map(([, value]) => value ?? null)
+      if (aromas !== undefined) {
+        setters.push("aromas_json = ?")
+        values.push(aromas.length > 0 ? JSON.stringify(aromas) : null)
+      }
+      const nextGift = isGift !== undefined ? (isGift ? 1 : 0) : Number(existing.is_gift)
+      if (isGift !== undefined) {
+        setters.push("is_gift = ?")
+        values.push(nextGift)
+      }
+      if (nextGift === 0) {
+        setters.push("gift_from = NULL", "gift_occasion = NULL")
+      } else {
+        if (giftFrom !== undefined) {
+          setters.push("gift_from = ?")
+          values.push(giftFrom ?? null)
+        }
+        if (giftOccasion !== undefined) {
+          setters.push("gift_occasion = ?")
+          values.push(giftOccasion ?? null)
+        }
+      }
+      db.run(
+        `UPDATE spirits SET ${setters.join(", ")}, updated_at = ? WHERE id = ? AND user_id = ?`,
+        [...values, new Date().toISOString(), id, user.id],
+      )
+    })
+    res.json(getSpirit(db, user.id, id))
+  }))
+
+  router.delete("/spirits/:id", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const id = parseId(req.params.id)
+    withTransaction(db, () => {
+      if (!db.get("SELECT id FROM spirits WHERE id = ? AND user_id = ? AND archived_at IS NULL", [id, user.id])) {
+        throw new ApiError(404, "Spiritueux introuvable.", "not_found")
+      }
+      const now = new Date().toISOString()
+      db.run("UPDATE spirit_stock SET sealed_quantity = 0, updated_at = ? WHERE spirit_id = ? AND user_id = ?", [now, id, user.id])
+      db.run(
+        "UPDATE spirit_open_bottles SET fill_percent = 0, finished_at = ?, updated_at = ? WHERE spirit_id = ? AND user_id = ? AND finished_at IS NULL",
+        [now, now, id, user.id],
+      )
+      db.run("UPDATE spirits SET archived_at = ?, updated_at = ? WHERE id = ? AND user_id = ?", [now, now, id, user.id])
+    })
+    res.status(204).end()
+  }))
+
+  router.post("/spirits/:id/open", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const id = parseId(req.params.id)
+    const key = requireIdempotencyKey(req.get("idempotency-key"))
+    const requestHash = createHash("sha256").update(JSON.stringify({ action: "open", spiritId: id })).digest("hex")
+    const previous = readIdempotencyResponse(db, user.id, key, requestHash)
+    if (previous) return res.status(200).json(previous)
+    const result = withTransaction(db, () => {
+      if (!db.get("SELECT id FROM spirits WHERE id = ? AND user_id = ? AND archived_at IS NULL", [id, user.id])) {
+        throw new ApiError(404, "Spiritueux introuvable.", "not_found")
+      }
+      const now = new Date().toISOString()
+      const updated = db.run(
+        "UPDATE spirit_stock SET sealed_quantity = sealed_quantity - 1, updated_at = ? WHERE spirit_id = ? AND user_id = ? AND sealed_quantity >= 1",
+        [now, id, user.id],
+      )
+      if (updated.changes !== 1) throw new ApiError(409, "Aucune bouteille scellée en stock.", "insufficient_stock")
+      const openBottleId = db.run(
+        `INSERT INTO spirit_open_bottles (user_id, spirit_id, fill_percent, opened_at, created_at, updated_at)
+         VALUES (?, ?, 100, ?, ?, ?)`,
+        [user.id, id, now, now, now],
+      ).lastInsertRowid
+      const body = { ...getSpiritStockState(db, user.id, id), openBottleId: Number(openBottleId) }
+      storeIdempotencyResponse(db, user.id, key, requestHash, body, now)
+      return body
+    })
+    res.status(201).json(result)
+  }))
+
+  router.post("/spirits/:id/stock", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const id = parseId(req.params.id)
+    const input = parse(spiritStockSchema, req.body)
+    const key = requireIdempotencyKey(req.get("idempotency-key"))
+    const requestHash = createHash("sha256").update(JSON.stringify({ spiritId: id, input })).digest("hex")
+    const previous = readIdempotencyResponse(db, user.id, key, requestHash)
+    if (previous) return res.status(200).json(previous)
+    const result = withTransaction(db, () => {
+      if (!db.get("SELECT id FROM spirits WHERE id = ? AND user_id = ? AND archived_at IS NULL", [id, user.id])) {
+        throw new ApiError(404, "Spiritueux introuvable.", "not_found")
+      }
+      const now = new Date().toISOString()
+      db.run(
+        `INSERT INTO spirit_stock (spirit_id, user_id, sealed_quantity, updated_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(spirit_id, user_id) DO UPDATE SET
+           sealed_quantity = spirit_stock.sealed_quantity + excluded.sealed_quantity,
+           updated_at = excluded.updated_at`,
+        [id, user.id, input.quantity, now],
+      )
+      if (input.unitPriceCents !== undefined) {
+        db.run(
+          "UPDATE spirits SET price_cents = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+          [input.unitPriceCents ?? null, now, id, user.id],
+        )
+      }
+      const priceRow = db.get("SELECT price_cents FROM spirits WHERE id = ? AND user_id = ?", [id, user.id]) as { price_cents: number | null } | undefined
+      const body = { ...getSpiritStockState(db, user.id, id), priceCents: priceRow?.price_cents ?? null }
+      storeIdempotencyResponse(db, user.id, key, requestHash, body, now)
+      return body
+    })
+    res.status(201).json(result)
+  }))
+
+  router.post("/spirits/:id/tastings", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const id = parseId(req.params.id)
+    const input = parse(spiritTastingSchema, req.body)
+    const key = requireIdempotencyKey(req.get("idempotency-key"))
+    const requestHash = createHash("sha256").update(JSON.stringify({ spiritId: id, input })).digest("hex")
+    const previous = readIdempotencyResponse(db, user.id, key, requestHash)
+    if (previous) return res.status(200).json(previous)
+    const result = withTransaction(db, () => {
+      if (!db.get("SELECT id FROM spirits WHERE id = ? AND user_id = ? AND archived_at IS NULL", [id, user.id])) {
+        throw new ApiError(404, "Spiritueux introuvable.", "not_found")
+      }
+      const now = new Date().toISOString()
+      let openBottleId: number | null = null
+      if (input.source === "open") {
+        const bottle = db.get(
+          `SELECT id, fill_percent FROM spirit_open_bottles
+           WHERE id = ? AND spirit_id = ? AND user_id = ? AND finished_at IS NULL`,
+          [input.openBottleId, id, user.id],
+        ) as { id: number; fill_percent: number } | undefined
+        if (!bottle) throw new ApiError(404, "Bouteille entamée introuvable.", "not_found")
+        if (input.remainingPercent > bottle.fill_percent) {
+          throw new ApiError(409, "Le niveau restant ne peut pas dépasser le niveau actuel de la bouteille.", "invalid_level")
+        }
+        const update = db.run(
+          `UPDATE spirit_open_bottles
+           SET fill_percent = ?, finished_at = ?, updated_at = ?
+           WHERE id = ? AND user_id = ? AND spirit_id = ? AND finished_at IS NULL AND fill_percent = ?`,
+          [input.remainingPercent, input.remainingPercent === 0 ? now : null, now, bottle.id, user.id, id, bottle.fill_percent],
+        )
+        if (update.changes !== 1) throw new ApiError(409, "La bouteille a changé ; rechargez la fiche.", "stock_conflict")
+        openBottleId = Number(bottle.id)
+      } else {
+        const stockUpdate = db.run(
+          "UPDATE spirit_stock SET sealed_quantity = sealed_quantity - 1, updated_at = ? WHERE spirit_id = ? AND user_id = ? AND sealed_quantity >= 1",
+          [now, id, user.id],
+        )
+        if (stockUpdate.changes !== 1) throw new ApiError(409, "Aucune bouteille scellée en stock.", "insufficient_stock")
+        if (input.remainingPercent > 0) {
+          const inserted = db.run(
+            `INSERT INTO spirit_open_bottles (user_id, spirit_id, fill_percent, opened_at, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [user.id, id, input.remainingPercent, now, now, now],
+          ).lastInsertRowid
+          openBottleId = Number(inserted)
+        }
+      }
+      const tastingId = db.run(
+        `INSERT INTO spirit_tastings (user_id, spirit_id, source, open_bottle_id, tasted_at, rating_tenths, moment, comment, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [user.id, id, input.source, openBottleId, input.tastedAt ?? now, input.ratingTenths ?? null, input.moment ?? null, input.comment ?? null, now],
+      ).lastInsertRowid
+      const tasting = db.get(
+        `SELECT id, source, open_bottle_id AS openBottleId, tasted_at AS tastedAt, rating_tenths AS ratingTenths,
+                moment, comment, created_at AS createdAt
+         FROM spirit_tastings WHERE id = ? AND user_id = ?`,
+        [tastingId, user.id],
+      )
+      const body = { tasting, ...getSpiritStockState(db, user.id, id) }
+      storeIdempotencyResponse(db, user.id, key, requestHash, body, now)
+      return body
+    })
+    res.status(201).json(result)
+  }))
+
   router.post("/stock/adjustments", asyncRoute(async (req, res) => {
     const user = await requireUser(req, auth)
     const input = parse(stockAdjustmentSchema, req.body)
@@ -3036,6 +3445,81 @@ function getPurchase(db: Database, userId: number, purchaseId: number) {
     [purchaseId, userId],
   )
   return { ...header, lines }
+}
+
+function parseSpiritAromas(value: unknown): string[] {
+  if (typeof value !== "string" || value.trim() === "") return []
+  try {
+    const parsed = JSON.parse(value) as unknown
+    return Array.isArray(parsed) ? parsed.filter((entry): entry is string => typeof entry === "string").slice(0, 16) : []
+  } catch {
+    return []
+  }
+}
+
+function getSpiritOpenBottles(db: Database, userId: number, spiritId: number) {
+  return db.all(
+    `SELECT id, fill_percent AS fillPercent, opened_at AS openedAt
+     FROM spirit_open_bottles
+     WHERE spirit_id = ? AND user_id = ? AND finished_at IS NULL
+     ORDER BY id DESC`,
+    [spiritId, userId],
+  ) as Array<{ id: number; fillPercent: number; openedAt: string }>
+}
+
+function getSpiritStockState(db: Database, userId: number, spiritId: number) {
+  const stock = db.get(
+    "SELECT sealed_quantity FROM spirit_stock WHERE spirit_id = ? AND user_id = ?",
+    [spiritId, userId],
+  ) as { sealed_quantity: number } | undefined
+  const sealedQuantity = Number(stock?.sealed_quantity ?? 0)
+  const openBottles = getSpiritOpenBottles(db, userId, spiritId)
+  return {
+    spiritId,
+    sealedQuantity,
+    openBottles,
+    totalQuantity: sealedQuantity + openBottles.length,
+  }
+}
+
+function getSpirit(db: Database, userId: number, id: number) {
+  const row = db.get(
+    `SELECT s.id, s.name, s.category, s.spirit_type AS spiritType, s.producer, s.region,
+            s.age_label AS ageLabel, s.abv_tenths AS abvTenths, s.volume_cl AS volumeCl,
+            s.cask, s.bottled_year AS bottledYear, s.location_label AS locationLabel,
+            s.price_cents AS priceCents, s.aromas_json AS aromasJson,
+            s.personal_notes AS personalNotes, s.is_gift AS isGift,
+            s.gift_from AS giftFrom, s.gift_occasion AS giftOccasion,
+            s.created_at AS createdAt, s.updated_at AS updatedAt,
+            COALESCE(st.sealed_quantity, 0) AS sealedQuantity
+     FROM spirits s
+     LEFT JOIN spirit_stock st ON st.spirit_id = s.id AND st.user_id = s.user_id
+     WHERE s.id = ? AND s.user_id = ? AND s.archived_at IS NULL`,
+    [id, userId],
+  ) as Record<string, unknown> | undefined
+  if (!row) throw new ApiError(404, "Spiritueux introuvable.", "not_found")
+  const openBottles = getSpiritOpenBottles(db, userId, id)
+  const tastings = db.all(
+    `SELECT id, source, open_bottle_id AS openBottleId, tasted_at AS tastedAt,
+            rating_tenths AS ratingTenths, moment, comment, created_at AS createdAt
+     FROM spirit_tastings
+     WHERE spirit_id = ? AND user_id = ?
+     ORDER BY tasted_at DESC, id DESC LIMIT 200`,
+    [id, userId],
+  )
+  const { aromasJson, ...fields } = row
+  const sealedQuantity = Number(row.sealedQuantity)
+  return {
+    ...fields,
+    isGift: Number(row.isGift) === 1,
+    giftFrom: row.giftFrom ?? null,
+    giftOccasion: row.giftOccasion ?? null,
+    sealedQuantity,
+    totalQuantity: sealedQuantity + openBottles.length,
+    openBottles,
+    tastings,
+    aromas: parseSpiritAromas(aromasJson),
+  }
 }
 
 async function getBottle(db: Database, userId: number, id: number) {

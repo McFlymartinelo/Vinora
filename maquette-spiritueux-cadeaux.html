@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f6f2e9">
+<title>VINORA — Maquette : Spiritueux, mode cadeau</title>
+<style>
+:root{
+  --bg:#f6f2e9;--paper:#fffdf8;--ink:#302725;--muted:#817873;--line:#e9e1d6;--wine:#6E2337;--dark:#4a1d2b;
+  --ok:#667653;--warn:#bd9452;--bad:#a8402f;--amber:#8a6a35;--cream:#f3e2d6;--gold:#e6b45c;
+  --sans:Inter,'Segoe UI',Arial,sans-serif;--serif:Georgia,'Times New Roman',serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#e6dfd3}
+body{color:var(--ink);font:15px/1.5 var(--sans)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--wine);outline-offset:2px}
+.ico{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+.demo{position:fixed;left:12px;top:12px;font-size:10px;letter-spacing:.12em;color:#6b625c;border:1px dashed #b9ab98;border-radius:6px;padding:5px 8px;background:#f6f2e9;z-index:99}
+.brief{max-width:1302px;margin:58px auto 22px;padding:0 16px}
+.brief .kicker{font-size:10.5px;letter-spacing:.16em;font-weight:700;color:var(--wine);margin:0 0 6px}
+.brief h1{font:700 clamp(26px,3.2vw,38px)/1.1 var(--serif);letter-spacing:-.03em;margin:0 0 10px;color:var(--ink)}
+.brief p{margin:0;color:#6b625c;font-size:13.5px;max-width:1000px;line-height:1.6}
+.brief b{color:var(--wine)}
+.brief .how{margin-top:9px;font-size:12.5px;color:#7a6f67}
+.brief-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.brief-tags span{font-size:11.5px;font-weight:600;color:#6a5d52;background:#fffdf8;border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+.deck{display:flex;gap:22px;justify-content:center;align-items:flex-start;flex-wrap:wrap;padding:0 16px 42px}
+.frame{width:410px}
+.cap{margin:0 0 8px 4px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#7a6f67}
+.phone{position:relative;width:410px;height:860px;background:var(--bg);border-radius:28px;box-shadow:0 0 0 1px #0000000d,0 20px 60px #0003;overflow:hidden;display:flex;flex-direction:column}
+.scroll{flex:1;overflow-y:auto;padding:0 14px 96px;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+.bar{position:sticky;top:0;z-index:20;margin:0 -14px;padding:10px 14px;background:#f6f2e9ee;backdrop-filter:blur(12px);display:flex;align-items:center;gap:10px}
+.round{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--paper);font-size:18px;display:grid;place-items:center;flex:none;line-height:1;padding:0}
+.bar b{font-size:16px;letter-spacing:-.02em}
+.bar .sp{flex:1}
+.bar .plus{color:var(--wine);font-size:21px;padding-bottom:2px}
+
+/* bascule Vins / Spiritueux */
+.switch{display:flex;background:#ece4d8;border-radius:12px;padding:3px;margin:12px 0 14px}
+.switch button{flex:1;border:0;background:transparent;border-radius:9px;height:36px;font-size:13px;font-weight:600;color:var(--muted)}
+.switch button.on{background:var(--paper);color:var(--wine);box-shadow:0 1px 3px #0002}
+
+/* héro du bar */
+.hero{border-radius:20px;padding:16px 18px;background:radial-gradient(120% 90% at 100% 0%,#8a3049 0%,transparent 60%),linear-gradient(150deg,#3a1722,#1d0d13);color:#fff;position:relative;overflow:hidden;box-shadow:0 14px 30px #4a1d2b33}
+.eyebrow{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#e8caba;font-weight:700;margin:0}
+.hero-top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-top:8px}
+.hero .big{margin:0;font:700 38px/1 var(--sans);letter-spacing:-.04em}
+.hero .big small{font:500 12.5px var(--sans);letter-spacing:0;color:#e8caba;margin-left:6px}
+.hero .val{text-align:right}
+.hero .val span{display:block;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:#e8caba;font-weight:700}
+.hero .val strong{font:700 18px var(--sans);letter-spacing:-.02em}
+.split{display:flex;height:8px;border-radius:8px;overflow:hidden;margin:15px 0 9px;background:#ffffff22}
+.split i{display:block;height:100%}
+.hero .legend{display:flex;flex-wrap:wrap;gap:6px 13px;font-size:11.5px;color:#e8caba}
+.hero .legend span{display:flex;align-items:center;gap:5px}
+.hero .legend i{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.hero .legend b{color:#fff;font-weight:650}
+.legend .gift-leg{color:#fff}
+.legend .gift-leg .ico{width:12px;height:12px;color:#f1d7c0}
+
+/* recherche, filtres, liste */
+.field{width:100%;border:1px solid var(--line);background:var(--paper);border-radius:12px;padding:11px 13px;font:inherit;font-size:13.5px;color:var(--ink);outline:none}
+.field::placeholder{color:#a59b92}
+.tools{margin-top:14px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 14px;scrollbar-width:none;margin:0 -14px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;font:inherit;font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--muted);display:inline-flex;align-items:center;gap:5px}
+.chip .ico{width:13px;height:13px}
+.chip b{font-weight:700;font-size:11px;opacity:.65}
+.chip[aria-pressed="true"]{background:var(--wine);border-color:var(--wine);color:#fff}
+.chip[aria-pressed="true"] b{opacity:.8}
+.chip--gift[aria-pressed="false"]{color:var(--wine);border-color:#e6cfd4;background:#fbf5f5}
+
+.list{display:flex;flex-direction:column;gap:9px}
+.bottle{position:relative;display:grid;grid-template-columns:1fr auto;gap:10px;text-align:left;background:var(--paper);border:1px solid var(--line);border-radius:17px;padding:12px 13px 12px 19px;overflow:hidden;width:100%}
+.bottle:active{background:#fbf6ee}
+.bottle .strip{position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--c)}
+.fam{display:flex;align-items:center;gap:5px;font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.fam i{width:6px;height:6px;border-radius:50%;background:var(--c);flex:none}
+.titleline{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:2px}
+.bottle strong.name{display:block;font-size:15px;line-height:1.3;letter-spacing:-.015em}
+.gift-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;background:#f5e6e9;color:var(--wine);font-size:9.5px;font-weight:750;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.gift-badge .ico{width:11px;height:11px}
+.gift-badge.on-dark{background:#ffffff22;color:#fff;border:1px solid #ffffff33}
+.bottle .sub{display:block;font-size:12px;color:var(--muted);line-height:1.35;margin-top:1px}
+.gift-from{display:flex;align-items:center;gap:5px;margin-top:5px;font-size:11px;font-weight:600;color:var(--wine)}
+.gift-from .ico{width:11px;height:11px}
+.meta{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.meta i{font-style:normal;font-size:10.5px;font-weight:600;color:#6b5f57;background:#f3ece1;border-radius:6px;padding:1px 6px}
+.levels{display:flex;flex-direction:column;gap:5px;margin-top:8px;max-width:215px}
+.level{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px}
+.level>span:first-child{font-size:10.5px;font-weight:600;color:var(--amber);white-space:nowrap}
+.lbar{display:block;height:4px;border-radius:4px;background:#ece4d8;overflow:hidden}
+.lbar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#dcab59,#bd9452)}
+.br{text-align:right;display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-start;padding-top:1px;min-width:64px}
+.br b{font:700 23px/1 var(--sans);letter-spacing:-.03em}
+.br .unit{font-size:10.5px;color:var(--muted);font-weight:500;margin-top:1px}
+.br em{font-style:normal;font-size:10px;font-weight:600;color:var(--ok);background:#eef1e7;border-radius:999px;padding:2px 7px;margin-top:6px;white-space:nowrap}
+.br em.none{color:var(--muted);background:#f1ebe2}
+.empty{padding:26px 16px;text-align:center;color:var(--muted);font-size:13px;background:var(--paper);border:1px dashed #d6c9b8;border-radius:16px}
+.hint{font-size:12px;color:var(--muted);line-height:1.5;background:#f1e9de;border-radius:14px;padding:11px 13px;margin:14px 0 0}
+.hint b{color:var(--ink)}
+
+/* ---------- Formulaire (frame 01) ---------- */
+.phone--form{background:var(--bg)}
+.sheet-head{padding:8px 16px 10px;border-bottom:1px solid var(--line);background:#f6f2e9f2}
+.grab{width:42px;height:4px;border-radius:4px;background:#d6cbbd;margin:0 auto 9px}
+.sh-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.sh-row h2{margin:0;font:700 20px/1.15 var(--sans);letter-spacing:-.025em}
+.sh-row p{margin:3px 0 0;font-size:11.5px;color:var(--muted);line-height:1.4}
+.sh-row .round{width:34px;height:34px;font-size:20px;color:var(--muted)}
+.form-scroll{flex:1;overflow-y:auto;padding:12px 16px 16px;display:grid;gap:11px;scrollbar-width:none;align-content:start}
+.form-scroll::-webkit-scrollbar{display:none}
+.fld{display:grid;gap:4px;min-width:0}
+.fld>span,.box-lbl{font-size:10px;letter-spacing:.09em;text-transform:uppercase;font-weight:700;color:var(--muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.form-scroll .field{padding:9px 11px;font-size:13px;border-radius:11px}
+.stock-box{border:1px solid var(--line);border-radius:14px;background:var(--paper);padding:11px 13px;display:grid;gap:8px}
+.stock-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;font-weight:600}
+.qty{display:flex;align-items:center;gap:10px}
+.qty button{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:16px;line-height:1;padding:0}
+.qty b{min-width:16px;text-align:center}
+.gift-card{border:1px solid var(--line);border-radius:16px;background:var(--paper);padding:12px 13px;display:grid;gap:11px;transition:border-color .2s,background .2s}
+.gift-card[data-on="true"]{border-color:#d8b5be;background:#fdf8f3}
+.gift-row{display:flex;align-items:center;gap:11px}
+.gift-ico{width:38px;height:38px;border-radius:12px;background:#f5e6e9;color:var(--wine);display:grid;place-items:center;flex:none}
+.gift-ico .ico{width:19px;height:19px}
+.gift-card[data-on="false"] .gift-ico{background:#f1e9de;color:var(--muted)}
+.gift-txt{flex:1;min-width:0}
+.gift-txt strong{display:block;font-size:14px;letter-spacing:-.01em}
+.gift-txt small{display:block;margin-top:1px;font-size:11px;color:var(--muted);line-height:1.35}
+.toggle{position:relative;width:50px;height:30px;border-radius:999px;border:0;background:#d6cbbd;padding:0;flex:none;transition:background .2s}
+.toggle i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:transform .2s}
+.toggle[aria-checked="true"]{background:var(--wine)}
+.toggle[aria-checked="true"] i{transform:translateX(20px)}
+.gift-extra{display:grid;gap:5px;padding-top:10px;border-top:1px dashed var(--line)}
+.gift-extra[hidden]{display:none}
+.gift-preview{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--wine);margin:0}
+.gift-preview .ico{width:12px;height:12px}
+.form-foot{display:flex;gap:8px;padding:10px 16px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#f6f2e9f8;backdrop-filter:blur(10px)}
+.btn{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--paper);font-weight:700;font-size:13.5px;color:var(--ink);padding:0 14px}
+.btn.primary{flex:1.4;border-color:var(--wine);background:var(--wine);color:#fff;box-shadow:0 6px 16px #6e23372e}
+.btn:active{transform:scale(.99)}
+
+/* ---------- Fiche (frame 03) ---------- */
+.fhero{margin-top:4px;border-radius:22px;padding:17px 17px 16px;color:#fff;position:relative;overflow:hidden;background:radial-gradient(120% 90% at 100% 0%,#a55845 0%,transparent 62%),linear-gradient(150deg,#3a1722,#1d0d13);box-shadow:0 14px 30px #4a1d2b3a}
+.fhero-t{display:grid;grid-template-columns:1fr 62px;gap:10px;align-items:center}
+.fhero h1{font:700 23px/1.12 var(--sans);letter-spacing:-.03em;margin:6px 0 5px}
+.fhero p{margin:0;color:#ead5c9;font-size:12.5px}
+.fhero .titlewrap{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:6px 0 3px}
+.fhero .titlewrap h1{margin:0}
+.fhero .pills{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.fhero .pills span{font-size:10.5px;font-weight:600;background:#ffffff1c;border:1px solid #ffffff2b;border-radius:999px;padding:3px 9px;color:#fff}
+.fbottle{display:grid;place-items:center}
+.fbottle svg{display:block;height:auto;filter:drop-shadow(0 8px 12px #0006)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 0}
+.stat{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.stat span{display:block;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.stat strong{font:700 19px/1.25 var(--sans);letter-spacing:-.02em}
+.stat small{font:500 11px var(--sans);color:var(--muted);margin-left:3px}
+.levelcard{margin-top:10px;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:13px 14px}
+.lc-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.lc-top strong{font-size:13.5px;letter-spacing:-.01em}
+.lc-top b{font:700 14px var(--sans);letter-spacing:-.02em;color:var(--amber)}
+.lgauge{height:7px;border-radius:7px;background:#ece4d8;overflow:hidden;margin:7px 0 6px}
+.lgauge i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,#dcab59,#bd9452)}
+.lc-lab{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted)}
+.acts{display:grid;gap:8px;margin-top:12px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.acts .btn{min-height:46px}
+.h{font-size:11px;letter-spacing:.12em;color:var(--muted);font-weight:700;margin:20px 0 8px;text-transform:uppercase;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.h button{border:0;background:none;color:var(--wine);font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;padding:0}
+.gift-note{display:flex;align-items:center;gap:11px;padding:12px 13px;border:1px solid #e6cfd4;border-radius:16px;background:#fbf3f2}
+.gift-note .gift-ico{background:#f5e2e6;color:var(--wine);width:36px;height:36px;border-radius:11px}
+.gift-note .gift-ico .ico{width:18px;height:18px}
+.gift-note strong{display:block;font-size:13.5px;letter-spacing:-.01em}
+.gift-note small{display:block;color:var(--wine);font-size:11.5px;font-weight:600;margin-top:1px}
+.gift-note .gift-badge{margin-left:auto}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fact{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-width:0}
+.fact span{display:block;font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:2px}
+.fact strong{display:block;font-size:13px;font-weight:650;letter-spacing:-.01em;line-height:1.35}
+.avg{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:13px 15px;margin-bottom:9px}
+.avg .big{font:700 36px/1 var(--sans);letter-spacing:-.04em;color:var(--wine);white-space:nowrap}
+.avg .big small{font:500 13px var(--sans);color:var(--muted);letter-spacing:0}
+.avg p{margin:0 0 2px;font-size:12.5px;color:var(--ink);font-weight:600}
+.avg .asub{font-size:11px;color:var(--muted)}
+.tast{background:var(--paper);border:1px solid var(--line);border-radius:15px;padding:11px 13px;margin-bottom:8px}
+.tast .th{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.tast .th span{font-size:11.5px;color:var(--muted);font-weight:500}
+.tast .th b{font:700 13.5px var(--sans);color:var(--wine);letter-spacing:-.01em;white-space:nowrap}
+.tast p{margin:5px 0 7px;font-size:13px;line-height:1.45}
+.tast em{font-style:normal;font-size:10.5px;font-weight:600;color:#71614f;background:#f1e8dd;border-radius:999px;padding:2px 8px}
+
+/* tabbar, toast */
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:70px;background:#fffdf8f2;backdrop-filter:blur(12px);border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr 1fr;z-index:40;padding-bottom:6px}
+.tabbar button{border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;color:var(--muted);font-weight:600}
+.tabbar .ti{font-size:21px;line-height:1;font-style:normal}
+.tabbar button.on{color:var(--wine)}
+.tabbar button.cta .ti{width:46px;height:46px;border-radius:50%;background:var(--wine);color:#fff;display:grid;place-items:center;margin-top:-22px;box-shadow:0 6px 16px #6e237755;font-size:20px;border:4px solid var(--bg)}
+.toast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%) translateY(14px);background:var(--ink);color:#fff;padding:10px 15px;border-radius:12px;font-size:12px;line-height:1.4;opacity:0;pointer-events:none;transition:.25s;z-index:80;width:max-content;max-width:calc(100% - 32px);text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%)}
+
+@media(max-width:900px){.demo{display:none}.brief{margin-top:26px}}
+@media(max-width:480px){
+  .frame{width:100%}
+  .phone{width:100%;height:100dvh;min-height:740px;border-radius:0}
+  .deck{padding:0 0 20px;gap:26px}
+  .cap{padding:0 16px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="gift" viewBox="0 0 24 24">
+    <rect x="3.5" y="9" width="17" height="11.5" rx="1.8"/>
+    <path d="M12 9v11.5M2.8 12.6h18.4"/>
+    <path d="M12 9C10.7 6.3 7.4 4.8 6.3 6.7 5.2 8.6 8.5 9 12 9Z"/>
+    <path d="M12 9c1.3-2.7 4.6-4.2 5.7-2.3 1.1 1.9-2.2 2.3-5.7 2.3Z"/>
+  </symbol>
+</svg>
+<div class="demo">MAQUETTE · AUCUN CODE · DONNÉES FICTIVES</div>
+
+<header class="brief">
+  <p class="kicker">VINORA · SPIRITUEUX · PISTE CADEAU</p>
+  <h1>Un cadeau se repère, se compte et se filtre.</h1>
+  <p>Dans le formulaire d’ajout (et de modification), un <b>interrupteur « C’est un cadeau »</b> marque le spiritueux. Quand il est actif, un champ facultatif <b>« Offert par / occasion »</b> apparaît. Le bar affiche alors le nombre de cadeaux dans son résumé, la liste et la fiche portent un <b>repère Cadeau</b>, et une puce <b>Cadeaux</b> permet de filtrer la collection.</p>
+  <p class="how">Tout est cliquable : activez l’interrupteur dans le formulaire, filtrez « Cadeaux » dans le bar, puis parcourez la fiche.</p>
+  <div class="brief-tags">
+    <span>01 · Switch Cadeau dans le formulaire</span>
+    <span>02 · x cadeaux dans le bar + filtre</span>
+    <span>03 · Fiche : repère et origine du cadeau</span>
+    <span>À trancher : le compteur compte les références cadeaux</span>
+  </div>
+</header>
+
+<div class="deck">
+  <!-- 01 · FORMULAIRE -->
+  <section class="frame">
+    <p class="cap">01 · Ajouter un spiritueux — switch Cadeau</p>
+    <div class="phone phone--form">
+      <div class="sheet-head">
+        <div class="grab"></div>
+        <div class="sh-row">
+          <div>
+            <h2>Ajouter un spiritueux</h2>
+            <p>Tu pourras compléter la fiche et ajouter du stock ensuite.</p>
+          </div>
+          <button type="button" class="round" onclick="toast(1,'Fermerait le formulaire')" aria-label="Fermer">×</button>
+        </div>
+      </div>
+      <div class="form-scroll">
+        <label class="fld"><span>Nom du spiritueux</span><input class="field" value="Clément VSOP"></label>
+        <div class="two">
+          <label class="fld"><span>Famille</span>
+            <select class="field">
+              <option>Rhum</option><option>Whisky</option><option>Cognac</option><option>Gin</option><option>Liqueur</option><option>Autre</option>
+            </select>
+          </label>
+          <label class="fld"><span>Type</span><input class="field" value="Rhum agricole vieux"></label>
+        </div>
+        <div class="two">
+          <label class="fld"><span>Distillerie / maison</span><input class="field" value="Habitation Clément"></label>
+          <label class="fld"><span>Région / origine</span><input class="field" value="Martinique"></label>
+        </div>
+        <div class="two">
+          <label class="fld"><span>Âge</span><input class="field" value="4 ans"></label>
+          <label class="fld"><span>Degré alcoolique (% vol)</span><input class="field" value="44"></label>
+        </div>
+        <div class="two">
+          <label class="fld"><span>Contenance (cl)</span><input class="field" value="70"></label>
+          <label class="fld"><span>Année d’embouteillage</span><input class="field" value="2021"></label>
+        </div>
+        <div class="stock-box">
+          <span class="box-lbl">Premier stock</span>
+          <div class="stock-row">
+            <span>Bouteilles scellées</span>
+            <div class="qty">
+              <button type="button" aria-label="Moins" onclick="toast(1,'Quantité diminuée')">−</button>
+              <b>1</b>
+              <button type="button" aria-label="Plus" onclick="toast(1,'Quantité augmentée')">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="gift-card" id="giftCard" data-on="false">
+          <div class="gift-row">
+            <span class="gift-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><use href="#gift"/></svg></span>
+            <div class="gift-txt">
+              <strong id="giftLabel">C’est un cadeau</strong>
+              <small id="giftHelp">Ce spiritueux sera compté dans les cadeaux de votre bar.</small>
+            </div>
+            <button type="button" class="toggle" id="giftToggle" role="switch" aria-checked="false" aria-labelledby="giftLabel" aria-describedby="giftHelp" onclick="toggleGift()"><i></i></button>
+          </div>
+          <div class="gift-extra" id="giftExtra" hidden>
+            <label class="fld"><span>Offert par / occasion (facultatif)</span><input class="field" id="giftFrom" placeholder="Ex. Camille · anniversaire"></label>
+            <p class="gift-preview"><svg class="ico" viewBox="0 0 24 24"><use href="#gift"/></svg>Repère « Cadeau » ajouté dans le bar et sur la fiche.</p>
+          </div>
+        </div>
+        <p class="hint" style="margin:0"><b>Le compteur du bar</b> additionne les références marquées comme cadeaux (pas les bouteilles).</p>
+      </div>
+      <div class="form-foot">
+        <button type="button" class="btn" onclick="toast(1,'Fermerait le formulaire')">Annuler</button>
+        <button type="button" class="btn primary" onclick="submitGiftForm()">Ajouter</button>
+      </div>
+      <div class="toast" id="toast1" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- 02 · BAR -->
+  <section class="frame">
+    <p class="cap">02 · Mes spiritueux — x cadeaux &amp; filtre</p>
+    <div class="phone">
+      <div class="scroll">
+        <div class="bar">
+          <button type="button" class="round" onclick="toast(2,'Retour à Ma cave · Vins')" aria-label="Retour à Ma cave">‹</button>
+          <b>Mes spiritueux</b><span class="sp"></span>
+          <button type="button" class="round plus" onclick="toast(2,'Ouvrirait l’ajout avec le switch Cadeau')" aria-label="Ajouter un spiritueux">＋</button>
+        </div>
+        <div class="switch" role="tablist" aria-label="Type de cave">
+          <button type="button" role="tab" aria-selected="false" onclick="toast(2,'Afficherait Ma cave · Vins')">Vins</button>
+          <button type="button" role="tab" aria-selected="true" class="on" onclick="toast(2,'Vous êtes sur Spiritueux')">Spiritueux</button>
+        </div>
+        <section class="hero" id="hero2" aria-label="Résumé du bar à spiritueux"></section>
+        <div class="tools">
+          <input class="field" type="search" placeholder="Rechercher un spiritueux, une distillerie…" aria-label="Rechercher un spiritueux">
+        </div>
+        <div class="chips" id="chips2" role="group" aria-label="Filtrer"></div>
+        <div class="list" id="list2"></div>
+        <p class="hint"><b>2 cadeaux dans le bar</b> : les spiritueux marqués « Cadeau » portent un repère dans la liste et peuvent être filtrés avec la puce Cadeaux.</p>
+      </div>
+      <nav class="tabbar" aria-label="Navigation principale">
+        <button type="button" onclick="toast(2,'Irait à l’accueil')"><span class="ti">⌂</span>Accueil</button>
+        <button type="button" class="cta" onclick="toast(2,'Ouvrirait le scanner')"><span class="ti">◎</span>Scanner</button>
+        <button type="button" class="on" onclick="toast(2,'Resterait dans Ma cave')"><span class="ti">▥</span>Ma cave</button>
+      </nav>
+      <div class="toast" id="toast2" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- 03 · FICHE -->
+  <section class="frame">
+    <p class="cap">03 · Fiche — le cadeau est rappelé</p>
+    <div class="phone">
+      <div class="scroll">
+        <div class="bar">
+          <button type="button" class="round" onclick="toast(3,'Retour à Mes spiritueux')" aria-label="Retour">‹</button>
+          <b>Fiche spiritueux</b><span class="sp"></span>
+          <button type="button" class="round" onclick="toast(3,'Modifier, déplacer, retirer…')" aria-label="Plus d’actions">⋯</button>
+        </div>
+
+        <section class="fhero">
+          <div class="fhero-t">
+            <div>
+              <p class="eyebrow">RHUM · RHUM AGRICOLE VIEUX</p>
+              <div class="titlewrap">
+                <h1>Clément VSOP</h1>
+                <span class="gift-badge on-dark"><svg class="ico" viewBox="0 0 24 24"><use href="#gift"/></svg>Cadeau</span>
+              </div>
+              <p>Habitation Clément · Martinique</p>
+              <div class="pills"><span>4 ans</span><span>44 % vol</span><span>70 cl</span></div>
+            </div>
+            <div class="fbottle">
+              <svg viewBox="0 0 60 132" width="62" height="136" aria-hidden="true">
+                <defs><clipPath id="bottleRhum"><path d="M25 2h10v7c0 2 .8 10 .8 18v7c0 5 12.2 7 12.2 18v66a6 6 0 0 1-6 6H18a6 6 0 0 1-6-6V52c0-11 12.2-13 12.2-18v-7c0-8 .8-16 .8-18z"/></clipPath></defs>
+                <path d="M25 2h10v7c0 2 .8 10 .8 18v7c0 5 12.2 7 12.2 18v66a6 6 0 0 1-6 6H18a6 6 0 0 1-6-6V52c0-11 12.2-13 12.2-18v-7c0-8 .8-16 .8-18z" fill="#ffffff12"/>
+                <g clip-path="url(#bottleRhum)"><rect x="8" y="76" width="44" height="48" fill="#dd9c42"/><rect x="8" y="76" width="44" height="3" fill="#f2c477" opacity=".7"/></g>
+                <rect x="16" y="66" width="28" height="34" rx="3" fill="#fffdf8" opacity=".95"/>
+                <rect x="20" y="72" width="20" height="2.6" rx="1.3" fill="#6E2337"/>
+                <rect x="22.5" y="78" width="15" height="2" rx="1" fill="#b9aa97"/>
+                <rect x="24.5" y="83" width="11" height="2" rx="1" fill="#d3c7b8"/>
+                <path d="M25 2h10v7c0 2 .8 10 .8 18v7c0 5 12.2 7 12.2 18v66a6 6 0 0 1-6 6H18a6 6 0 0 1-6-6V52c0-11 12.2-13 12.2-18v-7c0-8 .8-16 .8-18z" fill="none" stroke="#ffffff" stroke-opacity=".38" stroke-width="1.2"/>
+                <rect x="12" y="56" width="2.6" height="58" rx="1.3" fill="#fff" opacity=".14"/>
+                <rect x="23.5" y="0" width="13" height="10" rx="2.5" fill="#d8c48c"/>
+              </svg>
+            </div>
+          </div>
+        </section>
+
+        <div class="stats">
+          <div class="stat"><span>Scellées</span><strong>1<small>bt.</small></strong></div>
+          <div class="stat"><span>Entamées</span><strong>1<small>bt.</small></strong></div>
+          <div class="stat"><span>Total</span><strong>2<small>bt.</small></strong></div>
+        </div>
+
+        <section class="levelcard">
+          <div class="lc-top"><strong>Bouteille entamée</strong><b>70 %</b></div>
+          <div class="lgauge"><i style="width:70%"></i></div>
+          <div class="lc-lab"><span>Bar · Casier bas</span><span>≈ 49 cl restants</span></div>
+        </section>
+
+        <div class="acts">
+          <button type="button" class="btn primary" onclick="toast(3,'Ouvrirait la feuille de dégustation')">Déguster</button>
+          <div class="row2">
+            <button type="button" class="btn" onclick="toast(3,'Ouvrirait une bouteille scellée à 100 %')">Ouvrir une scellée</button>
+            <button type="button" class="btn" onclick="toast(3,'Ajouterait du stock scellé')">+ Stock</button>
+          </div>
+        </div>
+
+        <p class="h">Cadeau</p>
+        <section class="gift-note" aria-label="Origine du cadeau">
+          <span class="gift-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><use href="#gift"/></svg></span>
+          <div>
+            <small>Offert par Camille</small>
+            <strong>Anniversaire</strong>
+          </div>
+          <span class="gift-badge"><svg class="ico" viewBox="0 0 24 24"><use href="#gift"/></svg>Cadeau</span>
+        </section>
+
+        <p class="h">La fiche <button type="button" onclick="toast(3,'Le switch Cadeau reste modifiable dans le formulaire')">Modifier</button></p>
+        <div class="facts">
+          <div class="fact"><span>Distillerie</span><strong>Habitation Clément</strong></div>
+          <div class="fact"><span>Région</span><strong>Martinique</strong></div>
+          <div class="fact"><span>Fût</span><strong>Chêne américain</strong></div>
+          <div class="fact"><span>Embouteillage</span><strong>2021</strong></div>
+          <div class="fact"><span>Emplacement</span><strong>Bar · Casier bas</strong></div>
+          <div class="fact"><span>Ajouté le</span><strong>12 mars 2025</strong></div>
+          <div class="fact"><span>Prix unitaire</span><strong>42,00 €</strong></div>
+          <div class="fact"><span>Contenance</span><strong>70 cl</strong></div>
+        </div>
+
+        <p class="h">Dégustations <span style="text-transform:none;letter-spacing:0;font-weight:500">1 note</span></p>
+        <div class="avg">
+          <div class="big">8,4<small> /10</small></div>
+          <div><p>Moyenne sur 1 dégustation</p><span class="asub">Dernière : 2 oct. 2026</span></div>
+        </div>
+        <article class="tast">
+          <div class="th"><span>2 oct. 2026 · bouteille ouverte</span><b>8,4/10</b></div>
+          <p>Canne fraîche et épices douces. Un rhum agricole très gourmand.</p>
+          <em>Digestif</em>
+        </article>
+
+        <p class="hint">Le cadeau est un attribut de la référence : il reste visible même quand la bouteille est épuisée, et se retire en décochant le switch dans « Modifier ».</p>
+      </div>
+      <nav class="tabbar" aria-label="Navigation principale">
+        <button type="button" onclick="toast(3,'Irait à l’accueil')"><span class="ti">⌂</span>Accueil</button>
+        <button type="button" class="cta" onclick="toast(3,'Ouvrirait le scanner')"><span class="ti">◎</span>Scanner</button>
+        <button type="button" class="on" onclick="toast(3,'Resterait dans Ma cave')"><span class="ti">▥</span>Ma cave</button>
+      </nav>
+      <div class="toast" id="toast3" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+const SPIRITS = [
+  { id:'lagavulin', cat:'whisky', catLabel:'Whisky', color:'#c39a4f', type:'Single malt', name:'Lagavulin 16 ans', producer:'Distillerie Lagavulin', region:'Islay, Écosse', age:'16 ans', abv:43, vol:70, sealed:2, open:[45], gift:false },
+  { id:'clement', cat:'rhum', catLabel:'Rhum', color:'#c2713f', type:'Rhum agricole vieux', name:'Clément VSOP', producer:'Habitation Clément', region:'Martinique', age:'4 ans', abv:44, vol:70, sealed:1, open:[70], gift:true, from:'Camille', occasion:'Anniversaire' },
+  { id:'hennessy', cat:'cognac', catLabel:'Cognac', color:'#a8402f', type:'Cognac', name:'Hennessy VSOP', producer:'Maison Hennessy', region:'Cognac, France', age:'VSOP', abv:40, vol:70, sealed:2, open:[], gift:false },
+  { id:'citadelle', cat:'gin', catLabel:'Gin', color:'#667653', type:'Gin français', name:'Citadelle Gin', producer:'Maison Ferrand', region:'Charente, France', age:'', abv:44, vol:70, sealed:1, open:[30], gift:false },
+  { id:'chartreuse', cat:'liqueur', catLabel:'Liqueur', color:'#9a8574', type:'Liqueur', name:'Chartreuse Verte', producer:'Pères Chartreux', region:'Voiron, France', age:'', abv:55, vol:70, sealed:1, open:[], gift:true, from:'Papy', occasion:'Noël 2024' }
+];
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const giftIcon = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#gift"/></svg>';
+
+/* ---------- Frame 02 : bar + filtre cadeaux ---------- */
+let activeFilter = 'all';
+
+function totals() {
+  let bottles = 0, sealed = 0, open = 0, gifts = 0, value = 0;
+  SPIRITS.forEach((s) => {
+    const total = s.sealed + s.open.length;
+    bottles += total; sealed += s.sealed; open += s.open.length;
+    value += total * (s.id === 'lagavulin' ? 8900 : s.id === 'clement' ? 4200 : s.id === 'hennessy' ? 5500 : s.id === 'citadelle' ? 3200 : 5800);
+    if (s.gift) gifts += 1;
+  });
+  return { bottles, sealed, open, gifts, refs: SPIRITS.length, value };
+}
+
+function renderHero2() {
+  const t = totals();
+  const pctSealed = t.bottles ? Math.round(t.sealed / t.bottles * 100) : 0;
+  document.getElementById('hero2').innerHTML = `
+    <p class="eyebrow">Votre bar · ${t.refs} références</p>
+    <div class="hero-top">
+      <p class="big">${t.bottles}<small>bouteilles</small></p>
+      <div class="val"><span>Valeur d’achat</span><strong>${Math.round(t.value / 100).toLocaleString('fr-FR')} €</strong></div>
+    </div>
+    <div class="split"><i style="width:${pctSealed}%;background:#f3e2d6"></i><i style="width:${100 - pctSealed}%;background:#e6b45c"></i></div>
+    <div class="legend">
+      <span><i style="background:#f3e2d6"></i><b>${t.sealed}</b> scellées</span>
+      <span><i style="background:#e6b45c"></i><b>${t.open}</b> entamées</span>
+      <span class="gift-leg">${giftIcon}<b>${t.gifts}</b> cadeaux</span>
+    </div>`;
+}
+
+function renderChips2() {
+  const giftCount = SPIRITS.filter((s) => s.gift).length;
+  const families = [...new Set(SPIRITS.map((s) => s.cat))];
+  const items = [
+    `<button type="button" class="chip" aria-pressed="${activeFilter === 'all'}" onclick="setFilter('all')">Tous<b>${SPIRITS.length}</b></button>`,
+    `<button type="button" class="chip chip--gift" aria-pressed="${activeFilter === 'gifts'}" onclick="setFilter('gifts')">${giftIcon}Cadeaux<b>${giftCount}</b></button>`,
+    ...families.map((cat) => {
+      const item = SPIRITS.find((s) => s.cat === cat);
+      const count = SPIRITS.filter((s) => s.cat === cat).length;
+      return `<button type="button" class="chip" aria-pressed="${activeFilter === cat}" onclick="setFilter('${cat}')"><i style="width:7px;height:7px;border-radius:50%;background:${item.color};display:inline-block"></i>${esc(item.catLabel)}<b>${count}</b></button>`;
+    }),
+  ];
+  document.getElementById('chips2').innerHTML = items.join('');
+}
+
+function rowHTML2(s) {
+  const total = s.sealed + s.open.length;
+  const fam = s.type.toLowerCase().includes(s.catLabel.toLowerCase()) ? s.type : `${s.catLabel} · ${s.type}`;
+  const meta = [s.age, `${s.abv} %`, `${s.vol} cl`].filter(Boolean).map((x) => `<i>${esc(x)}</i>`).join('');
+  const levels = s.open.map((pct) => `<span class="level"><span>Entamée · <b>${pct} %</b></span><span class="lbar"><i style="width:${pct}%"></i></span></span>`).join('');
+  const safeName = s.name.replace(/'/g, '’');
+  return `<button type="button" class="bottle" style="--c:${s.color}" onclick="toast(2,'Ouvrirait la fiche « ${safeName} »')">
+    <span class="strip"></span>
+    <span>
+      <span class="fam"><i></i>${esc(fam)}</span>
+      <span class="titleline">
+        <strong class="name">${esc(s.name)}</strong>
+        ${s.gift ? `<span class="gift-badge">${giftIcon}Cadeau</span>` : ''}
+      </span>
+      <span class="sub">${esc(s.producer)} · ${esc(s.region)}</span>
+      ${s.gift ? `<span class="gift-from">${giftIcon}Offert par ${esc(s.from)} · ${esc(s.occasion)}</span>` : ''}
+      <span class="meta">${meta}</span>
+      ${levels ? `<span class="levels">${levels}</span>` : ''}
+    </span>
+    <span class="br">
+      <b>${total}</b><span class="unit">bt.</span>
+      <em class="${s.sealed ? '' : 'none'}">${s.sealed} scellée${s.sealed > 1 ? 's' : ''}</em>
+    </span>
+  </button>`;
+}
+
+function renderList2() {
+  let list = SPIRITS;
+  if (activeFilter === 'gifts') list = SPIRITS.filter((s) => s.gift);
+  else if (activeFilter !== 'all') list = SPIRITS.filter((s) => s.cat === activeFilter);
+  document.getElementById('list2').innerHTML = list.length
+    ? list.map(rowHTML2).join('')
+    : '<div class="empty">Aucun spiritueux ne correspond à ces critères.</div>';
+}
+
+function setFilter(filter) {
+  activeFilter = filter;
+  renderChips2();
+  renderList2();
+}
+
+/* ---------- Frame 01 : switch Cadeau ---------- */
+let giftOn = false;
+
+function toggleGift() {
+  giftOn = !giftOn;
+  const card = document.getElementById('giftCard');
+  const toggle = document.getElementById('giftToggle');
+  const extra = document.getElementById('giftExtra');
+  card.dataset.on = String(giftOn);
+  toggle.setAttribute('aria-checked', String(giftOn));
+  extra.hidden = !giftOn;
+  document.getElementById('giftHelp').textContent = giftOn
+    ? 'Compté dans les cadeaux du bar et repéré sur la fiche.'
+    : 'Ce spiritueux sera compté dans les cadeaux de votre bar.';
+  if (giftOn) {
+    setTimeout(() => document.getElementById('giftFrom')?.focus(), 30);
+  }
+}
+
+function submitGiftForm() {
+  if (giftOn) {
+    const from = (document.getElementById('giftFrom')?.value || '').trim();
+    toast(1, from ? `Ajouterait « Clément VSOP » comme cadeau · ${from}` : 'Ajouterait « Clément VSOP » comme cadeau');
+  } else {
+    toast(1, 'Ajouterait « Clément VSOP » dans le bar');
+  }
+}
+
+/* ---------- Toasts ---------- */
+const timers = {};
+function toast(which, message) {
+  const el = document.getElementById('toast' + which);
+  if (!el) return;
+  el.textContent = message;
+  el.classList.add('show');
+  clearTimeout(timers[which]);
+  timers[which] = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+renderHero2();
+renderChips2();
+renderList2();
+</script>
+</body></html>

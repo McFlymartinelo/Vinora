@@ -1,0 +1,791 @@
+/* ===== Spiritueux : bascule, page « Mes spiritueux », fiche et dégustation ===== */
+
+.vinora-collection-switch {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: var(--aura-r-md);
+  background: var(--aura-surface-2);
+}
+
+.vinora-collection-switch button {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 var(--aura-space-3);
+  border: 0;
+  border-radius: var(--aura-r-sm);
+  background: transparent;
+  color: var(--aura-ink-2);
+  font: 600 var(--aura-text-sm) var(--aura-font-sans);
+  cursor: pointer;
+}
+
+.vinora-collection-switch button.is-active {
+  background: var(--aura-surface);
+  color: var(--aura-accent-strong);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.14);
+}
+
+.vinora-spirits {
+  --spirit-whisky: var(--aura-warn);
+  --spirit-rhum: color-mix(in srgb, var(--aura-warn) 58%, var(--aura-danger));
+  --spirit-cognac: var(--aura-accent-solid);
+  --spirit-gin: var(--aura-success);
+  --spirit-liqueur: var(--aura-ink-2);
+  --spirit-other: var(--aura-ink-3);
+}
+
+.vinora-spirits [data-category="whisky"] { --c: var(--spirit-whisky); }
+.vinora-spirits [data-category="rhum"] { --c: var(--spirit-rhum); }
+.vinora-spirits [data-category="cognac"] { --c: var(--spirit-cognac); }
+.vinora-spirits [data-category="gin"] { --c: var(--spirit-gin); }
+.vinora-spirits [data-category="liqueur"] { --c: var(--spirit-liqueur); }
+.vinora-spirits [data-category="other"] { --c: var(--spirit-other); }
+
+/* ---------- Héro du bar ---------- */
+.aura-card.vinora-spirits-hero {
+  display: grid;
+  gap: var(--aura-space-2);
+  border: 0;
+  background:
+    radial-gradient(
+      120% 90% at 100% 0%,
+      color-mix(in oklab, var(--aura-accent-solid) 55%, oklch(40% 0.08 10)) 0%,
+      transparent 62%
+    ),
+    linear-gradient(150deg, oklch(28% 0.07 10), oklch(16% 0.03 10));
+  color: oklch(98% 0.005 90);
+}
+
+.vinora-spirits-hero p { margin: 0; }
+
+.vinora-spirits-hero__top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--aura-space-3);
+}
+
+.vinora-spirits-hero__top .aura-hero__value { margin: 0; }
+
+.vinora-spirits-hero__top .aura-hero__value small {
+  margin-left: 6px;
+  font: 450 var(--aura-text-sm) var(--aura-font-sans);
+  letter-spacing: 0;
+  opacity: 0.78;
+}
+
+.vinora-spirits-hero__value {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  text-align: right;
+}
+
+.vinora-spirits-hero__value span {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+
+.vinora-spirits-hero__value strong {
+  font-family: var(--aura-font-display);
+  font-size: 18px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+}
+
+.vinora-spirits-hero__split {
+  display: flex;
+  height: 8px;
+  margin-top: var(--aura-space-2);
+  overflow: hidden;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.16);
+}
+
+.vinora-spirits-hero__split i { display: block; height: 100%; }
+.vinora-spirits-hero__split i[data-kind="sealed"] { background: rgb(255 241 228 / 0.78); }
+.vinora-spirits-hero__split i[data-kind="open"] { background: oklch(80% 0.12 82); }
+
+.vinora-spirits-hero__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aura-space-2) var(--aura-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--aura-text-xs);
+  opacity: 0.95;
+}
+
+.vinora-spirits-hero__legend li { display: flex; align-items: center; gap: 6px; }
+.vinora-spirits-hero__legend i { width: 8px; height: 8px; border-radius: 50%; }
+.vinora-spirits-hero__legend li[data-kind="sealed"] i { background: rgb(255 241 228 / 0.78); }
+.vinora-spirits-hero__legend li[data-kind="open"] i { background: oklch(80% 0.12 82); }
+.vinora-spirits-hero__legend strong { font-weight: 700; }
+
+/* ---------- Liste des spiritueux ---------- */
+.vinora-spirit-list { display: grid; gap: var(--aura-space-2); }
+
+.vinora-spirit-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-r-md);
+  background: var(--aura-surface);
+}
+
+.vinora-spirit-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--c);
+}
+
+.vinora-spirit-card__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--aura-space-3);
+  width: 100%;
+  padding: var(--aura-space-3) var(--aura-space-3) var(--aura-space-3) calc(var(--aura-space-4) + 3px);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vinora-spirit-card__body { display: grid; gap: 2px; min-width: 0; }
+
+.vinora-spirit-card__family {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--aura-ink-3);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.vinora-spirit-card__family i { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--c); }
+.vinora-spirit-card__body .aura-h3 { margin: 0; font-size: var(--aura-text-body); line-height: 1.3; }
+
+.vinora-spirit-card__meta {
+  overflow: hidden;
+  color: var(--aura-ink-3);
+  font-size: var(--aura-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vinora-spirit-card__pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+
+.vinora-spirit-card__pills span {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--aura-surface-2);
+  color: var(--aura-ink-2);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.vinora-spirit-card__levels { display: grid; gap: 5px; max-width: 230px; margin-top: 5px; }
+
+.vinora-spirit-card__level {
+  display: grid;
+  grid-template-columns: auto minmax(40px, 1fr);
+  align-items: center;
+  gap: 8px;
+  color: var(--aura-warn);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.vinora-spirit-card__level strong { font-weight: 700; }
+
+.vinora-spirit-card__level-bar {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--aura-surface-2);
+}
+
+.vinora-spirit-card__level-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, oklch(80% 0.12 82), var(--aura-warn));
+}
+
+.vinora-spirit-card__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 62px;
+  padding-top: 1px;
+}
+
+.vinora-spirit-card__side > strong {
+  font-family: var(--aura-font-display);
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.vinora-spirit-card__side > small { color: var(--aura-ink-3); font-size: 10.5px; }
+
+.vinora-spirit-card__side em {
+  margin-top: 6px;
+  padding: 2px 7px;
+  border-radius: var(--aura-r-full);
+  background: var(--aura-success-soft);
+  color: var(--aura-success);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.vinora-spirit-card__side em[data-empty] { background: var(--aura-surface-2); color: var(--aura-ink-3); }
+
+/* ---------- Bouteille SVG à niveau ---------- */
+.vinora-spirit-bottle { display: block; }
+.vinora-spirit-bottle--dark .vinora-spirit-bottle__body { fill: rgb(255 255 255 / 0.08); }
+.vinora-spirit-bottle--dark .vinora-spirit-bottle__outline { fill: none; stroke: rgb(255 255 255 / 0.4); stroke-width: 1.2; }
+.vinora-spirit-bottle--dark .vinora-spirit-bottle__highlight { fill: rgb(255 255 255 / 0.15); }
+.vinora-spirit-bottle--light .vinora-spirit-bottle__body { fill: var(--aura-surface-2); }
+.vinora-spirit-bottle--light .vinora-spirit-bottle__outline { fill: none; stroke: var(--aura-line-strong); stroke-width: 1.2; }
+.vinora-spirit-bottle--light .vinora-spirit-bottle__highlight { fill: rgb(255 255 255 / 0.55); }
+.vinora-spirit-bottle__liquid { fill: oklch(74% 0.13 76); }
+.vinora-spirit-bottle__surface { fill: oklch(84% 0.1 84); opacity: 0.75; }
+.vinora-spirit-bottle__label { fill: var(--aura-surface); stroke: var(--aura-line); stroke-width: 0.8; }
+.vinora-spirit-bottle--dark .vinora-spirit-bottle__label { opacity: 0.96; stroke: none; }
+.vinora-spirit-bottle__label-title { fill: var(--aura-accent-solid); }
+.vinora-spirit-bottle__label-line { fill: var(--aura-line-strong); opacity: 0.7; }
+.vinora-spirit-bottle__cap { fill: color-mix(in srgb, var(--aura-warn) 45%, var(--aura-surface)); }
+
+/* ---------- Fiche spiritueux ---------- */
+.vinora-spirit-detail { display: grid; gap: var(--aura-space-4); }
+
+.vinora-spirit-hero[data-category="whisky"] { --hero-tint: color-mix(in srgb, var(--aura-warn) 38%, oklch(28% 0.07 10)); }
+.vinora-spirit-hero[data-category="rhum"] { --hero-tint: color-mix(in srgb, var(--spirit-rhum) 40%, oklch(28% 0.07 10)); }
+.vinora-spirit-hero[data-category="cognac"] { --hero-tint: color-mix(in srgb, var(--aura-accent-solid) 58%, oklch(34% 0.08 10)); }
+.vinora-spirit-hero[data-category="gin"] { --hero-tint: color-mix(in srgb, var(--aura-success) 36%, oklch(28% 0.07 10)); }
+.vinora-spirit-hero[data-category="liqueur"] { --hero-tint: color-mix(in srgb, var(--aura-ink-2) 36%, oklch(28% 0.07 10)); }
+.vinora-spirit-hero[data-category="other"] { --hero-tint: color-mix(in srgb, var(--aura-ink-3) 36%, oklch(28% 0.07 10)); }
+
+.vinora-spirit-hero__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: var(--aura-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vinora-spirit-hero__pills li {
+  padding: 3px 9px;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: var(--aura-r-full);
+  background: rgb(255 255 255 / 0.1);
+  color: inherit;
+  font-size: var(--aura-text-xs);
+  font-weight: 600;
+}
+
+.vinora-spirit-hero__bottle {
+  width: 62px;
+  height: auto;
+  flex: none;
+  filter: drop-shadow(0 8px 12px rgb(0 0 0 / 0.35));
+}
+
+.aura-card.vinora-spirit-open {
+  display: grid;
+  gap: var(--aura-space-3);
+  padding: var(--aura-space-3) var(--aura-space-4);
+}
+
+.vinora-spirit-open--empty p { margin: 0; font-size: var(--aura-text-sm); }
+.vinora-spirit-open__row { display: grid; gap: 6px; }
+
+.vinora-spirit-open__row + .vinora-spirit-open__row {
+  padding-top: var(--aura-space-3);
+  border-top: 1px solid var(--aura-line);
+}
+
+.vinora-spirit-open__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--aura-space-3); }
+.vinora-spirit-open__head strong { font-size: var(--aura-text-sm); font-weight: 650; }
+.vinora-spirit-open__head b { color: var(--aura-warn); font-family: var(--aura-font-display); font-size: var(--aura-text-body); font-weight: 680; }
+
+.vinora-spirit-open__bar {
+  height: 7px;
+  overflow: hidden;
+  border-radius: var(--aura-r-full);
+  background: var(--aura-surface-2);
+}
+
+.vinora-spirit-open__bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, oklch(80% 0.12 82), var(--aura-warn));
+}
+
+.vinora-spirit-open__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--aura-space-2);
+  color: var(--aura-ink-3);
+  font-size: var(--aura-text-xs);
+}
+
+.vinora-spirit-actions { display: grid; gap: var(--aura-space-2); }
+.vinora-spirit-actions__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--aura-space-2); }
+.vinora-spirit-actions .aura-error-text { margin: 0; }
+
+.vinora-spirit-section { display: grid; gap: var(--aura-space-3); }
+.vinora-spirit-section > p { margin: 0; }
+
+.vinora-spirit-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--aura-space-3);
+}
+
+.vinora-spirit-section-head .vinora-fiche__lbl { margin: 0; }
+
+.vinora-spirit-link {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--aura-accent-strong);
+  font: 600 var(--aura-text-sm) var(--aura-font-sans);
+  cursor: pointer;
+}
+
+.vinora-spirit-count { color: var(--aura-ink-3); font-size: var(--aura-text-xs); }
+
+.vinora-spirit-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--aura-space-2);
+}
+
+.vinora-spirit-fact {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--aura-space-3);
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-r-md);
+  background: var(--aura-surface);
+}
+
+.vinora-spirit-fact span {
+  color: var(--aura-ink-3);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.vinora-spirit-fact strong {
+  font-size: var(--aura-text-sm);
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.vinora-spirit-moment {
+  justify-self: start;
+  padding: 2px 8px;
+  border-radius: var(--aura-r-full);
+  background: var(--aura-surface-2);
+  color: var(--aura-ink-2);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+/* ---------- Feuille de dégustation / stock ---------- */
+.vinora-spirit-source { display: grid; gap: var(--aura-space-2); }
+
+.vinora-spirit-segs {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: var(--aura-r-md);
+  background: var(--aura-surface-2);
+}
+
+.vinora-spirit-segs button {
+  flex: 1;
+  min-height: 42px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--aura-r-sm);
+  background: transparent;
+  color: var(--aura-ink-2);
+  font: 600 var(--aura-text-sm) var(--aura-font-sans);
+  cursor: pointer;
+}
+
+.vinora-spirit-segs button[aria-pressed="true"] {
+  background: var(--aura-surface);
+  color: var(--aura-accent-strong);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.14);
+}
+
+.vinora-spirit-segs button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.vinora-spirit-seg-hint {
+  margin: 0;
+  color: var(--aura-ink-3);
+  font-size: var(--aura-text-xs);
+  line-height: 1.45;
+}
+
+.vinora-spirit-levelbox {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: var(--aura-space-3);
+  align-items: center;
+  padding: var(--aura-space-3);
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-r-md);
+  background: var(--aura-surface);
+}
+
+.vinora-spirit-levelbox__bottle {
+  width: 46px;
+  height: auto;
+  margin-inline: auto;
+  filter: drop-shadow(0 3px 6px rgb(0 0 0 / 0.12));
+}
+
+.vinora-spirit-levelbox__main { display: grid; gap: 2px; min-width: 0; }
+
+.vinora-spirit-levelbox__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px var(--aura-space-2);
+  color: var(--aura-ink-2);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+.vinora-spirit-levelbox__label strong {
+  color: var(--aura-accent-strong);
+  font-family: var(--aura-font-display);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.vinora-spirit-range {
+  display: block;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--aura-accent-solid);
+  cursor: pointer;
+}
+
+.vinora-spirit-levelbox__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--aura-space-2);
+  color: var(--aura-ink-3);
+  font-size: 10.5px;
+}
+
+.vinora-spirit-levelbox__foot strong { color: var(--aura-ink); font-weight: 650; }
+
+.vinora-spirit-field { display: grid; gap: var(--aura-space-2); }
+
+.vinora-spirit-form__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--aura-space-2);
+  color: var(--aura-ink-2);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.vinora-spirit-form__head strong {
+  color: var(--aura-accent-strong);
+  font-family: var(--aura-font-display);
+  font-size: var(--aura-text-body);
+  font-weight: 680;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
+.vinora-spirit-rate {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--aura-space-2);
+}
+
+.vinora-spirit-rate button {
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-r-sm);
+  background: var(--aura-surface);
+  color: var(--aura-ink-2);
+  font: 650 var(--aura-text-sm) var(--aura-font-sans);
+  cursor: pointer;
+}
+
+.vinora-spirit-rate button[aria-pressed="true"] {
+  border-color: var(--aura-accent-solid);
+  background: var(--aura-accent-solid);
+  color: var(--aura-on-accent);
+}
+
+.vinora-spirit-moments { display: flex; flex-wrap: wrap; gap: var(--aura-space-2); }
+
+.vinora-spirit-moments button {
+  min-height: 40px;
+  padding: 0 13px;
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-r-full);
+  background: var(--aura-surface);
+  color: var(--aura-ink);
+  font: 600 var(--aura-text-sm) var(--aura-font-sans);
+  cursor: pointer;
+}
+
+.vinora-spirit-moments button[aria-pressed="true"] {
+  border-color: var(--aura-accent-solid);
+  background: var(--aura-accent-solid);
+  color: var(--aura-on-accent);
+}
+
+/* ---------- Cadeaux ---------- */
+.vinora-spirit-gift-glyph { width: 12px; height: 12px; flex: none; }
+
+.vinora-spirits-hero__legend li[data-kind="gift"] { gap: 5px; }
+.vinora-spirits-hero__legend li[data-kind="gift"] .vinora-spirit-gift-glyph { width: 12px; height: 12px; opacity: 0.95; }
+
+.vinora-cave-chips .vinora-spirit-chip--gift .vinora-spirit-gift-glyph { width: 13px; height: 13px; }
+
+.vinora-cave-chips .vinora-spirit-chip--gift[aria-pressed="false"] {
+  border-color: color-mix(in srgb, var(--aura-accent-solid) 22%, var(--aura-line));
+  background: color-mix(in srgb, var(--aura-accent-solid) 5%, var(--aura-surface));
+  color: var(--aura-accent-strong);
+}
+
+.vinora-cave-chips .vinora-spirit-chip--gift[aria-pressed="false"] em {
+  background: var(--aura-accent-soft);
+  color: var(--aura-accent-strong);
+}
+
+.vinora-spirit-card__titleline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 1px;
+}
+
+.vinora-spirit-card__titleline .aura-h3 { margin: 0; }
+
+.vinora-spirit-gift-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: var(--aura-r-full);
+  background: color-mix(in srgb, var(--aura-accent-solid) 13%, var(--aura-surface));
+  color: var(--aura-accent-strong);
+  font-size: 9.5px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.vinora-spirit-gift-badge .vinora-spirit-gift-glyph { width: 11px; height: 11px; }
+
+.vinora-spirit-gift-badge--on-dark {
+  border: 1px solid rgb(255 255 255 / 0.24);
+  background: rgb(255 255 255 / 0.14);
+  color: inherit;
+}
+
+.vinora-spirit-card__gift-from {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  color: var(--aura-accent-strong);
+  font-size: var(--aura-text-xs);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.vinora-spirit-card__gift-from .vinora-spirit-gift-glyph { width: 11px; height: 11px; }
+
+.vinora-spirit-hero__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.vinora-spirit-hero__title .vinora-fiche__name { margin: 0; }
+.vinora-spirit-hero__title .vinora-spirit-gift-badge { margin-top: 2px; }
+
+.vinora-spirit-gift-note {
+  display: flex;
+  align-items: center;
+  gap: var(--aura-space-3);
+  padding: var(--aura-space-3) var(--aura-space-4);
+  border: 1px solid color-mix(in srgb, var(--aura-accent-solid) 22%, var(--aura-line));
+  border-radius: var(--aura-r-md);
+  background: color-mix(in srgb, var(--aura-accent-solid) 6%, var(--aura-surface));
+}
+
+.vinora-spirit-gift-note__icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  place-items: center;
+  border-radius: var(--aura-r-sm);
+  background: var(--aura-accent-soft);
+  color: var(--aura-accent-strong);
+}
+
+.vinora-spirit-gift-note__icon .vinora-spirit-gift-glyph { width: 18px; height: 18px; }
+
+.vinora-spirit-gift-note__text {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}
+
+.vinora-spirit-gift-note__text small {
+  color: var(--aura-accent-strong);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.vinora-spirit-gift-note__text strong {
+  font-size: var(--aura-text-sm);
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.vinora-spirit-gift-note .vinora-spirit-gift-badge { flex: none; margin-left: auto; }
+
+.vinora-spirit-gift-card {
+  display: grid;
+  gap: var(--aura-space-3);
+  padding: var(--aura-space-3);
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-r-md);
+  background: var(--aura-surface);
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.vinora-spirit-gift-card[data-on="true"] {
+  border-color: color-mix(in srgb, var(--aura-accent-solid) 28%, var(--aura-line));
+  background: color-mix(in srgb, var(--aura-accent-solid) 4%, var(--aura-surface));
+}
+
+.vinora-spirit-gift-card__row {
+  display: flex;
+  align-items: center;
+  gap: var(--aura-space-3);
+}
+
+.vinora-spirit-gift-card__icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  place-items: center;
+  border-radius: var(--aura-r-sm);
+  background: var(--aura-accent-soft);
+  color: var(--aura-accent-strong);
+}
+
+.vinora-spirit-gift-card[data-on="false"] .vinora-spirit-gift-card__icon {
+  background: var(--aura-surface-2);
+  color: var(--aura-ink-3);
+}
+
+.vinora-spirit-gift-card__icon .vinora-spirit-gift-glyph { width: 19px; height: 19px; }
+
+.vinora-spirit-gift-card__text {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}
+
+.vinora-spirit-gift-card__text strong {
+  font-size: var(--aura-text-sm);
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.vinora-spirit-gift-card__text small {
+  color: var(--aura-ink-3);
+  font-size: var(--aura-text-xs);
+  line-height: 1.35;
+}
+
+.vinora-spirit-gift-card .aura-switch { flex: none; }
+
+.vinora-spirit-gift-card__extra {
+  display: grid;
+  gap: var(--aura-space-3);
+  padding-top: var(--aura-space-3);
+  border-top: 1px dashed var(--aura-line);
+}
+
+.vinora-spirit-gift-card__extra[hidden] { display: none; }
+
+.vinora-spirit-gift-card__preview {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  color: var(--aura-accent-strong);
+  font-size: var(--aura-text-xs);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+@media (max-width: 360px) {
+  .vinora-spirit-facts { grid-template-columns: minmax(0, 1fr); }
+  .vinora-spirit-actions__row { grid-template-columns: minmax(0, 1fr); }
+}

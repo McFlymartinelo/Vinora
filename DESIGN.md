@@ -47,6 +47,7 @@ Les valeurs colorimétriques personnalisées restent centralisées dans `src/vin
   4. **Dégustations**
   5. **Profil**
 - Alertes, statistiques et conseiller sont des sections accessibles depuis l’accueil/profil ; ils ne deviennent pas des onglets supplémentaires.
+- Dans **Ma cave**, une bascule **Vins / Spiritueux** (sans onglet supplémentaire) donne accès à la page **Mes spiritueux** : résumé du bar (scellées / entamées / cadeaux / valeur d’achat), recherche, filtres par famille et liste des références. La fiche spiritueux remplace la fenêtre de garde par l’âge, le degré, le fût et le niveau restant des bouteilles entamées ; la dégustation met à jour ce niveau. Un switch **« C’est un cadeau »** dans le formulaire d’ajout et de modification marque la référence (précisions facultatives « Offert par » et « Occasion ») ; un repère Cadeau apparaît dans la liste et la fiche, et la puce **Cadeaux** filtre le bar.
 - Navigation verticale ; défilement horizontal uniquement pour une liste de filtres/chips utile.
 
 ### Ordinateur
@@ -70,10 +71,11 @@ Les valeurs colorimétriques personnalisées restent centralisées dans `src/vin
 |---|---|
 | Connexion | `AuthScreen` Aura, plein écran calme. Création de compte non publique ; le provisionnement propriétaire se fait côté serveur. |
 | Accueil | `AppBar`, une carte héro « À déguster », jusqu’à trois `Stat`, sections de listes Aura, raccourcis secondaires, `PwaInstallCard` non bloquante. Les informations viennent de l’API. |
-| Ma cave | `Input` pour recherche, `Segmented`/`Chip` pour filtres, `Select` pour tri ou emplacement, `ListRow` pour les références, `Badge` pour les statuts. |
+| Ma cave | `Input` pour recherche, `Segmented`/`Chip` pour filtres, `Select` pour tri ou emplacement, `ListRow` pour les références, `Badge` pour les statuts. Bascule **Vins / Spiritueux** en tête de page. |
 | Scanner | Vue caméra plein écran, grande cible de scan, permission expliquée avant demande ; `Button` pour saisir l’EAN ou créer manuellement si la caméra échoue. |
 | Résultat scanner | Fiche préremplie modifiable avec `Input`, `Select`, `Textarea`; les champs inconnus restent vides et ne sont jamais devinés. |
 | Fiche bouteille | Titre, millésime, statut Aura, stock/emplacement et fenêtre de garde ; sections achats, mouvements et dégustations. Une action primaire (« Déguster » si stock > 0). |
+| Mes spiritueux / Fiche spiritueux | Carte héro du bar, filtres par famille, liste avec stock scellé et niveau des bouteilles entamées ; fiche avec famille, âge, degré, fût, origine, prix et dégustations. | Ajouter un spiritueux, ouvrir une scellée ou déguster (niveau restant, note, moment). |
 | Dégustation | `Sheet` ou écran dédié selon la longueur : note de 0 à 10, commentaire et accompagnement facultatifs ; récapitulatif explicite avant décrémentation. |
 | Emplacements | Arbre lisible et filtrable, `ListRow` avec quantité ; formulaire léger, transfert avec origine/destination clairement affichées. |
 | Alertes | Groupes « À déguster », « À surveiller », « Encore trop jeune » et « Dépassé », chaque ligne ouvrant la fiche et indiquant la raison. |

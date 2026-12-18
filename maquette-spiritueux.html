@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f6f2e9">
+<title>VINORA — Maquette : Spiritueux</title>
+<style>
+:root{
+  --bg:#f6f2e9;--paper:#fffdf8;--ink:#302725;--muted:#817873;--line:#e9e1d6;--wine:#6E2337;--dark:#4a1d2b;
+  --ok:#667653;--warn:#bd9452;--bad:#a8402f;--gold:#c39a4f;--amber:#8a6a35;
+  --sans:Inter,'Segoe UI',Arial,sans-serif;--serif:Georgia,'Times New Roman',serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#e6dfd3}
+body{color:var(--ink);font:15px/1.5 var(--sans)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--wine);outline-offset:2px}
+
+/* ---------- présentation de la planche ---------- */
+.demo{position:fixed;left:12px;top:12px;font-size:10px;letter-spacing:.12em;color:#6b625c;border:1px dashed #b9ab98;border-radius:6px;padding:5px 8px;background:#f6f2e9;z-index:99}
+.brief{max-width:1302px;margin:58px auto 22px;padding:0 16px}
+.brief .kicker{font-size:10.5px;letter-spacing:.16em;font-weight:700;color:var(--wine);margin:0 0 6px}
+.brief h1{font:700 clamp(26px,3.2vw,38px)/1.1 var(--serif);letter-spacing:-.03em;margin:0 0 10px;color:var(--ink)}
+.brief p{margin:0;color:#6b625c;font-size:13.5px;max-width:1000px;line-height:1.6}
+.brief b{color:var(--wine)}
+.brief .how{margin-top:9px;font-size:12.5px;color:#7a6f67}
+.brief-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.brief-tags span{font-size:11.5px;font-weight:600;color:#6a5d52;background:#fffdf8;border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+.deck{display:flex;gap:22px;justify-content:center;align-items:flex-start;flex-wrap:wrap;padding:0 16px 42px}
+.frame{width:410px}
+.cap{margin:0 0 8px 4px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#7a6f67}
+
+/* ---------- cadre téléphone ---------- */
+.phone{position:relative;width:410px;height:860px;background:var(--bg);border-radius:28px;box-shadow:0 0 0 1px #0000000d,0 20px 60px #0003;overflow:hidden;display:flex;flex-direction:column}
+.scroll{flex:1;overflow-y:auto;padding:0 14px 96px;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+.bar{position:sticky;top:0;z-index:20;margin:0 -14px;padding:10px 14px;background:#f6f2e9ee;backdrop-filter:blur(12px);display:flex;align-items:center;gap:10px}
+.round{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--paper);font-size:18px;display:grid;place-items:center;flex:none;line-height:1;padding:0}
+.bar b{font-size:16px;letter-spacing:-.02em}
+.bar .sp{flex:1}
+.bar .plus{color:var(--wine);font-size:21px;padding-bottom:2px}
+
+/* ---------- bascule Vins / Spiritueux ---------- */
+.switch{display:flex;background:#ece4d8;border-radius:12px;padding:3px;margin:12px 0 14px}
+.switch button{flex:1;border:0;background:transparent;border-radius:9px;height:36px;font-size:13px;font-weight:600;color:var(--muted)}
+.switch button.on{background:var(--paper);color:var(--wine);box-shadow:0 1px 3px #0002}
+
+/* ---------- héro « mon bar » ---------- */
+.hero{border-radius:20px;padding:16px 18px;background:radial-gradient(120% 90% at 100% 0%,#8a3049 0%,transparent 60%),linear-gradient(150deg,#3a1722,#1d0d13);color:#fff;position:relative;overflow:hidden;box-shadow:0 14px 30px #4a1d2b33}
+.eyebrow{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#e8caba;font-weight:700;margin:0}
+.hero-top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-top:8px}
+.hero .big{margin:0;font:700 38px/1 var(--sans);letter-spacing:-.04em}
+.hero .big small{font:500 12.5px var(--sans);letter-spacing:0;color:#e8caba;margin-left:6px}
+.hero .val{text-align:right}
+.hero .val span{display:block;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:#e8caba;font-weight:700}
+.hero .val strong{font:700 18px var(--sans);letter-spacing:-.02em}
+.split{display:flex;height:8px;border-radius:8px;overflow:hidden;margin:15px 0 9px;background:#ffffff22}
+.split i{display:block;height:100%}
+.hero .legend{display:flex;gap:14px;font-size:11.5px;color:#e8caba}
+.hero .legend span{display:flex;align-items:center;gap:6px}
+.hero .legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.hero .legend b{color:#fff;font-weight:650}
+
+/* ---------- recherche & filtres ---------- */
+.field{width:100%;border:1px solid var(--line);background:var(--paper);border-radius:12px;padding:11px 13px;font:inherit;font-size:13.5px;color:var(--ink);outline:none}
+.field::placeholder{color:#a59b92}
+.tools{margin-top:14px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 14px;scrollbar-width:none;margin:0 -14px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;font:inherit;font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--muted);display:inline-flex;align-items:center;gap:5px}
+.chip b{font-weight:700;font-size:11px;opacity:.65}
+.chip[aria-pressed="true"]{background:var(--wine);border-color:var(--wine);color:#fff}
+.chip[aria-pressed="true"] b{opacity:.8}
+
+/* ---------- liste des bouteilles ---------- */
+.list{display:flex;flex-direction:column;gap:9px}
+.bottle{position:relative;display:grid;grid-template-columns:1fr auto;gap:10px;text-align:left;background:var(--paper);border:1px solid var(--line);border-radius:17px;padding:12px 13px 12px 19px;overflow:hidden;width:100%}
+.bottle:active{background:#fbf6ee}
+.bottle .strip{position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--c)}
+.fam{display:flex;align-items:center;gap:5px;font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.fam i{width:6px;height:6px;border-radius:50%;background:var(--c);flex:none}
+.bottle strong{display:block;font-size:15px;line-height:1.3;letter-spacing:-.015em;margin-top:2px}
+.bottle .sub{display:block;font-size:12px;color:var(--muted);line-height:1.35;margin-top:1px}
+.meta{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.meta i{font-style:normal;font-size:10.5px;font-weight:600;color:#6b5f57;background:#f3ece1;border-radius:6px;padding:1px 6px}
+.levels{display:flex;flex-direction:column;gap:5px;margin-top:8px;max-width:215px}
+.level{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px}
+.level>span:first-child{font-size:10.5px;font-weight:600;color:var(--amber);white-space:nowrap}
+.lbar{display:block;height:4px;border-radius:4px;background:#ece4d8;overflow:hidden}
+.lbar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#dcab59,#bd9452)}
+.br{text-align:right;display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-start;padding-top:1px;min-width:64px}
+.br b{font:700 23px/1 var(--sans);letter-spacing:-.03em}
+.br .unit{font-size:10.5px;color:var(--muted);font-weight:500;margin-top:1px}
+.br em{font-style:normal;font-size:10px;font-weight:600;color:var(--ok);background:#eef1e7;border-radius:999px;padding:2px 7px;margin-top:6px;white-space:nowrap}
+.br em.none{color:var(--muted);background:#f1ebe2}
+.empty{padding:26px 16px;text-align:center;color:var(--muted);font-size:13px;background:var(--paper);border:1px dashed #d6c9b8;border-radius:16px}
+.hint{font-size:12px;color:var(--muted);line-height:1.5;background:#f1e9de;border-radius:14px;padding:11px 13px;margin:14px 0 0}
+.hint b{color:var(--ink)}
+
+/* ---------- fiche spiritueux ---------- */
+.fhero{margin-top:4px;border-radius:22px;padding:17px 17px 16px;color:#fff;position:relative;overflow:hidden;background:radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,var(--c) 34%,#8a3049) 0%,transparent 62%),linear-gradient(150deg,#3a1722,#1d0d13);box-shadow:0 14px 30px #4a1d2b3a}
+.fhero-t{display:grid;grid-template-columns:1fr 62px;gap:10px;align-items:center}
+.fhero h1{font:700 23px/1.12 var(--sans);letter-spacing:-.03em;margin:6px 0 3px}
+.fhero p{margin:0;color:#ead5c9;font-size:12.5px}
+.fhero .pills{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.fhero .pills span{font-size:10.5px;font-weight:600;background:#ffffff1c;border:1px solid #ffffff2b;border-radius:999px;padding:3px 9px;color:#fff}
+.fbottle{display:grid;place-items:center}
+.fbottle svg{display:block;height:auto;filter:drop-shadow(0 8px 12px #0006)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 0}
+.stat{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.stat span{display:block;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.stat strong{font:700 19px/1.25 var(--sans);letter-spacing:-.02em}
+.stat small{font:500 11px var(--sans);color:var(--muted);margin-left:3px}
+.levelcard{margin-top:10px;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:13px 14px}
+.lrow+.lrow{border-top:1px solid var(--line);margin-top:11px;padding-top:11px}
+.lc-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.lc-top strong{font-size:13.5px;letter-spacing:-.01em}
+.lc-top b{font:700 14px var(--sans);letter-spacing:-.02em;color:var(--amber)}
+.lgauge{height:7px;border-radius:7px;background:#ece4d8;overflow:hidden;margin:7px 0 6px}
+.lgauge i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,#dcab59,#bd9452)}
+.lc-lab{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted)}
+.levelcard .none{font-size:12.5px;color:var(--muted);margin:0;line-height:1.45}
+.btn{width:100%;min-height:46px;border-radius:13px;border:1px solid var(--line);background:var(--paper);font-weight:700;font-size:13.5px;color:var(--ink);padding:0 12px;display:flex;align-items:center;justify-content:center;gap:7px}
+.btn.primary{background:var(--wine);border-color:var(--wine);color:#fff;box-shadow:0 6px 16px #6e23372e}
+.btn:active{transform:scale(.99)}
+.btn:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+.acts{display:grid;gap:8px;margin-top:12px}
+.acts .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.h{font-size:11px;letter-spacing:.12em;color:var(--muted);font-weight:700;margin:20px 0 8px;text-transform:uppercase;display:flex;justify-content:space-between;align-items:baseline}
+.h button{border:0;background:none;color:var(--wine);font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;padding:0}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fact{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-width:0}
+.fact span{display:block;font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:2px}
+.fact strong{display:block;font-size:13px;font-weight:650;letter-spacing:-.01em;line-height:1.35}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:13px 14px}
+.aromas{display:flex;flex-wrap:wrap;gap:6px}
+.aromas span{font-size:12px;font-weight:600;color:#6b4a3a;background:#f3ece1;border-radius:999px;padding:4px 11px}
+.avg{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:13px 15px;margin-bottom:9px}
+.avg .big{font:700 36px/1 var(--sans);letter-spacing:-.04em;color:var(--wine);white-space:nowrap}
+.avg .big small{font:500 13px var(--sans);color:var(--muted);letter-spacing:0}
+.avg p{margin:0 0 2px;font-size:12.5px;color:var(--ink);font-weight:600}
+.avg .asub{font-size:11px;color:var(--muted)}
+.tast{background:var(--paper);border:1px solid var(--line);border-radius:15px;padding:11px 13px;margin-bottom:8px}
+.tast .th{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.tast .th span{font-size:11.5px;color:var(--muted);font-weight:500}
+.tast .th b{font:700 13.5px var(--sans);color:var(--wine);letter-spacing:-.01em;white-space:nowrap}
+.tast p{margin:5px 0 7px;font-size:13px;line-height:1.45}
+.tast em{font-style:normal;font-size:10.5px;font-weight:600;color:#71614f;background:#f1e8dd;border-radius:999px;padding:2px 8px}
+
+/* ---------- feuille de dégustation ---------- */
+.scrim{position:absolute;inset:0;background:#0008;z-index:50;opacity:0;pointer-events:none;transition:.25s}
+.scrim.show{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:51;background:var(--bg);border-radius:22px 22px 0 0;padding:10px 17px 18px;transform:translateY(105%);visibility:hidden;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s .3s;max-height:93%;overflow:auto;box-shadow:0 -18px 40px #0003;scrollbar-width:none}
+.sheet::-webkit-scrollbar{display:none}
+.sheet.show{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s}
+.grab{width:42px;height:4px;border-radius:4px;background:#d6cbbd;margin:0 auto 10px}
+.shead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px}
+.shead .kicker{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--wine);font-weight:700;margin:0}
+.shead h2{font:700 21px/1.15 var(--sans);letter-spacing:-.025em;margin:3px 0 2px}
+.shead .ssub{margin:0;color:var(--muted);font-size:12px}
+.shead .round{width:34px;height:34px;font-size:20px;color:var(--muted)}
+.segs{display:flex;background:#ece4d8;border-radius:12px;padding:3px;margin:0 0 7px}
+.segs button{flex:1;border:0;background:transparent;border-radius:9px;min-height:36px;font-size:12px;font-weight:600;color:var(--muted);padding:4px 8px}
+.segs button[aria-pressed="true"]{background:var(--paper);color:var(--wine);box-shadow:0 1px 3px #0002}
+.segs button:disabled{opacity:.35;cursor:not-allowed}
+.seg-hint{margin:0 0 11px;font-size:11.5px;color:var(--muted)}
+.lvl{display:grid;grid-template-columns:52px 1fr;gap:12px;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:11px 13px;margin-bottom:12px}
+.lvl-bottle{display:grid;place-items:center;min-height:84px}
+.lvl-bottle svg{display:block;width:46px;height:auto;filter:drop-shadow(0 3px 6px #0002)}
+.lbl2{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:3px}
+.lbl2 b{font:700 15px var(--sans);letter-spacing:-.02em;color:var(--wine);text-transform:none;white-space:nowrap}
+.lvl input[type=range]{width:100%;accent-color:var(--wine);height:24px;margin:0;cursor:pointer;display:block}
+.lvl-foot{display:flex;justify-content:space-between;gap:8px;font-size:10.5px;color:var(--muted);margin-top:1px}
+.row-lbl{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:12px 0 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.row-lbl b{font:700 14px var(--sans);color:var(--wine);letter-spacing:-.01em;text-transform:none}
+.row-lbl i{font-style:normal;text-transform:none;letter-spacing:0;font-weight:500;margin-left:4px;opacity:.85}
+.rate{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+.rate button{height:36px;border-radius:9px;border:1px solid var(--line);background:var(--paper);font-size:12px;font-weight:650;color:var(--muted);padding:0}
+.rate button[aria-pressed="true"]{background:var(--wine);border-color:var(--wine);color:#fff}
+.mchips{display:flex;flex-wrap:wrap;gap:6px}
+.mchips button{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;color:var(--muted)}
+.mchips button[aria-pressed="true"]{background:var(--wine);border-color:var(--wine);color:#fff}
+.sarea{min-height:60px;resize:none;display:block;font-size:13px;line-height:1.45;margin-bottom:12px}
+.save{min-height:48px}
+
+/* ---------- tabbar, toast ---------- */
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:70px;background:#fffdf8f2;backdrop-filter:blur(12px);border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr 1fr;z-index:40;padding-bottom:6px}
+.tabbar button{border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;color:var(--muted);font-weight:600}
+.tabbar .ti{font-size:21px;line-height:1;font-style:normal}
+.tabbar button.on{color:var(--wine)}
+.tabbar button.cta .ti{width:46px;height:46px;border-radius:50%;background:var(--wine);color:#fff;display:grid;place-items:center;margin-top:-22px;box-shadow:0 6px 16px #6e237755;font-size:20px;border:4px solid var(--bg)}
+.toast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%) translateY(14px);background:var(--ink);color:#fff;padding:10px 15px;border-radius:12px;font-size:12px;line-height:1.4;opacity:0;pointer-events:none;transition:.25s;z-index:80;width:max-content;max-width:calc(100% - 32px);text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%)}
+
+@media(max-width:900px){
+  .demo{display:none}
+  .brief{margin-top:26px}
+}
+@media(max-width:520px){
+  .frame{width:100%}
+  .phone{width:100%;height:100dvh;min-height:740px;border-radius:0}
+  .deck{padding:0 0 20px;gap:26px}
+  .cap{padding:0 16px}
+}
+@media(prefers-reduced-motion:reduce){
+  *{transition:none!important}
+}
+</style></head>
+<body>
+<div class="demo">MAQUETTE · AUCUN CODE · DONNÉES FICTIVES</div>
+
+<header class="brief">
+  <p class="kicker">VINORA · PISTE D’EXTENSION</p>
+  <h1>Et si VINORA gardait aussi vos spiritueux&nbsp;?</h1>
+  <p>Même application, mêmes gestes&nbsp;: une page <b>Mes spiritueux</b> dans Ma cave (bascule <b>Vins / Spiritueux</b>, sans 4ᵉ onglet), une fiche adaptée aux spiritueux et une dégustation qui suit le <b>niveau restant</b>. Ce qui change&nbsp;: pas de millésime ni de fenêtre de garde, mais <b>âge, degré, fût, origine</b> et un stock qui distingue <b>scellées</b> et <b>entamées</b>.</p>
+  <p class="how">Tout est cliquable&nbsp;: filtrez la liste, ouvrez « Déguster » sur la fiche, choisissez une bouteille entamée ou scellée, déplacez le curseur de niveau puis enregistrez.</p>
+  <div class="brief-tags">
+    <span>01 · La page &amp; les filtres par famille</span>
+    <span>02 · La fiche &amp; le stock scellé / entamé</span>
+    <span>03 · Déguster : note, moment, niveau restant</span>
+    <span>Entrée : Ma cave › Vins | Spiritueux</span>
+  </div>
+</header>
+
+<div class="deck">
+  <!-- 01 · PAGE MES SPIRITUEUX -->
+  <section class="frame">
+    <p class="cap">01 · Mes spiritueux — la page</p>
+    <div class="phone">
+      <div class="scroll">
+        <div class="bar">
+          <button type="button" class="round" onclick="toast(1,'Retour à Ma cave · Vins')" aria-label="Retour à Ma cave">‹</button>
+          <b>Mes spiritueux</b><span class="sp"></span>
+          <button type="button" class="round plus" onclick="toast(1,'Ouvrirait l’ajout : scan ou saisie manuelle')" aria-label="Ajouter un spiritueux">＋</button>
+        </div>
+        <div class="switch" role="tablist" aria-label="Type de cave">
+          <button type="button" role="tab" aria-selected="false" onclick="toast(1,'Afficherait Ma cave · Vins')">Vins</button>
+          <button type="button" role="tab" aria-selected="true" class="on" onclick="toast(1,'Vous êtes sur Spiritueux')">Spiritueux</button>
+        </div>
+        <section class="hero" id="hero1" aria-label="Résumé du bar à spiritueux"></section>
+        <div class="tools">
+          <input class="field" type="search" id="q1" placeholder="Rechercher un spiritueux, une distillerie…" aria-label="Rechercher un spiritueux" oninput="setQuery(this.value)">
+        </div>
+        <div class="chips" id="chips1" role="group" aria-label="Filtrer par famille"></div>
+        <div class="list" id="list1"></div>
+        <p class="hint"><b>Pas de fenêtre de garde</b> pour les spiritueux : VINORA suit les bouteilles scellées et le niveau des bouteilles entamées.</p>
+      </div>
+      <nav class="tabbar" aria-label="Navigation principale">
+        <button type="button" onclick="toast(1,'Irait à l’accueil')"><span class="ti">⌂</span>Accueil</button>
+        <button type="button" class="cta" onclick="toast(1,'Ouvrirait le scanner')"><span class="ti">◎</span>Scanner</button>
+        <button type="button" class="on" onclick="toast(1,'Resterait dans Ma cave')"><span class="ti">▥</span>Ma cave</button>
+      </nav>
+      <div class="toast" id="toast1" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- 02 · FICHE SPIRITUEUX -->
+  <section class="frame">
+    <p class="cap">02 · Fiche spiritueux — champs &amp; stock</p>
+    <div class="phone">
+      <div class="scroll" id="screen2"></div>
+      <nav class="tabbar" aria-label="Navigation principale">
+        <button type="button" onclick="toast(2,'Irait à l’accueil')"><span class="ti">⌂</span>Accueil</button>
+        <button type="button" class="cta" onclick="toast(2,'Ouvrirait le scanner')"><span class="ti">◎</span>Scanner</button>
+        <button type="button" class="on" onclick="toast(2,'Resterait dans Ma cave')"><span class="ti">▥</span>Ma cave</button>
+      </nav>
+      <div class="scrim" id="scrim2" onclick="closeSheet(2)"></div>
+      <section class="sheet" id="sheet2" role="dialog" aria-label="Déguster"><div class="grab"></div><div id="sheetBody2"></div></section>
+      <div class="toast" id="toast2" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- 03 · DÉGUSTATION -->
+  <section class="frame">
+    <p class="cap">03 · Dégustation — niveau restant &amp; note</p>
+    <div class="phone">
+      <div class="scroll" id="screen3"></div>
+      <nav class="tabbar" aria-label="Navigation principale">
+        <button type="button" onclick="toast(3,'Irait à l’accueil')"><span class="ti">⌂</span>Accueil</button>
+        <button type="button" class="cta" onclick="toast(3,'Ouvrirait le scanner')"><span class="ti">◎</span>Scanner</button>
+        <button type="button" class="on" onclick="toast(3,'Resterait dans Ma cave')"><span class="ti">▥</span>Ma cave</button>
+      </nav>
+      <div class="scrim show" id="scrim3" onclick="closeSheet(3)"></div>
+      <section class="sheet show" id="sheet3" role="dialog" aria-label="Déguster"><div class="grab"></div><div id="sheetBody3"></div></section>
+      <div class="toast" id="toast3" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+const CATS = {
+  whisky:  { label:'Whisky',  color:'#c39a4f' },
+  rhum:    { label:'Rhum',    color:'#c2713f' },
+  cognac:  { label:'Cognac',  color:'#a8402f' },
+  gin:     { label:'Gin',     color:'#667653' },
+  liqueur: { label:'Liqueur', color:'#9a8574' }
+};
+
+const BOTTLES = [
+  {
+    id:'lagavulin', cat:'whisky', name:'Lagavulin 16 ans', type:'Single malt',
+    producer:'Distillerie Lagavulin', region:'Islay, Écosse',
+    age:'16 ans', abv:43, volume:70, cask:'Ex-bourbon', bottled:'2022',
+    location:'Bar · Étagère haute', added:'12 mars 2025', price:8900,
+    sealed:2, open:[45], aromas:['Tourbe','Iode','Vanille','Chêne','Fruits secs','Poivre'],
+    tastings:[
+      { date:'12 nov. 2026', rating:9.5, moment:'Digestif', text:'Tourbe franche, iode, finale très longue. Un classique.' },
+      { date:'8 juin 2026', rating:9.0, moment:'Café', text:'Avec un carré de chocolat noir à 70 %. Superbe accord.' },
+      { date:'21 févr. 2026', rating:8.8, moment:'Cigare', text:'Belle rondeur, la tourbe s’adoucit à l’aération.' }
+    ]
+  },
+  {
+    id:'clement', cat:'rhum', name:'Clément VSOP', type:'Rhum agricole vieux',
+    producer:'Habitation Clément', region:'Martinique',
+    age:'4 ans', abv:44, volume:70,
+    sealed:1, open:[70], price:4200
+  },
+  {
+    id:'hennessy', cat:'cognac', name:'Hennessy VSOP', type:'Cognac',
+    producer:'Maison Hennessy', region:'Cognac, France',
+    age:'VSOP', abv:40, volume:70,
+    sealed:2, open:[], price:5500
+  },
+  {
+    id:'citadelle', cat:'gin', name:'Citadelle Gin', type:'Gin français',
+    producer:'Maison Ferrand', region:'Charente, France',
+    age:'', abv:44, volume:70,
+    sealed:1, open:[30], price:3200
+  },
+  {
+    id:'chartreuse', cat:'liqueur', name:'Chartreuse Verte', type:'Liqueur',
+    producer:'Pères Chartreux', region:'Voiron, France',
+    age:'', abv:55, volume:70,
+    sealed:1, open:[], price:5800
+  }
+];
+
+const MOMENTS = ['Digestif','Café','Cigare','Cocktail','Dessert','Entre amis'];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const fmtRating = (n) => Number(n).toFixed(1).replace('.', ',');
+const fmtAvg = (n) => fmtRating(n);
+const fmtEuro = (cents) => (cents / 100).toFixed(2).replace('.', ',') + ' €';
+const fmtEuro0 = (cents) => Math.round(cents / 100).toLocaleString('fr-FR') + ' €';
+
+let filterCat = 'all';
+let query = '';
+const ui = {};
+const toastTimers = {};
+
+/* ---------- petite bouteille SVG avec niveau de liquide ---------- */
+let svgSeq = 0;
+function bottleSvg(level, width, light) {
+  const pct = Math.max(0, Math.min(100, Number(level) || 0));
+  const id = 'bc' + (++svgSeq);
+  const w = width || 62;
+  const body = 'M25 2h10v7c0 2 .8 10 .8 18v7c0 5 12.2 7 12.2 18v66a6 6 0 0 1-6 6H18a6 6 0 0 1-6-6V52c0-11 12.2-13 12.2-18v-7c0-8 .8-16 .8-18z';
+  const top = 123 - (123 - 50) * pct / 100;
+  const liquid = pct > 0
+    ? `<rect x="8" y="${top.toFixed(1)}" width="44" height="${(124 - top).toFixed(1)}" fill="#dd9c42"/><rect x="8" y="${top.toFixed(1)}" width="44" height="3" fill="#f2c477" opacity=".7"/>`
+    : '';
+  const bodyFill = light ? '#f1e7d9' : '#ffffff12';
+  const outline = light ? '#302725' : '#ffffff';
+  const outlineOpacity = light ? '.35' : '.38';
+  const label = '#fffdf8';
+  const labelStroke = light ? ' stroke="#d9ccba" stroke-width=".8"' : '';
+  return `<svg viewBox="0 0 60 132" width="${w}" height="${Math.round(w * 132 / 60)}" aria-hidden="true">
+    <defs><clipPath id="${id}"><path d="${body}"/></clipPath></defs>
+    <path d="${body}" fill="${bodyFill}"/>
+    <g clip-path="url(#${id})">${liquid}</g>
+    <rect x="16" y="66" width="28" height="34" rx="3" fill="${label}"${labelStroke} opacity=".96"/>
+    <rect x="20" y="72" width="20" height="2.6" rx="1.3" fill="#6E2337"/>
+    <rect x="22.5" y="78" width="15" height="2" rx="1" fill="#b9aa97"/>
+    <rect x="24.5" y="83" width="11" height="2" rx="1" fill="#d3c7b8"/>
+    <path d="${body}" fill="none" stroke="${outline}" stroke-opacity="${outlineOpacity}" stroke-width="1.2"/>
+    <rect x="12" y="56" width="2.6" height="58" rx="1.3" fill="#fff" opacity="${light ? '.5' : '.14'}"/>
+    <rect x="23.5" y="0" width="13" height="10" rx="2.5" fill="#d8c48c"/>
+  </svg>`;
+}
+
+/* ---------- page 01 : totaux, filtres, liste ---------- */
+function totals() {
+  let bottles = 0, sealed = 0, open = 0, value = 0;
+  BOTTLES.forEach((b) => {
+    const q = b.sealed + b.open.length;
+    bottles += q; sealed += b.sealed; open += b.open.length; value += q * b.price;
+  });
+  return { bottles, sealed, open, refs: BOTTLES.length, value };
+}
+
+function renderHero() {
+  const t = totals();
+  const pctSealed = t.bottles ? Math.round(t.sealed / t.bottles * 100) : 0;
+  $('hero1').innerHTML = `
+    <p class="eyebrow">Votre bar · ${t.refs} références</p>
+    <div class="hero-top">
+      <p class="big">${t.bottles}<small>bouteilles</small></p>
+      <div class="val"><span>Valeur d’achat</span><strong>${fmtEuro0(t.value)}</strong></div>
+    </div>
+    <div class="split"><i style="width:${pctSealed}%;background:#f3e2d6"></i><i style="width:${100 - pctSealed}%;background:#e6b45c"></i></div>
+    <div class="legend">
+      <span><i style="background:#f3e2d6"></i><b>${t.sealed}</b> scellée${t.sealed > 1 ? 's' : ''}</span>
+      <span><i style="background:#e6b45c"></i><b>${t.open}</b> entamée${t.open > 1 ? 's' : ''}</span>
+    </div>`;
+}
+
+function renderChips() {
+  const counts = { all: BOTTLES.length };
+  Object.keys(CATS).forEach((k) => { counts[k] = BOTTLES.filter((b) => b.cat === k).length; });
+  const items = [['all', 'Tous'], ...Object.keys(CATS).map((k) => [k, CATS[k].label])];
+  $('chips1').innerHTML = items.map(([id, label]) =>
+    `<button type="button" class="chip" aria-pressed="${filterCat === id}" onclick="setCat('${id}')">${label}<b>${counts[id]}</b></button>`
+  ).join('');
+}
+
+function rowHTML(b) {
+  const c = CATS[b.cat];
+  const total = b.sealed + b.open.length;
+  const meta = [b.age, b.abv + ' %', b.volume + ' cl'].filter(Boolean).map((x) => `<i>${x}</i>`).join('');
+  const levels = b.open.map((l) =>
+    `<span class="level"><span>Entamée · <b>${l} %</b></span><span class="lbar"><i style="width:${l}%"></i></span></span>`
+  ).join('');
+  const safeName = b.name.replace(/'/g, '’');
+  const fam = b.type.toLowerCase().includes(c.label.toLowerCase()) ? b.type : c.label + ' · ' + b.type;
+  return `<button type="button" class="bottle" style="--c:${c.color}" onclick="toast(1,'Ouvrirait la fiche « ${safeName} »')">
+    <span class="strip"></span>
+    <span class="bi">
+      <span class="fam"><i></i>${fam}</span>
+      <strong>${b.name}</strong>
+      <span class="sub">${b.producer} · ${b.region}</span>
+      <span class="meta">${meta}</span>
+      ${levels ? `<span class="levels">${levels}</span>` : ''}
+    </span>
+    <span class="br">
+      <b>${total}</b><span class="unit">bt.</span>
+      <em class="${b.sealed ? '' : 'none'}">${b.sealed} scellée${b.sealed > 1 ? 's' : ''}</em>
+    </span>
+  </button>`;
+}
+
+function renderList() {
+  const q = query.trim().toLowerCase();
+  const list = BOTTLES.filter((b) => {
+    if (filterCat !== 'all' && b.cat !== filterCat) return false;
+    if (!q) return true;
+    const hay = [b.name, b.producer, b.region, b.type, CATS[b.cat].label].join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+  $('list1').innerHTML = list.length
+    ? list.map(rowHTML).join('')
+    : '<div class="empty">Aucun spiritueux ne correspond à ces critères.</div>';
+}
+
+function setCat(cat) {
+  filterCat = cat;
+  renderChips();
+  renderList();
+}
+
+function setQuery(value) {
+  query = value;
+  renderList();
+}
+
+/* ---------- page 02 : fiche spiritueux ---------- */
+function ficheHTML(which) {
+  const b = BOTTLES[0], c = CATS[b.cat];
+  const total = b.sealed + b.open.length;
+  const n = b.tastings.length;
+  const avg = n ? b.tastings.reduce((a, t) => a + t.rating, 0) / n : null;
+  const levelRows = b.open.length
+    ? b.open.map((l, i) =>
+        `<div class="lrow">
+          <div class="lc-top"><strong>Bouteille entamée${b.open.length > 1 ? ' ' + (i + 1) : ''}</strong><b>${l} %</b></div>
+          <div class="lgauge"><i style="width:${l}%"></i></div>
+          <div class="lc-lab"><span>${b.location}</span><span>≈ ${Math.round(b.volume * l / 100)} cl restants</span></div>
+        </div>`
+      ).join('')
+    : `<p class="none">Aucune bouteille entamée. « Déguster » ouvrira une bouteille scellée.</p>`;
+  const facts = [
+    ['Distillerie', b.producer], ['Région', b.region],
+    ['Fût', b.cask], ['Embouteillage', b.bottled],
+    ['Emplacement', b.location], ['Ajouté le', b.added],
+    ['Prix unitaire', fmtEuro(b.price)], ['Contenance', b.volume + ' cl']
+  ].map(([k, v]) => `<div class="fact"><span>${k}</span><strong>${v}</strong></div>`).join('');
+  const tastings = b.tastings.map((t) =>
+    `<article class="tast">
+      <div class="th"><span>${t.date}</span><b>${fmtRating(t.rating)}/10</b></div>
+      <p>${esc(t.text)}</p>
+      <em>${t.moment}</em>
+    </article>`
+  ).join('');
+  const pills = [b.age, b.abv + ' % vol', b.volume + ' cl'].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
+  return `<div class="bar">
+      <button type="button" class="round" onclick="toast(${which},'Retour à Mes spiritueux')" aria-label="Retour">‹</button>
+      <b>Fiche spiritueux</b><span class="sp"></span>
+      <button type="button" class="round" onclick="toast(${which},'Modifier, déplacer, archiver…')" aria-label="Plus d’actions">⋯</button>
+    </div>
+    <section class="fhero" style="--c:${c.color}">
+      <div class="fhero-t">
+        <div>
+          <p class="eyebrow">${c.label} · ${b.type}</p>
+          <h1>${b.name}</h1>
+          <p>${b.producer} · ${b.region}</p>
+          <div class="pills">${pills}</div>
+        </div>
+        <div class="fbottle">${bottleSvg(b.open.length ? b.open[0] : 0, 62)}</div>
+      </div>
+    </section>
+    <div class="stats">
+      <div class="stat"><span>Scellées</span><strong>${b.sealed}<small>bt.</small></strong></div>
+      <div class="stat"><span>Entamées</span><strong>${b.open.length}<small>bt.</small></strong></div>
+      <div class="stat"><span>Total</span><strong>${total}<small>bt.</small></strong></div>
+    </div>
+    <section class="levelcard" aria-label="Niveau des bouteilles entamées">${levelRows}</section>
+    <div class="acts">
+      <button type="button" class="btn primary" onclick="openTaste(${which})">Déguster</button>
+      <div class="row2">
+        <button type="button" class="btn" onclick="openSealedDirect(${which})" ${b.sealed > 0 ? '' : 'disabled'}>Ouvrir une scellée</button>
+        <button type="button" class="btn" onclick="toast(${which},'Ajouterait un achat : quantité, prix, emplacement')">＋ Stock</button>
+      </div>
+    </div>
+    <p class="h">La fiche <button type="button" onclick="toast(${which},'Ouvrirait l’édition des informations')">Modifier</button></p>
+    <div class="facts">${facts}</div>
+    <p class="h">Profil aromatique</p>
+    <div class="card"><div class="aromas">${b.aromas.map((a) => `<span>${a}</span>`).join('')}</div></div>
+    <p class="h">Dégustations <button type="button" onclick="toast(${which},'Ouvrirait le journal filtré sur ce spiritueux')">${n} note${n > 1 ? 's' : ''}</button></p>
+    <div class="avg">
+      <div class="big">${avg !== null ? fmtAvg(avg) : '—'}<small> /10</small></div>
+      <div><p>Moyenne sur ${n} dégustation${n > 1 ? 's' : ''}</p><span class="asub">${n ? 'Dernière : ' + b.tastings[0].date : 'Aucune note pour l’instant'}</span></div>
+    </div>
+    ${tastings}`;
+}
+
+function renderAll() {
+  renderHero();
+  renderChips();
+  renderList();
+  $('screen2').innerHTML = ficheHTML(2);
+  $('screen3').innerHTML = ficheHTML(3);
+}
+
+/* ---------- page 03 : dégustation & ouverture ---------- */
+function prepareTaste(which) {
+  const b = BOTTLES[0];
+  const source = b.open.length ? 'open' : 'sealed';
+  const level = source === 'open' ? Math.max(0, b.open[0] - 5) : 90;
+  ui[which] = { source, level, note: 9, moment: 'Digestif', text: '' };
+}
+
+function sheetHTML(which) {
+  const b = BOTTLES[0], s = ui[which];
+  const hasOpen = b.open.length > 0, hasSealed = b.sealed > 0;
+  if (s.source === 'open' && !hasOpen) s.source = hasSealed ? 'sealed' : 'open';
+  if (s.source === 'sealed' && !hasSealed && hasOpen) s.source = 'open';
+  const curOpen = hasOpen ? b.open[0] : 0;
+  if (s.source === 'open') {
+    s.level = Math.max(0, Math.min(curOpen, s.level));
+  } else {
+    s.level = Math.max(5, Math.min(100, s.level || 90));
+  }
+  const min = s.source === 'open' ? 0 : 5;
+  const max = s.source === 'open' ? curOpen : 100;
+  const cl = Math.round(b.volume * s.level / 100);
+  const helper = s.source === 'open'
+    ? `Vous piochez dans la bouteille entamée, actuellement à ${curOpen} %.`
+    : `Une bouteille scellée sera ouverte et décomptée du stock (${b.sealed} disponible${b.sealed > 1 ? 's' : ''}).`;
+  const openLabel = hasOpen ? `Entamée · ${curOpen} %` : 'Aucune entamée';
+  const sealedLabel = hasSealed ? `Ouvrir une scellée (${b.sealed})` : 'Aucune scellée';
+  const curLabel = s.source === 'open' ? `Actuellement : ${curOpen} %` : 'Bouteille neuve : 100 %';
+  const rates = [1,2,3,4,5,6,7,8,9,10].map((n) =>
+    `<button type="button" aria-pressed="${s.note === n}" aria-label="Note ${n} sur 10" onclick="setNote(${which},${n})">${n}</button>`
+  ).join('');
+  const moments = MOMENTS.map((m) =>
+    `<button type="button" aria-pressed="${s.moment === m}" onclick="setMoment(${which},'${m}')">${m}</button>`
+  ).join('');
+  return `<div class="shead">
+      <div><p class="kicker">Dégustation</p><h2>${b.name}</h2><p class="ssub">${b.age ? b.age + ' · ' : ''}${b.abv} % vol · ${b.type}</p></div>
+      <button type="button" class="round" onclick="closeSheet(${which})" aria-label="Fermer">×</button>
+    </div>
+    <div class="segs" role="group" aria-label="Bouteille à déguster">
+      <button type="button" aria-pressed="${s.source === 'open'}" onclick="setSource(${which},'open')" ${hasOpen ? '' : 'disabled'}>${openLabel}</button>
+      <button type="button" aria-pressed="${s.source === 'sealed'}" onclick="setSource(${which},'sealed')" ${hasSealed ? '' : 'disabled'}>${sealedLabel}</button>
+    </div>
+    <p class="seg-hint">${helper}</p>
+    <div class="lvl">
+      <div class="lvl-bottle" id="lvlSvg${which}">${bottleSvg(s.level, 46, true)}</div>
+      <div>
+        <label class="lbl2" for="lvlRange${which}"><span>Niveau restant après la dégustation</span><b id="lvlPct${which}">${s.level} %</b></label>
+        <input id="lvlRange${which}" type="range" min="${min}" max="${max}" step="5" value="${s.level}" oninput="setLevel(${which},this.value)">
+        <div class="lvl-foot"><span id="lvlCl${which}">≈ ${cl} cl restants sur ${b.volume} cl</span><span id="lvlCur${which}">${curLabel}</span></div>
+      </div>
+    </div>
+    <div class="row-lbl"><span>Votre note</span><b id="noteVal${which}">${s.note} / 10</b></div>
+    <div class="rate" role="group" aria-label="Note sur 10">${rates}</div>
+    <div class="row-lbl"><span>Moment</span></div>
+    <div class="mchips" role="group" aria-label="Moment de dégustation">${moments}</div>
+    <div class="row-lbl"><span>Commentaire <i>facultatif</i></span></div>
+    <textarea class="field sarea" id="noteText${which}" rows="2" placeholder="Nez, bouche, finale, accord…" oninput="setText(${which},this)">${esc(s.text)}</textarea>
+    <button type="button" class="btn primary save" onclick="saveTasting(${which})">Enregistrer la dégustation</button>`;
+}
+
+function renderSheet(which) {
+  $('sheetBody' + which).innerHTML = sheetHTML(which);
+}
+
+function openTaste(which) {
+  prepareTaste(which);
+  renderSheet(which);
+  $('sheet' + which).classList.add('show');
+  $('scrim' + which).classList.add('show');
+}
+
+function closeSheet(which) {
+  $('sheet' + which).classList.remove('show');
+  $('scrim' + which).classList.remove('show');
+}
+
+function setSource(which, source) {
+  const b = BOTTLES[0];
+  if (source === 'open' && !b.open.length) return;
+  if (source === 'sealed' && b.sealed <= 0) return;
+  const s = ui[which];
+  s.source = source;
+  s.level = source === 'open' ? Math.max(0, (b.open[0] ?? 0) - 5) : 90;
+  renderSheet(which);
+}
+
+function setLevel(which, value) {
+  const b = BOTTLES[0], s = ui[which];
+  s.level = Number(value);
+  const cl = Math.round(b.volume * s.level / 100);
+  $('lvlSvg' + which).innerHTML = bottleSvg(s.level, 46, true);
+  $('lvlPct' + which).textContent = s.level + ' %';
+  $('lvlCl' + which).textContent = '≈ ' + cl + ' cl restants sur ' + b.volume + ' cl';
+}
+
+function setNote(which, n) {
+  ui[which].note = n;
+  $('noteVal' + which).textContent = n + ' / 10';
+  $('sheetBody' + which).querySelectorAll('.rate button').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(Number(btn.textContent) === n));
+  });
+}
+
+function setMoment(which, moment) {
+  ui[which].moment = moment;
+  $('sheetBody' + which).querySelectorAll('.mchips button').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.textContent === moment));
+  });
+}
+
+function setText(which, el) {
+  ui[which].text = el.value;
+}
+
+function saveTasting(which) {
+  const b = BOTTLES[0], s = ui[which];
+  const level = Number(s.level), note = Number(s.note);
+  let msg;
+  if (s.source === 'sealed') {
+    if (b.sealed <= 0) { toast(which, 'Aucune bouteille scellée disponible.'); return; }
+    b.sealed -= 1;
+    b.open.unshift(level);
+    msg = `Dégustation enregistrée · bouteille scellée ouverte à ${level} %`;
+  } else {
+    if (b.open.length === 0) { toast(which, 'Aucune bouteille entamée disponible.'); return; }
+    if (level <= 0) {
+      b.open.shift();
+      msg = 'Dégustation enregistrée · bouteille entamée terminée';
+    } else {
+      b.open[0] = level;
+      msg = `Dégustation enregistrée · niveau restant ${level} %`;
+    }
+  }
+  b.tastings.unshift({
+    date: 'Aujourd’hui',
+    rating: note,
+    moment: s.moment,
+    text: (s.text || '').trim() || 'Dégustation notée rapidement.'
+  });
+  renderAll();
+  closeSheet(which);
+  toast(which, msg);
+}
+
+function openSealedDirect(which) {
+  const b = BOTTLES[0];
+  if (b.sealed <= 0) { toast(which, 'Aucune bouteille scellée en stock.'); return; }
+  b.sealed -= 1;
+  b.open.unshift(100);
+  renderAll();
+  toast(which, 'Bouteille scellée ouverte · niveau 100 %');
+}
+
+/* ---------- toast ---------- */
+function toast(which, message) {
+  const el = $('toast' + which);
+  if (!el) return;
+  el.textContent = message;
+  el.classList.add('show');
+  clearTimeout(toastTimers[which]);
+  toastTimers[which] = setTimeout(() => el.classList.remove('show'), 2400);
+}
+
+/* ---------- init ---------- */
+renderAll();
+prepareTaste(3);
+renderSheet(3);
+</script>
+</body></html>

@@ -45,6 +45,14 @@ L'OCR a été renforcé : redressement, agrandissement et contraste avant Tesser
 
 La photo finale est prise en meilleure résolution via `ImageCapture.takePhoto()` quand le navigateur le permet (le flux vidéo reste à 1280×720 pour la détection). Un contrôle qualité local (`src/features/scanner/image-quality.ts`) analyse netteté (variance du Laplacien), exposition, reflets saturés et résolution : les photos inutilisables sont refusées, les photos moyennes sont signalées avant envoi. Sans EAN, un scan photo est identifié et enrichi au moment de la synchronisation (nom, couleur, garde, service).
 
+## Spiritueux
+
+Depuis **Ma cave**, la bascule **Vins / Spiritueux** ouvre la page **Mes spiritueux** sans ajouter d’onglet. Chaque référence porte sa famille (whisky, rhum, cognac, gin, liqueur, autre), son type, sa distillerie, son origine, son âge, son degré, sa contenance, son fût, son année d’embouteillage, son emplacement et son prix. Le stock distingue les **bouteilles scellées** et les **bouteilles entamées** dont le niveau restant (en %) est suivi ; il n’y a pas de fenêtre de garde pour les spiritueux.
+
+La fiche permet d’**ouvrir une scellée** (nouvelle bouteille entamée à 100 %), d’**ajouter du stock** et d’enregistrer une **dégustation** : choix de la bouteille entamée ou d’une scellée à ouvrir, niveau restant après la dégustation, note sur 10, moment (digestif, café, cigare, cocktail, dessert, entre amis) et commentaire. Chaque mutation de stock utilise une clé d’idempotence ; l’archivage d’une référence solde le stock en conservant l’historique. Les routes `/api/spirits`, `/api/spirits-summary`, `/api/spirits/:id`, `/api/spirits/:id/open`, `/api/spirits/:id/stock` et `/api/spirits/:id/tastings` sont couvertes par `server/api/spirits.test.ts`.
+
+Un spiritueux peut être marqué comme **cadeau** avec le switch « C’est un cadeau » à l’ajout et à la modification, accompagné de précisions facultatives « Offert par » et « Occasion ». Le résumé du bar indique le nombre de cadeaux (références non archivées), la liste et la fiche portent un repère Cadeau, et la puce **Cadeaux** filtre le bar via `GET /api/spirits?gift=true`.
+
 ## Collecte dataset (entraînement détecteur / identification)
 
 Depuis l’onglet Scanner, le bouton **Collecte dataset** ouvre un mode de capture guidée en magasin (face, contre-étiquette, goulot, bouteille entière, photo de rayon avec boîtes annotables au doigt). **Rien n’est ajouté à la cave** : les échantillons sont stockés dans une file locale IndexedDB puis envoyés à `/api/dataset/` avec idempotence, pré-labellisés automatiquement (`auto`, jamais `confirmed` sans validation explicite) et exportables en ZIP (`manifest.jsonl` + images + annotations COCO ou YOLO). Les photos sont ré-encodées sans EXIF/GPS et l’export est réservé au propriétaire.

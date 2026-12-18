@@ -37,7 +37,7 @@ test("applique les migrations une fois et garde les données à la réouverture"
   const file = join(directory, "vinora.sqlite")
   try {
     const first = openDatabase({ file, migrationsDirectory: MIGRATIONS })
-    assert.deepEqual(first.migrations, { applied: 11, total: 11 })
+    assert.deepEqual(first.migrations, { applied: 13, total: 13 })
     const ownerId = seedUser(first.db)
     first.db.run(
       `INSERT INTO wines
@@ -48,10 +48,10 @@ test("applique les migrations une fois et garde les données à la réouverture"
     first.db.close()
 
     const second = openDatabase({ file, migrationsDirectory: MIGRATIONS })
-    assert.deepEqual(second.migrations, { applied: 0, total: 11 })
+    assert.deepEqual(second.migrations, { applied: 0, total: 13 })
     assert.equal(second.db.get("SELECT count(*) AS count FROM aura_users")?.count, 1)
     assert.equal(second.db.get("SELECT name FROM wines WHERE user_id = ?", [ownerId])?.name, "Cuvée de test")
-    assert.equal(second.db.all("SELECT version FROM schema_migrations ORDER BY version").length, 11)
+    assert.equal(second.db.all("SELECT version FROM schema_migrations ORDER BY version").length, 13)
     second.db.close()
   } finally {
     rmSync(directory, { recursive: true, force: true })
@@ -82,7 +82,7 @@ test("ajoute la catégorie champagne sans perdre les bouteilles existantes", () 
     before.db.close()
 
     const after = openDatabase({ file, migrationsDirectory: MIGRATIONS })
-    assert.deepEqual(after.migrations, { applied: 1, total: 11 })
+    assert.deepEqual(after.migrations, { applied: 1, total: 13 })
     assert.equal(after.db.get("SELECT wine_type FROM wines WHERE name = 'Cuvée existante'")?.wine_type, "sparkling")
     assert.equal(after.db.get("SELECT grape_name FROM wine_grapes WHERE wine_id = 1")?.grape_name, "Chardonnay")
     assert.deepEqual(
@@ -229,6 +229,75 @@ test("le journal de mouvements est append-only", () => {
       () => db.run("DELETE FROM stock_movements WHERE id = ?", [movementId]),
       /append-only/,
     )
+  } finally {
+    db.close()
+  }
+})
+
+test("les spiritueux isolent les propriétaires et bornent stock et niveaux", () => {
+  const { db } = openDatabase({ file: ":memory:", migrationsDirectory: MIGRATIONS })
+  try {
+    const ownerId = seedUser(db)
+    const otherId = seedUser(db, "other-spirit@example.test")
+    const now = new Date().toISOString()
+    const spiritId = db.run(
+      `INSERT INTO spirits (user_id, name, category, created_at, updated_at)
+       VALUES (?, 'Lagavulin 16 ans', 'whisky', ?, ?)`,
+      [ownerId, now, now],
+    ).lastInsertRowid
+    db.run(
+      "INSERT INTO spirit_stock (spirit_id, user_id, sealed_quantity, updated_at) VALUES (?, ?, 2, ?)",
+      [spiritId, ownerId, now],
+    )
+    assert.throws(
+      () => db.run("UPDATE spirit_stock SET sealed_quantity = -1 WHERE spirit_id = ?", [spiritId]),
+      /CHECK constraint failed/,
+    )
+    assert.throws(
+      () => db.run("UPDATE spirits SET is_gift = 2 WHERE id = ?", [spiritId]),
+      /CHECK constraint failed/,
+    )
+    assert.equal(db.get("SELECT is_gift FROM spirits WHERE id = ?", [spiritId])?.is_gift, 0)
+    assert.throws(
+      () => db.run(
+        `INSERT INTO spirits (user_id, name, category, created_at, updated_at)
+         VALUES (?, 'Catégorie libre', 'bogus', ?, ?)`,
+        [ownerId, now, now],
+      ),
+      /CHECK constraint failed/,
+    )
+    const bottleId = db.run(
+      `INSERT INTO spirit_open_bottles (user_id, spirit_id, fill_percent, opened_at, created_at, updated_at)
+       VALUES (?, ?, 45, ?, ?, ?)`,
+      [ownerId, spiritId, now, now, now],
+    ).lastInsertRowid
+    assert.throws(
+      () => db.run(
+        `INSERT INTO spirit_open_bottles (user_id, spirit_id, fill_percent, opened_at, created_at, updated_at)
+         VALUES (?, ?, 0, ?, ?, ?)`,
+        [ownerId, spiritId, now, now, now],
+      ),
+      /CHECK constraint failed/,
+    )
+    assert.throws(
+      () => db.run(
+        `INSERT INTO spirit_tastings (user_id, spirit_id, source, open_bottle_id, tasted_at, created_at)
+         VALUES (?, ?, 'open', ?, ?, ?)`,
+        [otherId, spiritId, bottleId, now, now],
+      ),
+      /FOREIGN KEY constraint failed/,
+    )
+    db.run(
+      `INSERT INTO spirit_tastings (user_id, spirit_id, source, open_bottle_id, tasted_at, created_at)
+       VALUES (?, ?, 'open', ?, ?, ?)`,
+      [ownerId, spiritId, bottleId, now, now],
+    )
+    db.run(
+      "UPDATE spirit_open_bottles SET fill_percent = 0, finished_at = ? WHERE id = ?",
+      [now, bottleId],
+    )
+    assert.equal(db.get("SELECT fill_percent FROM spirit_open_bottles WHERE id = ?", [bottleId])?.fill_percent, 0)
+    assert.deepEqual(db.all("PRAGMA foreign_key_check"), [])
   } finally {
     db.close()
   }

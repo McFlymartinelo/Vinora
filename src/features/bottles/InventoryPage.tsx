@@ -7,8 +7,10 @@ import { BottleDetailPage } from "./BottleDetailPage"
 import { BottleExitSheet } from "./BottleExitSheet"
 import { BottleFormSheet, type BottleFormValue } from "./BottleFormSheet"
 import { LocationManagerPage } from "../locations/LocationManagerPage"
+import { CollectionSwitch } from "../spirits/CollectionSwitch"
 const CellarConfigPage = lazy(() => import("../cellar/CellarConfigPage").then((module) => ({ default: module.CellarConfigPage })))
 const Cellar3DPage = lazy(() => import("../cellar/Cellar3DPage").then((module) => ({ default: module.Cellar3DPage })))
+const SpiritsPage = lazy(() => import("../spirits/SpiritsPage").then((module) => ({ default: module.SpiritsPage })))
 
 type DrinkStatus = "too_young" | "mature" | "soon" | "overdue"
 type Color = "red" | "white" | "rose" | "orange" | "other"
@@ -83,6 +85,7 @@ export function InventoryPage({
   onInitialSelectionHandled?: () => void
 }) {
   const [view, setView] = useState<InventoryView>(readStoredView)
+  const [collection, setCollection] = useState<"wines" | "spirits">("wines")
   const [summary, setSummary] = useState<CellarSummary | null>(null)
   const [actionBottle, setActionBottle] = useState<BottleRow | null>(null)
   const [searchInput, setSearchInput] = useState("")
@@ -229,6 +232,14 @@ export function InventoryPage({
     }
   }
 
+  if (collection === "spirits") {
+    return (
+      <Suspense fallback={<div className="aura-content"><Skeleton lines={6} /></div>}>
+        <SpiritsPage onSwitchToWines={() => setCollection("wines")} />
+      </Suspense>
+    )
+  }
+
   if (selectedId != null) {
     return (
       <>
@@ -292,6 +303,10 @@ export function InventoryPage({
 
   return (
     <div className="aura-content vinora-inventory">
+      <CollectionSwitch
+        value="wines"
+        onChange={(next) => { if (next === "spirits") setCollection("spirits") }}
+      />
       <div className="vinora-inventory__heading">
         <div>
           <p className="aura-eyebrow">VOTRE COLLECTION</p>
