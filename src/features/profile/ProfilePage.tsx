@@ -10,6 +10,7 @@ import {
 } from "../../aura/react"
 import { BackButton } from "../../BackButton"
 import { PushCard, usePush } from "../../aura/notify/react"
+import { useOnboarding } from "../onboarding/OnboardingProvider"
 import "./profile.css"
 
 const EMPTY_PASSWORD = { current: "", next: "", confirm: "" }
@@ -60,6 +61,7 @@ export function ProfilePage({ onBack, onOpenCellarConfig, onOpenLocations, onOpe
   onOpenFriends: () => void
 }) {
   const { user, updateProfile, changePassword, signOut } = useAuth()
+  const onboarding = useOnboarding()
   const [displayName, setDisplayName] = useState(user?.displayName ?? "")
   const [savingName, setSavingName] = useState(false)
   const [nameError, setNameError] = useState<string | null>(null)
@@ -287,6 +289,18 @@ export function ProfilePage({ onBack, onOpenCellarConfig, onOpenLocations, onOpe
         </div>
       </section>
 
+      <section className="vinora-profile__group-wrap" aria-labelledby="profile-help-title">
+        <h2 className="vinora-profile__lbl" id="profile-help-title">Aide</h2>
+        <div className="vinora-profile__group">
+          <SettingRow
+            icon={<GuideGlyph />}
+            title="Revoir le tutoriel"
+            hint="Les premiers pas : cave, bouteilles, garde"
+            onClick={() => { onboarding.setFocus(null); void onboarding.update({ restart: true }); onBack() }}
+          />
+        </div>
+      </section>
+
       <PwaInstallCard appName="VINORA" title="Emporte VINORA avec toi" description="Ajoute l’appli à ton écran d’accueil. Sur iPhone : Partager → Ajouter à l’écran d’accueil." />
 
       <button type="button" className="vinora-profile__logout" onClick={() => { setNotice(null); setSheet("signout") }}>Se déconnecter</button>
@@ -419,6 +433,15 @@ function SettingRow({ icon, title, hint, value, onClick }: {
       <span className="vinora-profile__row-body"><strong>{title}</strong><small>{hint}</small></span>
       <span className="vinora-profile__row-value">{value}<i aria-hidden="true">›</i></span>
     </button>
+  )
+}
+
+function GuideGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01" />
+    </svg>
   )
 }
 

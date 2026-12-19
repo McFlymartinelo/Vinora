@@ -282,6 +282,20 @@ const cellarConfigSchema = z.object({
   assignments: z.array(cellarAssignmentSchema).min(2).max(8).optional(),
 }).strict()
 
+const onboardingSchema = z.object({
+  welcomeSeen: z.literal(true).optional(),
+  guardSeen: z.literal(true).optional(),
+  dismissed: z.literal(true).optional(),
+  restart: z.literal(true).optional(),
+}).strict()
+
+const onboardingCellarSchema = z.object({
+  type: cellarTypeSchema,
+  capacity: z.number().int().min(6).max(480),
+  shelves: z.number().int().min(2).max(8),
+  temperature: z.number().int().min(4).max(24),
+}).strict()
+
 const identifySchema = z.object({
   barcode: z.string().regex(/^(?:\d{8}|\d{13,14})$/).refine(isValidEan, "EAN invalide.").optional(),
   vintage: year.nullable().optional(),
@@ -600,36 +614,135 @@ export function createVinoraRouter({
     if (next.assignments.length !== next.shelves) {
       throw new ApiError(400, "Le nombre d'affectations doit correspondre au nombre d'étagères.", "validation_error")
     }
-    const now = new Date().toISOString()
-    withTransaction(db, () => {
-      db.run(
-        `INSERT INTO user_settings
-           (user_id, timezone, warning_years, reminders_enabled, weekly_digest_enabled, cellar_temp_c, cellar_type, cellar_capacity, cellar_shelves, created_at, updated_at)
-          VALUES (?, 'Europe/Paris', 2, 1, 0, ?, ?, ?, ?, ?, ?)
-          ON CONFLICT(user_id) DO UPDATE SET
-            cellar_temp_c = excluded.cellar_temp_c,
-            cellar_type = excluded.cellar_type,
-            cellar_capacity = excluded.cellar_capacity,
-            cellar_shelves = excluded.cellar_shelves,
-            updated_at = excluded.updated_at`,
-        [user.id, next.temperature, next.type, next.capacity, next.shelves, now, now],
-      )
-      db.run("DELETE FROM cellar_shelf_assignments WHERE user_id = ?", [user.id])
-      next.assignments.forEach((assignment, index) => {
-        db.run(
-          "INSERT INTO cellar_shelf_assignments (user_id, shelf_no, assignment, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
-          [user.id, index + 1, assignment, now, now],
-        )
-      })
-    })
+    withTransaction(db, () => writeCellarConfig(user.id, next))
     res.json(readCellarConfig(user.id))
   })
+  /** À appeler dans une transaction. */
+  const writeCellarConfig = (userId: number, next: ReturnType<typeof readCellarConfig>) => {
+    const now = new Date().toISOString()
+    db.run(
+      `INSERT INTO user_settings
+         (user_id, timezone, warning_years, reminders_enabled, weekly_digest_enabled, cellar_temp_c, cellar_type, cellar_capacity, cellar_shelves, created_at, updated_at)
+        VALUES (?, 'Europe/Paris', 2, 1, 0, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id) DO UPDATE SET
+          cellar_temp_c = excluded.cellar_temp_c,
+          cellar_type = excluded.cellar_type,
+          cellar_capacity = excluded.cellar_capacity,
+          cellar_shelves = excluded.cellar_shelves,
+          updated_at = excluded.updated_at`,
+      [userId, next.temperature, next.type, next.capacity, next.shelves, now, now],
+    )
+    db.run("DELETE FROM cellar_shelf_assignments WHERE user_id = ?", [userId])
+    next.assignments.forEach((assignment, index) => {
+      db.run(
+        "INSERT INTO cellar_shelf_assignments (user_id, shelf_no, assignment, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+        [userId, index + 1, assignment, now, now],
+      )
+    })
+  }
   router.get("/cellar-config", asyncRoute(async (req, res) => {
     const user = await requireUser(req, auth)
     res.json(readCellarConfig(user.id))
   }))
   router.put("/cellar-config", updateCellarConfig)
   router.patch("/cellar-config", updateCellarConfig)
+
+  const readOnboarding = (userId: number) => {
+    const facts = db.get(
+      `SELECT
+         (SELECT count(*) FROM locations WHERE user_id = ? AND archived_at IS NULL) AS locations,
+         (SELECT count(*) FROM wines WHERE user_id = ? AND archived_at IS NULL) AS wines,
+         (SELECT COALESCE(sum(quantity_on_hand), 0) FROM stock_positions WHERE user_id = ?) AS stock,
+         (SELECT sp.wine_id FROM stock_positions sp JOIN wines w ON w.id = sp.wine_id AND w.user_id = sp.user_id
+           WHERE sp.user_id = ? AND sp.quantity_on_hand > 0 AND w.archived_at IS NULL
+           ORDER BY sp.created_at DESC, sp.id DESC LIMIT 1) AS stocked_wine_id,
+         (SELECT id FROM wines WHERE user_id = ? AND archived_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 1) AS latest_wine_id`,
+      [userId, userId, userId, userId, userId],
+    ) as { locations: number; wines: number; stock: number; stocked_wine_id: number | null; latest_wine_id: number | null }
+    let row = db.get(
+      "SELECT welcome_seen_at, guard_seen_at, dismissed_at FROM user_onboarding WHERE user_id = ?",
+      [userId],
+    ) as { welcome_seen_at: string | null; guard_seen_at: string | null; dismissed_at: string | null } | undefined
+    if (!row && Number(facts.wines) > 0) {
+      // Compte antérieur au tutoriel : il connaît déjà l'app, on ne lui montre rien.
+      const now = new Date().toISOString()
+      db.run(
+        "INSERT OR IGNORE INTO user_onboarding (user_id, welcome_seen_at, dismissed_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+        [userId, now, now, now, now],
+      )
+      row = { welcome_seen_at: now, guard_seen_at: null, dismissed_at: now }
+    }
+    const steps = {
+      cellar: Number(facts.locations) > 0,
+      bottle: Number(facts.wines) > 0,
+      placed: Number(facts.stock) > 0,
+      guard: Boolean(row?.guard_seen_at),
+    }
+    return {
+      welcomeSeen: Boolean(row?.welcome_seen_at),
+      dismissed: Boolean(row?.dismissed_at),
+      steps,
+      completed: steps.cellar && steps.bottle && steps.placed && steps.guard,
+      bottleId: facts.stocked_wine_id ?? facts.latest_wine_id ?? null,
+    }
+  }
+  const touchOnboarding = (userId: number, column: "welcome_seen_at" | "guard_seen_at" | "dismissed_at") => {
+    const now = new Date().toISOString()
+    db.run(
+      `INSERT INTO user_onboarding (user_id, ${column}, created_at, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET ${column} = COALESCE(user_onboarding.${column}, excluded.${column}), updated_at = excluded.updated_at`,
+      [userId, now, now, now],
+    )
+  }
+  router.get("/onboarding", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    res.json(readOnboarding(user.id))
+  }))
+  router.patch("/onboarding", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const input = parse(onboardingSchema, req.body)
+    withTransaction(db, () => {
+      if (input.restart) {
+        const now = new Date().toISOString()
+        db.run(
+          `INSERT INTO user_onboarding (user_id, created_at, updated_at) VALUES (?, ?, ?)
+           ON CONFLICT(user_id) DO UPDATE SET welcome_seen_at = NULL, guard_seen_at = NULL, dismissed_at = NULL, updated_at = excluded.updated_at`,
+          [user.id, now, now],
+        )
+      }
+      if (input.welcomeSeen) touchOnboarding(user.id, "welcome_seen_at")
+      if (input.guardSeen) touchOnboarding(user.id, "guard_seen_at")
+      if (input.dismissed) touchOnboarding(user.id, "dismissed_at")
+    })
+    res.json(readOnboarding(user.id))
+  }))
+  router.post("/onboarding/cellar", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const input = parse(onboardingCellarSchema, req.body)
+    const current = readCellarConfig(user.id)
+    const assignments = Array.from({ length: input.shelves }, (_, index) =>
+      current.assignments[index] ?? DEFAULT_ASSIGNMENTS[index % DEFAULT_ASSIGNMENTS.length])
+    const config = { type: input.type, capacity: input.capacity, shelves: input.shelves, temperature: input.temperature, assignments }
+    const createdLocations = withTransaction(db, () => {
+      writeCellarConfig(user.id, config)
+      const existing = db.get("SELECT count(*) AS n FROM locations WHERE user_id = ? AND archived_at IS NULL", [user.id]) as { n: number }
+      // Une cave déjà décrite par ses emplacements n'est pas dupliquée.
+      if (Number(existing.n) > 0) return 0
+      const now = new Date().toISOString()
+      const rootId = db.run(
+        "INSERT INTO locations (user_id, parent_id, name, kind, sort_order, created_at, updated_at) VALUES (?, NULL, ?, 'cellar', 0, ?, ?)",
+        [user.id, "Ma cave", now, now],
+      ).lastInsertRowid
+      assignments.forEach((assignment, index) => {
+        db.run(
+          "INSERT INTO locations (user_id, parent_id, name, kind, sort_order, created_at, updated_at) VALUES (?, ?, ?, 'shelf', ?, ?, ?)",
+          [user.id, rootId, `Étagère ${index + 1} · ${assignment}`, index + 1, now, now],
+        )
+      })
+      return assignments.length + 1
+    })
+    res.status(201).json({ ...readOnboarding(user.id), cellar: readCellarConfig(user.id), createdLocations })
+  }))
 
   router.get("/cellar-stock", asyncRoute(async (req, res) => {
     const user = await requireUser(req, auth)

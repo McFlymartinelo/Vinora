@@ -10,6 +10,8 @@ import { TastingFormSheet, ratingWord, type TastingNotes } from "../tastings/Tas
 import { StockOperationSheet } from "../stock/StockOperationSheet"
 import type { BottleFormValue } from "./BottleFormSheet"
 import { announceInventoryChanged } from "../../shared/app-events"
+import { CoachMark } from "../onboarding/CoachMark"
+import { useOnboarding } from "../onboarding/OnboardingProvider"
 import { getCellarStatus, getPreparationAdvice, type CellarStatusInfo } from "../../../lib/wineRules"
 
 interface BottleDetail extends BottleFormValue {
@@ -94,6 +96,7 @@ export function BottleDetailPage({
     position: BottleDetail["positions"][number]
   } | null>(null)
   const { notify } = useNotify()
+  const onboarding = useOnboarding()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -189,8 +192,26 @@ export function BottleDetailPage({
   ]
   const hasService = bottle.sommelierNote || (bottle.foodPairings && bottle.foodPairings.length > 0)
 
+  const guideSteps = onboarding.state?.steps
+  const guideReady = Boolean(guideSteps?.cellar && guideSteps.bottle && guideSteps.placed)
+
   return (
     <div className="aura-content vinora-bottle-detail vinora-fiche">
+      {onboarding.focus === "guard" && onboarding.active && !tastingOpen && !purchaseOpen && !menuOpen ? (
+        <CoachMark
+          selector='[data-tour="guard-window"]'
+          eyebrow="Étape 4"
+          title="Quand la boire ?"
+          text={`La barre montre la fenêtre de garde de ce vin et où nous en sommes aujourd’hui. Le statut « ${status.label} » est toujours écrit en toutes lettres, et les années restent modifiables. Quand vous l’ouvrez, « Déguster » retire la bouteille du stock et garde votre note.`}
+          progress="5 / 5"
+          primaryLabel={guideReady ? "Terminer" : "Compris"}
+          onPrimary={() => {
+            void onboarding.update({ guardSeen: true })
+            onboarding.setFocus(guideReady ? "finished" : null)
+          }}
+          onSkip={onboarding.skip}
+        />
+      ) : null}
       <div className="vinora-fiche__bar">
         <BackButton onClick={onBack} />
         <button type="button" className="vinora-fiche__menu" aria-label="Plus d’actions" onClick={() => setMenuOpen(true)}>⋯</button>
@@ -210,7 +231,7 @@ export function BottleDetailPage({
             <BottleTile color={bottle.color} className="vinora-fiche__label vinora-fiche__label--tile" />
           )}
         </div>
-        <div className="vinora-fiche__gauge">
+        <div className="vinora-fiche__gauge" data-tour="guard-window">
           <div className="vinora-fiche__gauge-track" role="img" aria-label={`Fenêtre de garde ${bottle.drinkFromYear} à ${bottle.drinkToYear}, apogée ${peakStartYear} à ${peakEndYear}`}>
             <i className="vinora-fiche__gauge-window" style={{ left: `${gaugePos(bottle.drinkFromYear)}%`, width: `${Math.max(2, gaugePos(bottle.drinkToYear) - gaugePos(bottle.drinkFromYear))}%` }} />
             <i className="vinora-fiche__gauge-peak" style={{ left: `${gaugePos(peakStartYear)}%`, width: `${Math.max(2, gaugePos(peakEndYear) - gaugePos(peakStartYear))}%` }} />

@@ -119,6 +119,10 @@ Le calcul et la marge sont expliqués dans `ARCHITECTURE.md`. Les années de gar
 
 ## 10. Parcours et retours d’interface
 
+### Premiers pas (tutoriel)
+
+À la première connexion d’un compte sans bouteille, un écran de bienvenue présente les trois promesses de VINORA. L’accueil affiche ensuite la carte **Premiers pas** : décrire sa cave, ajouter une bouteille, la ranger sur une étagère, comprendre la fenêtre de garde. L’ordre est imposé, les étapes suivantes disent pourquoi elles attendent. Chaque étape est validée par l’action réelle (emplacements créés, référence enregistrée, stock positif), et une bulle à la fois pointe l’élément concerné, sans bloquer l’écran ; « Passer le tuto » reste toujours visible. Décrire sa cave crée aussi les emplacements « Ma cave » et « Étagère n · affectation ». Un compte qui avait déjà des bouteilles ne voit pas le tutoriel ; Profil › Aide › **Revoir le tutoriel** le relance. Maquette : `maquette-tutoriel.html`.
+
 ### Ajouter une bouteille
 
 Depuis **Scanner**, le scan ou la recherche manuelle propose les données disponibles ; l’utilisateur les corrige, saisit les informations d’achat et confirme l’emplacement. Après succès, VINORA indique la quantité réellement ajoutée et propose d’ouvrir la fiche. Un EAN inconnu ouvre le même formulaire sans bloquer la saisie manuelle.

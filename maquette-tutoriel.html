@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f6f2e9">
+<title>VINORA — Maquette : premiers pas (tutoriel)</title>
+<style>
+:root{--bg:#f6f2e9;--paper:#fffdf8;--ink:#302725;--muted:#817873;--line:#e9e1d6;--wine:#6E2337;--dark:#4a1d2b;--olive:#667653;--gold:#bd9452;--amber:#b07a3c;--serif:'Bricolage Grotesque',Georgia,serif;--sans:'Inter Tight',Inter,'Segoe UI',Arial,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans)}button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+.shell{max-width:1180px;margin:auto;padding:0 30px 60px}
+.topbar{height:76px;display:flex;align-items:center;justify-content:space-between;gap:18px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;color:var(--wine);font-weight:750;letter-spacing:.18em}
+.mark{width:37px;height:37px;border:1px solid #d5bdad;border-radius:50%;display:grid;place-items:center;font:italic 24px Georgia,serif;letter-spacing:0}
+.badge-demo{font-size:10px;letter-spacing:.12em;color:var(--muted);border:1px dashed #cdbda9;border-radius:6px;padding:5px 8px}
+.layout{display:grid;grid-template-columns:400px 1fr;gap:44px;padding-top:34px;align-items:start}
+.eyebrow{font-size:11px;letter-spacing:.16em;color:var(--wine);font-weight:700;margin:0 0 9px;text-transform:uppercase}
+h1{font:500 clamp(28px,3.4vw,40px)/1.12 var(--serif);letter-spacing:-.03em;margin:0}
+.lead{color:var(--muted);margin:10px 0 22px;max-width:560px}
+
+/* ---------- Téléphone ---------- */
+.phone{width:390px;height:min(800px,calc(100vh - 40px));min-height:680px;border-radius:46px;background:#1d1517;padding:11px;box-shadow:0 30px 60px -30px #4a1d2b66;position:sticky;top:20px}
+.screen{position:relative;width:100%;height:100%;border-radius:36px;overflow:hidden;background:var(--bg);display:flex;flex-direction:column}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:13px;font-weight:600}
+.content{flex:1;overflow:auto;padding:4px 18px 18px;position:relative}
+.appbar{display:flex;align-items:center;justify-content:space-between;height:52px}
+.appbar .brand{font-size:13px}.appbar .mark{width:30px;height:30px;font-size:18px}
+.avatar{width:34px;height:34px;border-radius:50%;background:#efe5d9;display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--wine)}
+.tabs{flex:none;height:72px;border-top:1px solid var(--line);background:var(--paper);display:grid;grid-template-columns:repeat(3,1fr);align-items:center;padding-bottom:8px;position:relative}
+.tab{display:grid;justify-items:center;gap:2px;font-size:11px;color:var(--muted);background:none;border:0;padding:6px 0}
+.tab svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tab.on{color:var(--wine);font-weight:600}
+.tab.cta .ring{width:52px;height:52px;border-radius:50%;background:var(--wine);color:#fff;display:grid;place-items:center;margin-top:-26px;box-shadow:0 8px 18px -8px var(--wine)}
+.tab.cta .ring svg{width:24px;height:24px}
+
+/* composants app */
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:16px}
+.hero{background:var(--dark);color:#fff8f0;border-radius:18px;padding:18px}
+.hero .eyebrow{color:#e0b9a9}.hero h2{font:500 22px/1.2 var(--serif);margin:0 0 4px}.hero p{color:#e7d2c7;font-size:13px;margin:0}
+.btn{border:1px solid var(--line);border-radius:11px;padding:11px 16px;background:var(--paper);font-weight:600;transition:.15s;min-height:44px}
+.btn.primary{background:var(--wine);border-color:var(--wine);color:#fff}.btn.primary:hover{background:#5a1d2d}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}.btn.block{width:100%}
+.btn.light{background:#fff8f0;color:var(--dark);border-color:transparent}
+.sec-title{font:500 17px var(--serif);margin:20px 0 8px;display:flex;justify-content:space-between;align-items:baseline}
+.sec-title small{font:12px var(--sans);color:var(--muted)}
+.muted{color:var(--muted)}.small{font-size:12px}
+.stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.stat{background:var(--paper);border:1px solid var(--line);border-radius:13px;padding:10px 12px}.stat strong{display:block;font:500 22px var(--serif)}.stat span{font-size:11px;color:var(--muted)}
+.empty{border:1px dashed #d6c7b6;border-radius:14px;padding:16px;text-align:center;color:var(--muted);font-size:13px}
+
+/* checklist premiers pas */
+.check{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:6px}
+.check-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.check-head h3{font:500 18px var(--serif);margin:0}
+.progress{height:7px;border-radius:9px;background:#ece4d8;overflow:hidden;margin:10px 0 6px}.progress i{display:block;height:100%;background:var(--olive);border-radius:9px;transition:width .4s}
+.step{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.step:first-of-type{border-top:0}
+.dot{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:#efe6da;color:var(--muted)}
+.step.done .dot{background:#e4eadb;color:var(--olive)}.step.current .dot{background:var(--wine);color:#fff}
+.step strong{display:block;font-size:14px}.step small{color:var(--muted);font-size:12px}
+.step.done strong{color:var(--muted);text-decoration:line-through;text-decoration-color:#c9bcae}
+.step.locked{opacity:.55}
+.go{font-size:12px;font-weight:600;color:var(--wine);background:#f6ebe7;border:0;border-radius:999px;padding:7px 11px}
+.lock{font-size:11px;color:var(--muted)}
+
+/* bienvenue */
+.welcome{position:absolute;inset:0;background:var(--dark);color:#fff8f0;display:flex;flex-direction:column;padding:60px 26px 30px;z-index:20}
+.welcome .mark{border-color:#ffffff44;color:#fff8f0;width:52px;height:52px;font-size:30px}
+.welcome h2{font:500 30px/1.1 var(--serif);margin:26px 0 10px;letter-spacing:-.02em}
+.welcome p{color:#e7d2c7;margin:0}
+.slides{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px}
+.promise{display:grid;grid-template-columns:42px 1fr;gap:12px;align-items:start;background:#ffffff0d;border:1px solid #ffffff17;border-radius:14px;padding:13px}
+.promise .ic{width:42px;height:42px;border-radius:11px;background:#ffffff14;display:grid;place-items:center}
+.promise svg{width:22px;height:22px;fill:none;stroke:#f2d9cc;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.promise strong{display:block;font-size:15px}.promise span{font-size:13px;color:#d9bdb0}
+.welcome .btn.ghost{color:#d9bdb0}
+
+/* coach mark */
+.veil{position:absolute;inset:0;background:#1d151799;z-index:10;pointer-events:none;transition:opacity .2s}
+.spot{position:relative;z-index:11;box-shadow:0 0 0 4px #fff8f0,0 0 0 7px var(--wine);border-radius:14px}
+.tip{position:absolute;z-index:12;left:16px;right:16px;background:var(--paper);border-radius:16px;padding:15px 16px;box-shadow:0 18px 40px -16px #0007;animation:pop .25s ease}
+.tip .eyebrow{margin-bottom:4px}.tip h4{font:500 17px/1.25 var(--serif);margin:0 0 4px}.tip p{margin:0;font-size:13px;color:var(--muted)}
+.tip .row{display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:8px}
+.tip .btn{min-height:38px;padding:8px 13px;font-size:13px}
+.tip .count{font-size:11px;color:var(--muted)}
+.tip::after{content:"";position:absolute;width:14px;height:14px;background:var(--paper);transform:rotate(45deg);left:var(--ax,50%);margin-left:-7px}
+.tip.down::after{bottom:-7px}.tip.up::after{top:-7px}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* config cave */
+.types{display:grid;gap:9px;margin-top:6px}
+.type{display:grid;grid-template-columns:40px 1fr;gap:12px;text-align:left;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:13px;align-items:center}
+.type .ic{width:40px;height:40px;border-radius:10px;background:#f1e8dd;color:var(--wine);display:grid;place-items:center;font-weight:700}
+.type.sel{border-color:var(--wine);box-shadow:0 0 0 2px #6e23371f;background:#fdf8f5}
+.type strong{display:block;font-size:14px}.type span{font-size:12px;color:var(--muted)}
+.ctrl{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.ctrl:first-child{border-top:0}
+.stepper{display:flex;align-items:center;gap:10px}.stepper button{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--paper);font-size:17px}
+.stepper b{font:500 20px var(--serif);min-width:34px;text-align:center}
+.mini{display:flex;flex-direction:column;gap:4px;background:var(--dark);border-radius:12px;padding:10px;margin-top:10px}
+.mini i{height:18px;border-radius:4px;display:flex;align-items:center;padding:0 8px;color:#fff;font-size:10px;font-style:normal}
+
+/* scanner */
+.cam{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,#3d2b2d,#140e10 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff8f0}
+.frame{width:210px;height:300px;border-radius:24px;border:2px solid #ffffffaa;position:relative;display:grid;place-items:center}
+.frame .bottle{width:76px;height:250px;border-radius:30px 30px 14px 14px;background:linear-gradient(90deg,#2a0f17,#5a1d2d 45%,#2a0f17);position:relative}
+.frame .bottle::before{content:"";position:absolute;left:24px;right:24px;top:-60px;height:70px;background:linear-gradient(90deg,#2a0f17,#5a1d2d 45%,#2a0f17);border-radius:6px 6px 0 0}
+.frame .label{position:absolute;left:8px;right:8px;top:110px;height:74px;background:#efe3cf;border-radius:4px;display:grid;place-items:center;text-align:center;font:500 9px/1.2 var(--serif);color:#4a1d2b;padding:4px}
+.scanline{position:absolute;left:10px;right:10px;height:2px;background:#f2d9cc;box-shadow:0 0 12px #f2d9cc;animation:scan 2.2s ease-in-out infinite}
+@keyframes scan{0%,100%{top:20px}50%{top:275px}}
+.cam .hint{margin-top:18px;font-size:13px;color:#d9bdb0;text-align:center;max-width:260px}
+.cam-actions{position:absolute;bottom:24px;left:18px;right:18px;display:flex;gap:8px}
+.cam-actions .btn{flex:1;background:#ffffff14;border-color:#ffffff22;color:#fff8f0}
+.shutter{width:70px;height:70px;border-radius:50%;border:4px solid #fff8f0;background:#ffffff22;margin:22px auto 0;display:block}
+
+/* sheet résultat */
+.sheet{position:absolute;left:0;right:0;bottom:0;top:90px;background:var(--paper);border-radius:22px 22px 0 0;padding:10px 18px 18px;overflow:auto;z-index:5;box-shadow:0 -14px 40px -20px #0006;animation:up .3s ease}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.grab{width:40px;height:5px;border-radius:3px;background:#ddd2c4;margin:0 auto 12px}
+.field{display:grid;gap:4px;margin-top:11px}.field label{font-size:12px;color:var(--muted)}
+.field .inp{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);font-size:14px;display:flex;justify-content:space-between}
+.field .inp.found{border-color:#c9d3b9;background:#f4f6ef}
+.pill{font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--olive);background:#e9eee0;border-radius:999px;padding:2px 7px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* fiche */
+.badge{display:inline-flex;gap:6px;align-items:center;font-size:12px;font-weight:600;border-radius:999px;padding:4px 10px}
+.badge.ok{background:#e9eee0;color:var(--olive)}.badge.young{background:#efe6da;color:#6e6259}
+.window{margin-top:12px}
+.bar{position:relative;height:10px;border-radius:9px;background:linear-gradient(90deg,#e8dfd3 0 30%,#c8d3b6 30% 80%,#ecd6b8 80%);margin:10px 0 4px}
+.bar b{position:absolute;top:-5px;width:4px;height:20px;border-radius:2px;background:var(--ink)}
+.ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+.line{display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);font-size:13px}.line span{color:var(--muted)}
+
+/* fin */
+.done-wrap{text-align:center;padding-top:30px}
+.seal{width:84px;height:84px;margin:0 auto 14px;border-radius:50%;background:#e9eee0;display:grid;place-items:center}
+.seal svg{width:40px;height:40px;stroke:var(--olive);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.next{display:grid;grid-template-columns:36px 1fr;gap:10px;text-align:left;padding:11px 0;border-top:1px solid var(--line);align-items:center}
+.next .ic{width:36px;height:36px;border-radius:10px;background:#f1e8dd;color:var(--wine);display:grid;place-items:center;font-size:13px;font-weight:700}
+.next strong{display:block;font-size:14px}.next span{font-size:12px;color:var(--muted)}
+
+.toast{position:absolute;left:18px;right:18px;top:56px;z-index:30;background:var(--dark);color:#fff8f0;border-radius:13px;padding:12px 14px;font-size:13px;animation:pop .25s ease;display:flex;gap:10px;align-items:center}
+.toast i{width:22px;height:22px;border-radius:50%;background:#e9eee0;color:var(--olive);display:grid;place-items:center;font-style:normal;font-weight:700;flex:none}
+
+/* ---------- Panneau d'explication ---------- */
+.flow{display:grid;gap:0;margin:0;padding:0;list-style:none;border-left:2px solid var(--line)}
+.flow li{position:relative;padding:0 0 16px 22px}
+.flow li::before{content:"";position:absolute;left:-7px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--bg);border:2px solid #d3c5b5}
+.flow li.on::before{background:var(--wine);border-color:var(--wine)}
+.flow li.past::before{background:var(--olive);border-color:var(--olive)}
+.flow button{all:unset;cursor:pointer;display:block}
+.flow strong{font-size:14px;display:block}.flow li.on strong{color:var(--wine)}
+.flow span{font-size:12px;color:var(--muted)}
+.notes{margin-top:22px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.notes h3{font:500 17px var(--serif);margin:0 0 6px}.notes p,.notes li{font-size:13px;color:#5f5650;margin:4px 0}
+.notes ul{margin:4px 0 0;padding-left:18px}
+.rules{margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.rules .notes{margin:0}
+.ctrls{display:flex;gap:8px;margin-top:18px}
+.footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:#948a82;font-size:11px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media(max-width:960px){.layout{grid-template-columns:1fr}.phone{position:static;margin:auto}.rules{grid-template-columns:1fr}}
+@media(max-width:440px){.shell{padding:0 10px 40px}.phone{width:100%;height:760px;border-radius:0;padding:0;background:none;box-shadow:none}.screen{border-radius:0}.badge-demo{display:none}}
+</style></head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <div class="brand"><span class="mark">V</span><span>VINORA</span></div>
+    <div class="badge-demo">MAQUETTE · TUTORIEL PREMIERS PAS</div>
+  </header>
+
+  <div class="layout">
+    <div class="phone"><div class="screen" id="screen"></div></div>
+
+    <aside>
+      <p class="eyebrow">Parcours d'accueil</p>
+      <h1>Premiers pas dans VINORA</h1>
+      <p class="lead">Un nouveau membre arrive sur une cave vide. Le tutoriel le guide dans le bon ordre : d'abord décrire sa cave, puis y ranger ses bouteilles, et enfin comprendre quand les boire. Cliquez dans le téléphone pour suivre le parcours, ou sautez à une étape ci-dessous.</p>
+      <ol class="flow" id="flow"></ol>
+      <div class="ctrls"><button class="btn" onclick="go(state.i-1)">← Étape précédente</button><button class="btn primary" onclick="go(state.i+1)">Étape suivante →</button><button class="btn ghost" onclick="reset()">Recommencer</button></div>
+      <div class="notes" id="notes"></div>
+      <div class="rules">
+        <div class="notes"><h3>Principes</h3><ul>
+          <li>Jamais bloquant : « Passer » est toujours visible, la liste reste sur l'accueil.</li>
+          <li>On agit dans les vrais écrans, pas dans un diaporama : l'étape est validée par l'action réelle (cave créée, bouteille ajoutée).</li>
+          <li>Ordre imposé doucement : « Ajouter une bouteille » reste verrouillé tant que la cave n'existe pas, avec la raison écrite.</li>
+          <li>Une bulle à la fois, texte court, toujours une sortie.</li>
+        </ul></div>
+        <div class="notes"><h3>Après le tutoriel</h3><ul>
+          <li>La carte « Premiers pas » disparaît de l'accueil une fois les 4 étapes faites (ou masquée par l'utilisateur).</li>
+          <li>Profil › Aide › <b>Revoir le tutoriel</b> relance le parcours.</li>
+          <li>Un compte qui a déjà des bouteilles ne voit pas le tutoriel : ses étapes sont cochées d'office.</li>
+          <li>Progression enregistrée côté serveur, pour la retrouver sur un autre appareil.</li>
+        </ul></div>
+      </div>
+    </aside>
+  </div>
+  <footer class="footer"><span>VINORA · Votre cave, au bon moment.</span><span>Prototype interactif — aucune donnée n'est envoyée ni enregistrée. Vin d'exemple fictif.</span></footer>
+</div>
+
+<script>
+const I={
+  home:'<svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-6h6v6"/></svg>',
+  scan:'<svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M7 12h10M9 10v4m3-4v4m3-4v4"/></svg>',
+  cellar:'<svg viewBox="0 0 24 24"><path d="M8 3h8v3l-1.5 2v3c0 2 3 3.5 3 6v1a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3v-1c0-2.5 3-4 3-6V8L8 6V3Z"/><path d="M8 15c2.5 1 5.5 1 8 0"/></svg>',
+  box:'<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16"/></svg>',
+  clock:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  glass:'<svg viewBox="0 0 24 24"><path d="M7 3h10l-1 7a4 4 0 0 1-8 0L7 3Z"/><path d="M12 14v6M8.5 21h7"/></svg>',
+  check:'<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>'
+};
+const STEPS=[
+  {id:'welcome',name:'Bienvenue',desc:'Écran plein, à la première connexion.',
+   notes:'<h3>Écran de bienvenue</h3><p>Affiché une seule fois, juste après la connexion d\'un compte sans cave. Trois promesses, pas plus, reprises des trois questions de VINORA. « Plus tard » ouvre l\'accueil avec la liste Premiers pas, sans bulle.</p>'},
+  {id:'home0',name:'Liste « Premiers pas »',desc:'Accueil vide + carte de 4 étapes.',
+   notes:'<h3>La carte Premiers pas</h3><p>Elle prend la place de la carte héro tant que la cave est vide. Les quatre étapes sont dans l\'ordre ; seule la première est active. Les étapes suivantes affichent pourquoi elles attendent (« Créez d\'abord votre cave »).</p>'},
+  {id:'cellar',name:'1 · Décrire ma cave',desc:'Type, capacité, étagères.',
+   notes:'<h3>Étape 1 : la cave</h3><p>Version courte de l\'écran <b>Configurer ma cave</b> existant : type d\'équipement, capacité et nombre d\'étagères. L\'attribution fine des étagères et la vue 3D restent accessibles plus tard depuis Ma cave. Une bulle explique pourquoi on commence par là : chaque bouteille aura une place.</p>'},
+  {id:'home1',name:'Retour à l\'accueil',desc:'Étape 1 cochée, bulle sur Scanner.',
+   notes:'<h3>Enchaînement</h3><p>Confirmation brève, l\'étape 1 se coche, la barre avance. Une bulle pointe l\'onglet <b>Scanner</b> : c\'est le chemin normal pour ajouter une bouteille. Le lien de la carte y mène aussi.</p>'},
+  {id:'scan',name:'2 · Ajouter une bouteille',desc:'Scanner l\'étiquette ou saisir à la main.',
+   notes:'<h3>Étape 2 : la première bouteille</h3><p>Une bulle unique explique les deux options : viser l\'étiquette ou le code-barres, ou <b>Saisir à la main</b>. La permission caméra est demandée à ce moment, avec la saisie manuelle en alternative si elle est refusée.</p>'},
+  {id:'sheet',name:'3 · La ranger',desc:'Fiche préremplie + choix de l\'étagère.',
+   notes:'<h3>Étape 3 : la ranger</h3><p>Les champs trouvés sont marqués « Trouvé » ; les inconnus restent vides. La bulle pointe <b>l\'emplacement</b> : les étagères créées à l\'étape 1 apparaissent ici, ce qui donne du sens à l\'ordre du parcours.</p>'},
+  {id:'detail',name:'4 · Quand la boire ?',desc:'Fiche, fenêtre de garde, Déguster.',
+   notes:'<h3>Étape 4 : comprendre la garde</h3><p>Après l\'ajout, on ouvre la fiche. La bulle explique la fenêtre de garde (statut écrit en toutes lettres, années modifiables) puis montre le bouton <b>Déguster</b> qui retire la bouteille du stock.</p>'},
+  {id:'end',name:'C\'est prêt',desc:'Récap + pistes pour la suite.',
+   notes:'<h3>Fin du parcours</h3><p>Récapitulatif concret de ce qui a été créé, puis trois pistes facultatives (conseiller, alertes, statistiques), sans bulles supplémentaires. La carte Premiers pas disparaît de l\'accueil.</p>'}
+];
+const state={i:0,type:'vieillissement',cap:60,shelves:4,toast:null};
+const $=s=>document.querySelector(s);
+
+function tabs(active,spot){
+  const t=(id,label,ic,extra='')=>`<button class="tab ${active===id?'on':''} ${extra}" onclick="${id==='scanner'?'go(4)':id==='home'?'go(state.i>=3?3:1)':''}">${extra?`<span class="ring ${spot?'spot':''}" style="${spot?'border-radius:50%':''}">${ic}</span>`:ic}<span>${label}</span></button>`;
+  return `<nav class="tabs">${t('home','Accueil',I.home)}${t('scanner','Scanner',I.scan,'cta')}${t('cellar','Ma cave',I.cellar)}</nav>`;
+}
+const status=`<div class="status"><span>9:41</span><span>●●● ◔</span></div>`;
+const appbar=(title)=>`<div class="appbar">${title?`<button class="btn ghost" style="padding:0;min-height:0" onclick="go(state.i-1)">‹ Retour</button><strong>${title}</strong><span style="width:50px"></span>`:`<div class="brand"><span class="mark">V</span><span>VINORA</span></div><span class="avatar">CL</span>`}</div>`;
+
+function checklist(done){
+  const items=[
+    ['Décrire ma cave','Type, capacité, étagères','go(2)'],
+    ['Ajouter ma première bouteille','Scanner ou saisie manuelle','go(4)'],
+    ['La ranger sur une étagère','Pour la retrouver en un coup d\'œil','go(5)'],
+    ['Savoir quand la boire','Lire la fenêtre de garde','go(6)']
+  ];
+  return `<section class="check" id="checklist">
+    <div class="check-head"><h3>Premiers pas</h3><button class="btn ghost small" style="min-height:0;padding:4px" onclick="go(7)">Masquer</button></div>
+    <div class="progress"><i style="width:${done*25}%"></i></div><div class="small muted">${done} sur 4 · environ 3 minutes</div>
+    ${items.map((it,n)=>{const cls=n<done?'done':n===done?'current':'locked';
+      return `<div class="step ${cls}"><span class="dot">${n<done?'✓':n+1}</span><div><strong>${it[0]}</strong><small>${n>done?(n===1?'Créez d\'abord votre cave':'Après l\'étape '+(n)):it[1]}</small></div>${cls==='current'?`<button class="go" onclick="${it[2]}">Commencer</button>`:cls==='locked'?'<span class="lock">Verrouillé</span>':''}</div>`}).join('')}
+  </section>`;
+}
+
+function tip({eyebrow,title,text,top,bottom,dir='down',ax='50%',next,nextLabel='Suivant',skip=true,count}){
+  const pos=top!=null?`top:${top}px`:`bottom:${bottom}px`;
+  return `<div class="tip ${dir}" style="${pos};--ax:${ax}" role="dialog" aria-label="${title}">
+    ${eyebrow?`<p class="eyebrow">${eyebrow}</p>`:''}<h4>${title}</h4><p>${text}</p>
+    <div class="row"><span class="count">${count||''}</span><span>${skip?`<button class="btn ghost" onclick="go(7)">Passer le tuto</button>`:''}${next?`<button class="btn primary" onclick="${next}">${nextLabel}</button>`:''}</span></div></div>`;
+}
+
+const SCREENS={
+  welcome:()=>`${status}<div class="welcome">
+    <span class="mark">V</span>
+    <h2>Bienvenue dans votre cave, Camille.</h2>
+    <p>En trois minutes, on installe l'essentiel ensemble.</p>
+    <div class="slides">
+      <div class="promise"><span class="ic">${I.box}</span><div><strong>Savoir ce que j'ai</strong><span>Chaque bouteille, sa quantité et son étagère.</span></div></div>
+      <div class="promise"><span class="ic">${I.clock}</span><div><strong>Savoir ce qui est prêt</strong><span>VINORA suit la fenêtre de garde de chaque vin.</span></div></div>
+      <div class="promise"><span class="ic">${I.glass}</span><div><strong>Choisir quoi boire ce soir</strong><span>Selon le plat, parmi vos bouteilles.</span></div></div>
+    </div>
+    <button class="btn light block" onclick="go(1)">C'est parti</button>
+    <button class="btn ghost block" style="margin-top:6px" onclick="go(1)">Plus tard, je découvre seul</button>
+  </div>`,
+
+  home0:()=>`${status}<div class="content">${appbar()}
+    <p class="eyebrow" style="margin-top:4px">Bonsoir Camille</p>
+    <h1 style="font-size:26px">Votre cave est encore vide.</h1>
+    <div class="spot" style="margin-top:14px;border-radius:18px">${checklist(0)}</div>
+    <div class="sec-title">À déguster maintenant</div>
+    <div class="empty">Vos vins prêts à boire apparaîtront ici.</div>
+  </div>${tabs('home')}
+  <div class="veil"></div>
+  ${tip({eyebrow:'Votre guide',title:'Quatre étapes, dans cet ordre',text:'On commence par décrire votre cave : chaque bouteille aura ensuite une place. Vous retrouvez cette liste sur l\'accueil à tout moment.',bottom:84,dir:'up',ax:'50%',next:'go(2)',nextLabel:'Décrire ma cave',count:'1 / 5'})}`,
+
+  cellar:()=>`${status}<div class="content">${appbar('Ma cave')}
+    <p class="eyebrow">Étape 1 sur 4</p>
+    <h1 style="font-size:24px">Où rangez-vous vos bouteilles ?</h1>
+    <div class="types spot" style="padding:6px;border-radius:16px">
+      ${[['service','S','Cave de service','Bouteilles prêtes, ouverte souvent'],['vieillissement','V','Cave de vieillissement','Garde longue, température stable'],['classique','É','Étagères murales','Pas de régulation de température']].map(([k,l,t,d])=>`<button class="type ${state.type===k?'sel':''}" onclick="state.type='${k}';render()"><span class="ic">${l}</span><span><strong>${t}</strong><span>${d}</span></span></button>`).join('')}
+    </div>
+    <div class="card" style="margin-top:12px;padding:4px 14px">
+      <div class="ctrl"><span>Capacité</span><div class="stepper"><button onclick="state.cap=Math.max(12,state.cap-12);render()">−</button><b>${state.cap}</b><button onclick="state.cap+=12;render()">+</button></div></div>
+      <div class="ctrl"><span>Étagères</span><div class="stepper"><button onclick="state.shelves=Math.max(2,state.shelves-1);render()">−</button><b>${state.shelves}</b><button onclick="state.shelves=Math.min(8,state.shelves+1);render()">+</button></div></div>
+    </div>
+    <div class="mini">${Array.from({length:state.shelves},(_,n)=>`<i style="background:${['#6E2337','#D8C48C','#5A3A46','#9A8574','#D98A86','#E4C36A','#7D8C63','#B07A3C'][n]}">Étagère ${n+1} · ${Math.round(state.cap/state.shelves)} bt.</i>`).join('')}</div>
+    <p class="small muted" style="margin:8px 2px 12px">Vous pourrez attribuer une couleur à chaque étagère et voir la cave en 3D plus tard, depuis Ma cave.</p>
+    <button class="btn primary block" onclick="state.toast='Cave créée · '+state.shelves+' étagères, '+state.cap+' places';go(3)">Créer ma cave</button>
+  </div>
+  <div class="veil"></div>
+  ${tip({eyebrow:'Étape 1',title:'Décrivez votre équipement',text:'Choisissez le type, puis ajustez la capacité et le nombre d\'étagères. Des valeurs approximatives suffisent.',bottom:28,dir:'up',ax:'50%',next:'hideTip()',nextLabel:'Compris',count:'2 / 5'})}`,
+
+  home1:()=>`${status}<div class="content">${appbar()}
+    <p class="eyebrow" style="margin-top:4px">Bonsoir Camille</p>
+    <h1 style="font-size:26px">Votre cave est prête à se remplir.</h1>
+    <div style="margin-top:14px">${checklist(1)}</div>
+    <div class="stat-row"><div class="stat"><strong>0</strong><span>bouteilles</span></div><div class="stat"><strong>${state.shelves}</strong><span>étagères</span></div><div class="stat"><strong>${state.cap}</strong><span>places</span></div></div>
+  </div>${tabs('home',true)}
+  <div class="veil"></div>
+  ${tip({eyebrow:'Étape 2',title:'Ajoutez votre première bouteille',text:'Touchez Scanner et visez l\'étiquette : VINORA reconnaît le vin et préremplit sa fiche.',bottom:110,dir:'down',ax:'50%',next:'go(4)',nextLabel:'Ouvrir le scanner',count:'3 / 5'})}`,
+
+  scan:()=>`${status}<div class="cam">
+    <div class="frame"><div class="bottle"><div class="label">Domaine des Tilleuls<br>Saint-Joseph<br>2019</div></div><span class="scanline"></span></div>
+    <p class="hint">Cadrez l'étiquette dans le rectangle</p>
+    <button class="shutter" aria-label="Prendre la photo" onclick="go(5)"></button>
+    <div class="cam-actions"><button class="btn" onclick="go(5)">Saisir à la main</button><button class="btn" onclick="go(5)">Code-barres</button></div>
+  </div>
+  ${tip({eyebrow:'Étape 2',title:'Visez l\'étiquette, puis déclenchez',text:'Pas de caméra ou vin introuvable ? « Saisir à la main » ouvre le même formulaire, vide.',top:52,dir:'down',ax:'50%',next:'go(5)',nextLabel:'Simuler le scan',count:'3 / 5'})}`,
+
+  sheet:()=>`${status}<div class="cam" style="opacity:.55"></div>
+  <div class="sheet"><div class="grab"></div>
+    <p class="eyebrow">Vin reconnu</p><h1 style="font-size:22px">Domaine des Tilleuls — Saint-Joseph 2019</h1>
+    <div class="field"><label>Appellation</label><div class="inp found"><span>Saint-Joseph · Rouge</span><span class="pill">TROUVÉ</span></div></div>
+    <div class="two"><div class="field"><label>Millésime</label><div class="inp found"><span>2019</span><span class="pill">TROUVÉ</span></div></div><div class="field"><label>Quantité</label><div class="inp"><span>3</span><span class="muted">bt.</span></div></div></div>
+    <div class="two"><div class="field"><label>Prix d'achat</label><div class="inp"><span class="muted">Facultatif</span></div></div><div class="field"><label>Garde estimée</label><div class="inp found"><span>2022–2029</span></div></div></div>
+    <div class="field spot" style="padding:6px;margin-top:12px"><label>Emplacement</label><div class="inp" style="background:var(--paper)"><span>Étagère 1 · Rouge</span><span>▾</span></div></div>
+    <button class="btn primary block" style="margin-top:16px" onclick="state.toast='3 bouteilles ajoutées sur l\\'étagère 1';go(6)">Ajouter 3 bouteilles</button>
+  </div>
+  <div class="veil" style="z-index:6"></div>
+  ${tip({eyebrow:'Étape 3',title:'Choisissez son étagère',text:'Ce sont les étagères que vous venez de créer. Vérifiez la quantité : c\'est elle qui alimente votre stock.',top:200,dir:'down',ax:'50%',next:'hideTip()',nextLabel:'Compris',count:'4 / 5'})}`,
+
+  detail:()=>`${status}<div class="content">${appbar('Fiche')}
+    <p class="eyebrow">Saint-Joseph · Rouge</p>
+    <h1 style="font-size:24px">Domaine des Tilleuls 2019</h1>
+    <div style="display:flex;gap:6px;margin-top:8px"><span class="badge ok">● À maturité</span><span class="badge young">3 en stock</span></div>
+    <div class="card window spot"><strong style="font:500 16px var(--serif)">Fenêtre de garde</strong>
+      <div class="bar"><b style="left:52%"></b></div>
+      <div class="ticks"><span>Trop jeune</span><span>2022 → 2029</span><span>À boire vite</span></div>
+      <p class="small muted" style="margin:8px 0 0">Estimation modifiable. Nous sommes en 2026 : ce vin est dans sa bonne période.</p>
+    </div>
+    <div class="card" style="margin-top:12px;padding:4px 14px">
+      <div class="line" style="border:0"><span>Emplacement</span><strong>Étagère 1</strong></div>
+      <div class="line"><span>Ajoutée le</span><strong>19 déc. 2026</strong></div>
+    </div>
+    <button class="btn primary block" style="margin-top:14px" onclick="go(7)">Déguster une bouteille</button>
+  </div>${tabs('cellar')}
+  <div class="veil"></div>
+  ${tip({eyebrow:'Étape 4',title:'Quand la boire ?',text:'Le statut est toujours écrit en toutes lettres. VINORA vous préviendra quand un vin approche de la fin de sa garde. « Déguster » retire une bouteille du stock et garde votre note.',bottom:84,dir:'up',ax:'50%',next:'go(7)',nextLabel:'Terminer',skip:false,count:'5 / 5'})}`,
+
+  end:()=>`${status}<div class="content"><div class="done-wrap">
+    <div class="seal">${I.check}</div>
+    <p class="eyebrow">Premiers pas terminés</p>
+    <h1 style="font-size:26px">Votre cave est en place.</h1>
+    <p class="muted small" style="margin:8px 10px 0">${state.shelves} étagères, ${state.cap} places, 3 bouteilles rangées. Continuez à scanner vos vins au fil de l'eau.</p>
+  </div>
+  <div class="card" style="margin-top:20px;padding:4px 14px">
+    <p class="eyebrow" style="margin:12px 0 2px">Pour aller plus loin</p>
+    <div class="next" style="border:0"><span class="ic">${I.glass.replace('<svg','<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"')}</span><div><strong>Conseiller d'accords</strong><span>Dites votre plat, VINORA choisit dans votre cave.</span></div></div>
+    <div class="next"><span class="ic">${I.clock.replace('<svg','<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"')}</span><div><strong>Alertes de garde</strong><span>Une notification quand un vin est à boire vite.</span></div></div>
+    <div class="next"><span class="ic">${I.box.replace('<svg','<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"')}</span><div><strong>Cave en 3D</strong><span>Une couleur par étagère, vue d'ensemble.</span></div></div>
+  </div>
+  <button class="btn primary block" style="margin-top:16px" onclick="reset()">Aller à l'accueil</button>
+  <p class="small muted" style="text-align:center">Revoir ce guide : Profil › Aide</p>
+  </div>${tabs('home')}`
+};
+
+function hideTip(){document.querySelectorAll('.tip,.veil').forEach(e=>e.remove());document.querySelectorAll('.spot').forEach(e=>e.classList.remove('spot'))}
+function go(n){state.i=Math.max(0,Math.min(STEPS.length-1,n));render()}
+function reset(){state.i=0;state.type='vieillissement';state.cap=60;state.shelves=4;state.toast=null;render()}
+function render(){
+  const s=STEPS[state.i];
+  $('#screen').innerHTML=SCREENS[s.id]()+(state.toast?`<div class="toast"><i>✓</i>${state.toast}</div>`:'');
+  if(state.toast){const t=state.toast;setTimeout(()=>{if(state.toast===t){state.toast=null;const el=document.querySelector('.toast');el&&el.remove()}},2200)}
+  $('#flow').innerHTML=STEPS.map((x,n)=>`<li class="${n===state.i?'on':n<state.i?'past':''}"><button onclick="go(${n})"><strong>${x.name}</strong><span>${x.desc}</span></button></li>`).join('');
+  $('#notes').innerHTML=s.notes;
+}
+render();
+</script>
+</body>
+</html>

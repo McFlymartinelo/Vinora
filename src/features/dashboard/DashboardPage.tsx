@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { Badge, Button, Card, EmptyState, ListRow, Segmented, Skeleton } from "../../aura/react"
 import { PwaInstallCard } from "../../aura/react"
 import { BottleGlyph } from "../../shared/BottleGlyph"
+import { FirstStepsCard } from "../onboarding/FirstStepsCard"
+import { useOnboarding } from "../onboarding/OnboardingProvider"
 import "./dashboard-links.css"
 
 type DrinkStatus = "too_young" | "mature" | "soon" | "overdue"
@@ -61,7 +63,7 @@ const COLOR_LABELS: Record<string, string> = {
 const COLOR_ORDER = ["red", "white", "rose", "orange", "other"] as const
 const STATUS_RANK: Record<DrinkStatus, number> = { overdue: 0, soon: 1, mature: 2, too_young: 3 }
 
-export function DashboardPage({ onOpenStatistics, onOpenAdvisor, onOpenCellar, onOpenBottle, onOpenQuiz, onOpenBingo, onOpenCalendar, onOpenHealth }: {
+export function DashboardPage({ onOpenStatistics, onOpenAdvisor, onOpenCellar, onOpenBottle, onOpenQuiz, onOpenBingo, onOpenCalendar, onOpenHealth, onOpenScanner, onOpenCellarConfig }: {
   onOpenStatistics: () => void
   onOpenAdvisor: () => void
   onOpenCellar: (status?: DrinkStatus) => void
@@ -70,7 +72,10 @@ export function DashboardPage({ onOpenStatistics, onOpenAdvisor, onOpenCellar, o
   onOpenBingo: () => void
   onOpenCalendar: () => void
   onOpenHealth: () => void
+  onOpenScanner: () => void
+  onOpenCellarConfig: () => void
 }) {
+  const onboarding = useOnboarding()
   const [activity, setActivity] = useState<"additions" | "tastings">("additions")
   const [data, setData] = useState<DashboardData | null>(null)
   const [loading, setLoading] = useState(true)
@@ -136,6 +141,14 @@ export function DashboardPage({ onOpenStatistics, onOpenAdvisor, onOpenCellar, o
         <h1 className="aura-h1">Qu’est-ce qu’on ouvre ?</h1>
       </header>
 
+      <FirstStepsCard
+        onOpenScanner={onOpenScanner}
+        onOpenBottle={onOpenBottle}
+        onOpenAdvisor={onOpenAdvisor}
+        onOpenCalendar={onOpenCalendar}
+        onOpenCellar3D={onOpenCellarConfig}
+      />
+
       {tonight ? (
         <Card variant="hero" className="vinora-home__tonight" data-color={tonight.color ?? "other"}>
           <span className="vinora-hero-pill" data-status={tonight.drinkStatus ?? "mature"}><i aria-hidden="true" />{statusLabel(tonight.drinkStatus).toUpperCase()}</span>
@@ -151,7 +164,7 @@ export function DashboardPage({ onOpenStatistics, onOpenAdvisor, onOpenCellar, o
           <Button block onClick={onOpenAdvisor}>✦ Demander conseil pour ce soir</Button>
           <span className="vinora-home__link-line">ou <button type="button" className="vinora-home__link-light" onClick={() => onOpenBottle(tonight.id)}>ouvrir la fiche de ce vin</button></span>
         </Card>
-      ) : (
+      ) : onboarding.active ? null : (
         <Card variant="hero" className="vinora-home__tonight">
           <p className="aura-hero__eyebrow">VOTRE CAVE</p>
           <h2 className="aura-h2">Votre cave vous attend.</h2>

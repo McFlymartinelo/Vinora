@@ -181,6 +181,13 @@ export const openapiDocument = {
       get: { summary: "Configuration de la cave (type, capacité, étagères, affectations)", responses: { "200": { description: "Configuration" } } },
       put: { summary: "Mettre à jour la configuration de la cave", responses: { "200": { description: "Configuration mise à jour" }, "400": { description: "Données invalides" } } },
     },
+    "/onboarding": {
+      get: { summary: "État du tutoriel « Premiers pas » (étapes déduites des données réelles)", responses: { "200": { description: "État du tutoriel" } } },
+      patch: { summary: "Marquer l’accueil vu, la garde vue, masquer ou relancer le tutoriel", responses: { "200": { description: "État du tutoriel" }, "400": { description: "Données invalides" } } },
+    },
+    "/onboarding/cellar": {
+      post: { summary: "Décrire sa cave depuis le tutoriel : configuration et emplacements « Ma cave » + une étagère par niveau si aucun emplacement n’existe", responses: { "201": { description: "Cave créée et état du tutoriel" }, "400": { description: "Données invalides" } } },
+    },
     "/cellar-stock": {
       get: { summary: "Bouteilles réellement en stock, regroupées par couleur", responses: { "200": { description: "Stock par couleur" } } },
     },

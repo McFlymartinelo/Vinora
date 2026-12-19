@@ -17,6 +17,8 @@ import { createScan, isPlaceholder, mergeScan, type ShoppingScan } from "./shopp
 import { loadScans, persistScans } from "./shopping-store"
 import { syncShoppingScans } from "./shopping-sync"
 import { ShoppingSession } from "./ShoppingSession"
+import { CoachMark } from "../onboarding/CoachMark"
+import { useOnboarding } from "../onboarding/OnboardingProvider"
 import {
   confirmVisualMatch,
   getVisualSearchStatus,
@@ -70,10 +72,17 @@ type ScanMode = "ean" | "label" | "courses"
 
 const BOTTLE_COLORS = ["red", "white", "rose", "orange", "other"] as const
 
-export function ScannerPage({ onCreated, onOpenDataset }: {
+export function ScannerPage({ onCreated: onCreatedProp, onOpenDataset }: {
   onCreated: (id: number) => void
   onOpenDataset?: () => void
 }) {
+  const onboarding = useOnboarding()
+  const { active: guiding, state: guideState, setFocus: setGuideFocus, skip: skipGuide } = onboarding
+  // Pendant le tutoriel, la fiche qui s'ouvre après l'ajout explique la fenêtre de garde.
+  const onCreated = useCallback((id: number) => {
+    if (guiding && guideState && !guideState.steps.guard) setGuideFocus("guard")
+    onCreatedProp(id)
+  }, [guiding, guideState, setGuideFocus, onCreatedProp])
   const hostId = `vinora-reader-${useId().replace(/:/g, "")}`
   const [cameraActive, setCameraActive] = useState(false)
   const [cameraError, setCameraError] = useState<string | null>(null)
@@ -886,7 +895,7 @@ export function ScannerPage({ onCreated, onOpenDataset }: {
           options={[{ value: "ean", label: "Code-barres" }, { value: "photo", label: "Photo bouteille" }]}
         />
       ) : null}
-      <div className="vinora-scanner__stage">
+      <div className="vinora-scanner__stage" data-tour="scanner-stage">
         {cameraMode === "photo" ? (
           <BottleCapture active onCapture={handlePhotoCapture} />
         ) : cameraActive ? (
@@ -1267,6 +1276,18 @@ export function ScannerPage({ onCreated, onOpenDataset }: {
         onEnriched={handleIdentifyEnriched}
         onManual={handleIdentifyManual}
       />
+
+      {onboarding.focus === "scanner" && !shoppingMode && !formOpen ? (
+        <CoachMark
+          selector='[data-tour="scanner-stage"]'
+          eyebrow="Étape 2"
+          title="Visez le code-barres ou l’étiquette"
+          text="Ouvrez la caméra et cadrez le code-barres, ou choisissez « Étiquette » en haut. Pas de caméra ou vin introuvable ? « Autre façon d’ajouter » permet la saisie à la main."
+          progress="3 / 5"
+          onPrimary={() => setGuideFocus(null)}
+          onSkip={skipGuide}
+        />
+      ) : null}
 
       <BottleFormSheet
         open={formOpen}

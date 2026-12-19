@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react"
 import { useNotify } from "../../aura/notify/react"
 import { Button, Input, Select, Sheet, Textarea } from "../../aura/react"
 import { announceInventoryChanged } from "../../shared/app-events"
+import { useOnboarding } from "../onboarding/OnboardingProvider"
 
 export interface PhotoAsset {
   id: number
@@ -66,6 +67,9 @@ export function BottleFormSheet({
   draft?: BottleDraft
   draftLabelFile?: File | null
 }) {
+  const onboarding = useOnboarding()
+  // Étape 3 du tutoriel : tant qu'aucune bouteille n'est en stock, on guide vers quantité + étagère.
+  const guidePlacement = onboarding.active && onboarding.state?.steps.placed === false
   const [saving, setSaving] = useState(false)
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
   const [photoAsset, setPhotoAsset] = useState<PhotoAsset | null>(initial?.labelAssetId ? { id: initial.labelAssetId, mimeType: "image/webp", width: 0, height: 0 } : null)
@@ -350,8 +354,15 @@ export function BottleFormSheet({
         </fieldset>
 
         {!initial ? (
-          <fieldset className="vinora-form__fieldset">
+          <fieldset className={guidePlacement ? "vinora-form__fieldset vinora-guide-target" : "vinora-form__fieldset"}>
             <legend>Premier achat (facultatif)</legend>
+            {guidePlacement ? (
+              <div className="vinora-guide-callout" role="note">
+                <span className="aura-eyebrow">Étape 3 · Premiers pas</span>
+                <strong>Rangez-la sur une étagère</strong>
+                <p>Indiquez combien de bouteilles vous avez et choisissez l’étagère créée à l’étape 1 : c’est ce qui crée votre stock.</p>
+              </div>
+            ) : null}
             <p className="aura-hint">Ajoute une quantité uniquement si tu as déjà acheté ce vin.</p>
             <div className="vinora-form__two-columns">
               <Input name="quantity" label="Quantité" type="number" min={0} max={10000} defaultValue={0} />

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react"
+import { lazy, Suspense, useCallback, useState } from "react"
 import { BrandMark } from "./BrandMark"
 import { AuthScreen, useAuth } from "./aura/auth/react"
 import { AppBar, BottomTabs, Screen, Skeleton } from "./aura/react"
@@ -11,6 +11,8 @@ import { DatasetAutoSync } from "./features/dataset/DatasetAutoSync"
 import { DatasetPage } from "./features/dataset/DatasetPage"
 import { AlertScheduleSync } from "./features/alerts/AlertScheduleSync"
 import { AdvisorPage } from "./features/recommendations/AdvisorPage"
+import { OnboardingProvider } from "./features/onboarding/OnboardingProvider"
+import { OnboardingLayer } from "./features/onboarding/OnboardingLayer"
 
 const StatisticsPage = lazy(() => import("./features/statistics/StatisticsPage").then((module) => ({ default: module.StatisticsPage })))
 const BadgesPage = lazy(() => import("./features/badges/BadgesPage").then((module) => ({ default: module.BadgesPage })))
@@ -28,6 +30,23 @@ export function App() {
   const [cellarStatus, setCellarStatus] = useState<"too_young" | "mature" | "soon" | "overdue" | null>(null)
   const [cellarBadge, setCellarBadge] = useState<string | null>(null)
   const [datasetOpen, setDatasetOpen] = useState(false)
+
+  const navigateFromOnboarding = useCallback((next: "home" | "scanner") => {
+    setCellarView(null)
+    setCellarStatus(null)
+    setCellarBadge(null)
+    setFocusedBottleId(null)
+    setDatasetOpen(false)
+    setTab(next)
+  }, [])
+
+  function openCellarConfig() {
+    setCellarStatus(null)
+    setCellarBadge(null)
+    setFocusedBottleId(null)
+    setCellarView("config")
+    setTab("cellar")
+  }
 
   function openBottle(id: number) {
     setCellarView(null)
@@ -65,7 +84,9 @@ export function App() {
   }
 
   return (
+    <OnboardingProvider key={user?.id ?? "user"}>
     <div className="aura-app">
+      <OnboardingLayer tab={tab} userName={user?.displayName} onNavigate={navigateFromOnboarding} />
       <AlertScheduleSync />
       <ShoppingAutoSync />
       <DatasetAutoSync />
@@ -95,6 +116,8 @@ export function App() {
               onOpenBingo={() => setTab("bingo")}
               onOpenCalendar={() => setTab("calendar")}
               onOpenHealth={() => setTab("health")}
+              onOpenScanner={() => navigateFromOnboarding("scanner")}
+              onOpenCellarConfig={openCellarConfig}
             /> : tab === "cellar" ? (
             <InventoryPage
               key={`${cellarStatus ?? "all"}-${cellarBadge ?? "all"}-${cellarView ?? "list"}`}
@@ -143,7 +166,7 @@ export function App() {
               onBack={() => setTab("home")}
               onOpenBadges={() => setTab("badges")}
               onOpenFriends={() => setTab("friends")}
-              onOpenCellarConfig={() => { setCellarStatus(null); setCellarBadge(null); setFocusedBottleId(null); setCellarView("config"); setTab("cellar") }}
+              onOpenCellarConfig={openCellarConfig}
               onOpenLocations={() => { setCellarStatus(null); setCellarBadge(null); setFocusedBottleId(null); setCellarView("locations"); setTab("cellar") }}
             />
           ) : datasetOpen ? (
@@ -164,6 +187,7 @@ export function App() {
         />
       </div>
     </div>
+    </OnboardingProvider>
   )
 }
 

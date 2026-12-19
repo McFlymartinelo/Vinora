@@ -1875,3 +1875,90 @@ test("l'atlas des régions débloque des badges par quantité et filtre la cave"
     await app.close()
   }
 })
+
+test("le tutoriel Premiers pas suit la cave, la bouteille, le stock et la garde", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("onboarding@example.test")
+    const initial = await (await request(app.baseUrl, token, "/onboarding")).json() as { welcomeSeen: boolean; dismissed: boolean; steps: Record<string, boolean>; completed: boolean }
+    assert.equal(initial.welcomeSeen, false)
+    assert.equal(initial.dismissed, false)
+    assert.deepEqual(initial.steps, { cellar: false, bottle: false, placed: false, guard: false })
+
+    const seen = await (await request(app.baseUrl, token, "/onboarding", { method: "PATCH", body: JSON.stringify({ welcomeSeen: true }) })).json() as { welcomeSeen: boolean }
+    assert.equal(seen.welcomeSeen, true)
+
+    const cellar = await request(app.baseUrl, token, "/onboarding/cellar", {
+      method: "POST",
+      body: JSON.stringify({ type: "vieillissement", capacity: 60, shelves: 3, temperature: 13 }),
+    })
+    assert.equal(cellar.status, 201)
+    const cellarBody = await cellar.json() as { steps: { cellar: boolean }; createdLocations: number; cellar: { shelves: number; type: string } }
+    assert.equal(cellarBody.steps.cellar, true)
+    assert.equal(cellarBody.createdLocations, 4)
+    assert.equal(cellarBody.cellar.shelves, 3)
+    assert.equal(cellarBody.cellar.type, "vieillissement")
+
+    const locations = await (await request(app.baseUrl, token, "/locations")).json() as { data: Array<{ id: number; name: string; kind: string; parentId: number | null }> }
+    const root = locations.data.find((location) => location.kind === "cellar")
+    const shelves = locations.data.filter((location) => location.kind === "shelf")
+    assert.equal(root?.name, "Ma cave")
+    assert.deepEqual(shelves.map((shelf) => shelf.name), ["Étagère 1 · Rouge", "Étagère 2 · Rouge", "Étagère 3 · Blanc"])
+    assert.ok(shelves.every((shelf) => shelf.parentId === root?.id))
+
+    const again = await (await request(app.baseUrl, token, "/onboarding/cellar", {
+      method: "POST",
+      body: JSON.stringify({ type: "service", capacity: 48, shelves: 4, temperature: 10 }),
+    })).json() as { createdLocations: number }
+    assert.equal(again.createdLocations, 0, "les emplacements existants ne sont pas dupliqués")
+
+    const bottle = await request(app.baseUrl, token, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Clos du Tutoriel", color: "red", wineType: "still", vintageYear: 2019, drinkFromYear: 2022, drinkToYear: 2029,
+        openingPurchase: { purchasedOn: "2026-12-19", quantity: 3, locationId: shelves[0]!.id },
+      }),
+    })
+    assert.equal(bottle.status, 201)
+    const { id: bottleId } = await bottle.json() as { id: number }
+
+    const stocked = await (await request(app.baseUrl, token, "/onboarding")).json() as { steps: Record<string, boolean>; completed: boolean; bottleId: number }
+    assert.deepEqual(stocked.steps, { cellar: true, bottle: true, placed: true, guard: false })
+    assert.equal(stocked.completed, false)
+    assert.equal(stocked.bottleId, bottleId)
+
+    const finished = await (await request(app.baseUrl, token, "/onboarding", { method: "PATCH", body: JSON.stringify({ guardSeen: true }) })).json() as { completed: boolean }
+    assert.equal(finished.completed, true)
+
+    const hidden = await (await request(app.baseUrl, token, "/onboarding", { method: "PATCH", body: JSON.stringify({ dismissed: true }) })).json() as { dismissed: boolean }
+    assert.equal(hidden.dismissed, true)
+
+    const restarted = await (await request(app.baseUrl, token, "/onboarding", { method: "PATCH", body: JSON.stringify({ restart: true }) })).json() as { welcomeSeen: boolean; dismissed: boolean; steps: Record<string, boolean> }
+    assert.equal(restarted.welcomeSeen, false)
+    assert.equal(restarted.dismissed, false)
+    assert.equal(restarted.steps.guard, false)
+    assert.equal(restarted.steps.placed, true)
+
+    const invalid = await request(app.baseUrl, token, "/onboarding", { method: "PATCH", body: JSON.stringify({ welcomeSeen: false }) })
+    assert.equal(invalid.status, 400)
+  } finally {
+    await app.close()
+  }
+})
+
+test("un compte qui a déjà des bouteilles ne voit pas le tutoriel", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("veteran@example.test")
+    const created = await request(app.baseUrl, token, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({ name: "Ancienne référence", color: "white", wineType: "still", drinkFromYear: 2024, drinkToYear: 2030 }),
+    })
+    assert.equal(created.status, 201)
+    const state = await (await request(app.baseUrl, token, "/onboarding")).json() as { welcomeSeen: boolean; dismissed: boolean }
+    assert.equal(state.welcomeSeen, true)
+    assert.equal(state.dismissed, true)
+  } finally {
+    await app.close()
+  }
+})
