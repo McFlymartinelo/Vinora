@@ -18,6 +18,7 @@ import { openDatabase, runMigrations } from "../migrations.js"
 const AUTH_SCHEMA = readFileSync(resolve("src/aura/auth/server/schema.sql"), "utf8")
 const NOTIFY_SCHEMA = readFileSync(resolve("src/aura/notify/server/schema.sql"), "utf8")
 const MIGRATIONS = resolve("server/db/migrations")
+const TOTAL = readdirSync(MIGRATIONS).filter((name) => name.endsWith(".sql")).length
 
 function temporaryDirectory() {
   return mkdtempSync(join(tmpdir(), "vinora-db-test-"))
@@ -37,7 +38,7 @@ test("applique les migrations une fois et garde les données à la réouverture"
   const file = join(directory, "vinora.sqlite")
   try {
     const first = openDatabase({ file, migrationsDirectory: MIGRATIONS })
-    assert.deepEqual(first.migrations, { applied: 13, total: 13 })
+    assert.deepEqual(first.migrations, { applied: TOTAL, total: TOTAL })
     const ownerId = seedUser(first.db)
     first.db.run(
       `INSERT INTO wines
@@ -48,10 +49,10 @@ test("applique les migrations une fois et garde les données à la réouverture"
     first.db.close()
 
     const second = openDatabase({ file, migrationsDirectory: MIGRATIONS })
-    assert.deepEqual(second.migrations, { applied: 0, total: 13 })
+    assert.deepEqual(second.migrations, { applied: 0, total: TOTAL })
     assert.equal(second.db.get("SELECT count(*) AS count FROM aura_users")?.count, 1)
     assert.equal(second.db.get("SELECT name FROM wines WHERE user_id = ?", [ownerId])?.name, "Cuvée de test")
-    assert.equal(second.db.all("SELECT version FROM schema_migrations ORDER BY version").length, 13)
+    assert.equal(second.db.all("SELECT version FROM schema_migrations ORDER BY version").length, TOTAL)
     second.db.close()
   } finally {
     rmSync(directory, { recursive: true, force: true })
@@ -65,7 +66,7 @@ test("ajoute la catégorie champagne sans perdre les bouteilles existantes", () 
   try {
     mkdirSync(previousMigrations)
     const files = readdirSync(MIGRATIONS).sort()
-    for (const name of files.slice(0, -1)) {
+    for (const name of files.filter((name) => name < "0005")) {
       copyFileSync(join(MIGRATIONS, name), join(previousMigrations, name))
     }
 
@@ -82,7 +83,7 @@ test("ajoute la catégorie champagne sans perdre les bouteilles existantes", () 
     before.db.close()
 
     const after = openDatabase({ file, migrationsDirectory: MIGRATIONS })
-    assert.deepEqual(after.migrations, { applied: 1, total: 13 })
+    assert.deepEqual(after.migrations, { applied: TOTAL - 4, total: TOTAL })
     assert.equal(after.db.get("SELECT wine_type FROM wines WHERE name = 'Cuvée existante'")?.wine_type, "sparkling")
     assert.equal(after.db.get("SELECT grape_name FROM wine_grapes WHERE wine_id = 1")?.grape_name, "Chardonnay")
     assert.deepEqual(
