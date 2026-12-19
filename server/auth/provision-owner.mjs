@@ -8,7 +8,6 @@ export async function provisionOwner({
   email,
   password,
   displayName,
-  registrationCode,
   emailToken,
   ip = "127.0.0.1",
 } = {}) {
@@ -23,7 +22,6 @@ export async function provisionOwner({
     email,
     password,
     displayName: displayName || undefined,
-    code: registrationCode,
     ip,
     ...(emailToken ? { emailToken } : {}),
   })

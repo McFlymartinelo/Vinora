@@ -75,8 +75,6 @@ export function App() {
           appName="VINORA"
           tagline="Votre cave, au bon moment."
           initialMode="signin"
-          signupCodeLabel="Code d'invitation"
-          signupCodeHint="Demande-le à la personne qui t'a partagé VINORA."
           logo={<BrandMark className="vinora-mark" />}
         />
       </div>

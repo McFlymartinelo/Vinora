@@ -167,11 +167,15 @@ export function resolveConfig(input = {}) {
     rateLimitOtpMax: number(input.rateLimitOtpMax, DEFAULTS.rateLimitOtpMax, {
       min: 1,
     }),
-    registrationCode: input.registrationCode
-      ? String(input.registrationCode)
-      : env("AUTH_REGISTRATION_CODE")
-        ? String(env("AUTH_REGISTRATION_CODE"))
-        : null,
+    // `null` explicite : inscription sans code, même si la variable existe.
+    registrationCode:
+      input.registrationCode === null
+        ? null
+        : input.registrationCode
+          ? String(input.registrationCode)
+          : env("AUTH_REGISTRATION_CODE")
+            ? String(env("AUTH_REGISTRATION_CODE"))
+            : null,
   }
 
   if (isProduction && config.echoOtp) {

@@ -25,17 +25,11 @@ const appOrigin = new URL(process.env.APP_ORIGIN ?? `http://localhost:${port}`).
 const databasePath = resolve(process.env.DATABASE_PATH ?? "./data/vinora.sqlite")
 const mediaDirectory = resolve(process.env.MEDIA_DIR ?? "./uploads")
 const authSecret = process.env.AUTH_SECRET
-const registrationCode = process.env.AUTH_REGISTRATION_CODE
 
 if (!authSecret || authSecret.length < 32) {
   throw new Error(
     "AUTH_SECRET manquant ou trop court. Copie .env.example en .env puis génère une valeur avec : " +
       "node -e \"console.log(require('node:crypto').randomBytes(32).toString('base64url'))\"",
-  )
-}
-if (!registrationCode || registrationCode.length < 16) {
-  throw new Error(
-    "AUTH_REGISTRATION_CODE manquant ou trop court. Renseigne une valeur privée d’au moins 16 caractères dans .env.",
   )
 }
 if (!Number.isInteger(port) || port < 1 || port > 65_535) {
@@ -93,7 +87,7 @@ const auth = createAuthService({
   config: {
     appName: "VINORA",
     secret: authSecret,
-    registrationCode,
+    registrationCode: null,
     requireOtpOnLogin: process.env.AUTH_OTP_ON_LOGIN !== "false",
     secureCookies: process.env.AUTH_SECURE_COOKIES === "true" || isProduction,
     sessionTtlSeconds: Number(process.env.AUTH_SESSION_TTL ?? 2_592_000),
@@ -187,10 +181,7 @@ const authRouter = createExpressAuthRouter(auth, {
   clientIp,
 })
 
-// L'inscription est ouverte aux amis munis du code d'invitation privé
-// (AUTH_REGISTRATION_CODE). Ce code n'est jamais envoyé au client : il est
-// comparé côté serveur par Aura Auth et saisi par l'utilisateur. Le premier
-// compte reste provisionné par `npm run auth:bootstrap`.
+// L'inscription est ouverte, sans code d'invitation.
 app.use("/api/auth", authRouter)
 
 const pushRouter = express.Router()

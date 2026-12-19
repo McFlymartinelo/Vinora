@@ -72,15 +72,15 @@ async function checkServer(mode, port) {
     })
     assert.equal(wrongOrigin.status, 403, `${mode} CSRF origin guard`)
 
-    // Un code erroné doit être refusé sans créer de compte. Le code valide
-    // n'est pas testé ici : il enverrait un OTP et polluerait la base de test.
+    // Aucun code n'est demandé, même si AUTH_REGISTRATION_CODE traîne dans
+    // l'environnement. Le mot de passe trop court évite de créer un compte.
     const signup = await fetch(`${origin}/api/auth/register`, {
       method: "POST",
       headers: { Origin: origin, "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "smoke@example.com", password: "SmokePassword!234", code: "code-invitation-invalide" }),
+      body: JSON.stringify({ email: "smoke@example.com", password: "court" }),
     })
-    assert.equal(signup.status, 403, `${mode} registration code gate`)
-    assert.equal((await signup.json()).code, "invalid_signup_code")
+    assert.equal(signup.status, 400, `${mode} open registration`)
+    assert.equal((await signup.json()).code, "invalid_password")
 
     const privateRoute = await fetch(`${origin}/api/push/subscribe`, {
       method: "POST",

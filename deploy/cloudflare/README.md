@@ -77,8 +77,6 @@ NODE_ENV=production
 # Généré avec :
 #   node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
 AUTH_SECRET=...
-# Au moins 16 caractères, privé, jamais envoyé au client :
-AUTH_REGISTRATION_CODE=...
 
 # OTP de connexion : Brevo (expéditeur vérifié), prioritaire sur Resend :
 BREVO_API_KEY=...
@@ -119,7 +117,7 @@ Si le second échoue, vérifier d'abord la route du tunnel dans Cloudflare
 
 ## 6. Créer le compte propriétaire (une seule fois)
 
-L'inscription HTTP est fermée. Le script compilé tourne dans le conteneur,
+Le script compilé tourne dans le conteneur,
 sans `tsx` ni terminal interactif :
 
 ```bash

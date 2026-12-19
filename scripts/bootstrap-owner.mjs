@@ -13,11 +13,9 @@ import { provisionOwner } from "../server/auth/provision-owner.mjs"
 if (existsSync(resolve(process.cwd(), ".env"))) process.loadEnvFile(resolve(process.cwd(), ".env"))
 
 const secret = process.env.AUTH_SECRET
-const registrationCode = process.env.AUTH_REGISTRATION_CODE
 const isProduction = process.env.NODE_ENV === "production"
 
 if (!secret || secret.length < 32) throw new Error("AUTH_SECRET manquant ou trop court.")
-if (!registrationCode || registrationCode.length < 16) throw new Error("AUTH_REGISTRATION_CODE manquant ou trop court.")
 if (!stdin.isTTY || !stdout.isTTY) throw new Error("Cette commande doit être lancée dans un terminal interactif.")
 
 const file = resolve(process.env.DATABASE_PATH ?? "./data/vinora.sqlite")
@@ -59,7 +57,7 @@ try {
     config: {
       appName: "VINORA",
       secret,
-      registrationCode,
+      registrationCode: null,
       requireEmailVerification: true,
       requireOtpOnLogin: true,
       secureCookies: isProduction,
@@ -72,7 +70,6 @@ try {
     email,
     password,
     displayName,
-    registrationCode,
   })
 
   if (created.body.needsOtp) {
@@ -80,7 +77,7 @@ try {
     await auth.verifyOtp({ otpToken: created.body.otpToken, code: otp, ip: "127.0.0.1" })
   }
 
-  console.log("Compte propriétaire créé et email vérifié. L'inscription HTTP reste désactivée.")
+  console.log("Compte propriétaire créé et email vérifié.")
 } finally {
   db.close()
 }

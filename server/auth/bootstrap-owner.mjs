@@ -26,7 +26,6 @@ const emailInput = String(process.env.BOOTSTRAP_EMAIL ?? "").trim()
 const password = String(process.env.BOOTSTRAP_PASSWORD ?? "")
 const displayName = String(process.env.BOOTSTRAP_DISPLAY_NAME ?? "").trim()
 const secret = process.env.AUTH_SECRET
-const registrationCode = process.env.AUTH_REGISTRATION_CODE
 
 if (!emailInput || !password) {
   throw new Error("BOOTSTRAP_EMAIL et BOOTSTRAP_PASSWORD sont requis.")
@@ -36,9 +35,6 @@ if (password.length < 8) {
 }
 if (!secret || secret.length < 32) {
   throw new Error("AUTH_SECRET manquant ou trop court (32 caractères minimum).")
-}
-if (!registrationCode || registrationCode.length < 16) {
-  throw new Error("AUTH_REGISTRATION_CODE manquant ou trop court (16 caractères minimum).")
 }
 
 const email = normalizeEmail(emailInput)
@@ -77,7 +73,7 @@ const auth = createAuthService({
   config: {
     appName: "VINORA",
     secret,
-    registrationCode,
+    registrationCode: null,
     requireEmailVerification: true,
     requireOtpOnLogin: true,
     secureCookies: true,
@@ -125,7 +121,6 @@ try {
       email,
       password,
       displayName,
-      registrationCode,
       emailToken,
     })
     if (created.body?.needsOtp) {

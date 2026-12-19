@@ -113,9 +113,6 @@
   font-weight: 700;
 }
 
-/* L'inscription est ouverte aux amis munis du code d'invitation privé :
-   le lien « Créer un compte » de l'écran Aura reste donc visible. */
-
 .vinora-loading {
   display: flex;
   min-height: 100dvh;

@@ -11,7 +11,7 @@ npm install
 cp .env.example .env
 ```
 
-Renseigner dans `.env` un `AUTH_SECRET` aléatoire d’au moins 32 caractères et un `AUTH_REGISTRATION_CODE` privé d’au moins 16 caractères. Le premier compte se crée depuis un terminal avec `npm run auth:bootstrap`. Pour partager l’application avec des amis, donne-leur ce code d’invitation : chacun crée son compte depuis « Créer un compte » sur l’écran de connexion, vérifie son email par OTP et dispose de sa propre cave. Le code n’est jamais envoyé dans le bundle React ; il est comparé côté serveur. En développement, les OTP sont envoyés dans la console du serveur.
+Renseigner dans `.env` un `AUTH_SECRET` aléatoire d’au moins 32 caractères. Le premier compte se crée depuis un terminal avec `npm run auth:bootstrap`. L’inscription est ouverte, sans code d’invitation : chacun crée son compte depuis « Créer un compte » sur l’écran de connexion, vérifie son email par OTP et dispose de sa propre cave. En développement, les OTP sont envoyés dans la console du serveur.
 
 En touchant le **logo VINORA** en haut de l’écran, chacun ouvre sa page Profil : modifier son nom affiché, changer son mot de passe, activer les notifications, installer la PWA et se déconnecter pour laisser un autre compte prendre le relais sur le même appareil. La navigation garde trois onglets : Accueil, Scanner, Ma cave.
 
@@ -117,7 +117,7 @@ Le nom doit correspondre exactement à un répertoire de `BACKUP_DIR`. La restau
 
 `Dockerfile` et `docker-compose.yml` construisent une image Node 22 non-root qui sert l’application et l’API sur le port 3000. Les volumes persistants séparent la base, les photos et les sauvegardes. Le réseau externe du reverse proxy est configurable via `PROXY_NETWORK` (par défaut `proxy`). Ne pas modifier les autres conteneurs d’ORION.
 
-Variables à fournir dans `.env` en production : `AUTH_SECRET`, `AUTH_REGISTRATION_CODE`, `APP_ORIGIN=https://cave.martylab.fr`, un mailer OTP (`BREVO_API_KEY` + `BREVO_SENDER_EMAIL`, ou `RESEND_API_KEY` + `MAIL_FROM`) et les trois variables VAPID pour activer les push. Le domaine `cave.martylab.fr` doit être configuré dans le reverse proxy existant ; ce dépôt ne le modifie pas.
+Variables à fournir dans `.env` en production : `AUTH_SECRET`, `APP_ORIGIN=https://cave.martylab.fr`, un mailer OTP (`BREVO_API_KEY` + `BREVO_SENDER_EMAIL`, ou `RESEND_API_KEY` + `MAIL_FROM`) et les trois variables VAPID pour activer les push. Le domaine `cave.martylab.fr` doit être configuré dans le reverse proxy existant ; ce dépôt ne le modifie pas.
 
 ## Déploiement Cloudflare Tunnel
 
