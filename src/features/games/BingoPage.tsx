@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { BackButton } from "../../BackButton"
-import { Badge, Button, Card, EmptyState, Sheet, Skeleton } from "../../aura/react"
+import { Badge, Button, Card, EmptyState, Skeleton } from "../../aura/react"
+import { Sheet } from "../../shared/Sheet"
 import "./games.css"
 
 interface BingoCell {

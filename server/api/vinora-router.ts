@@ -1777,9 +1777,9 @@ export function createVinoraRouter({
               COALESCE(sum(quantity), 0) AS bottlesCount,
               COALESCE(sum(value_cents), 0) AS purchaseValueCents,
               COALESCE(sum(CASE WHEN quantity > 0 AND ? >= drink_from_year AND ? < drink_to_year - ? THEN quantity ELSE 0 END), 0) AS matureBottles,
-              COALESCE(sum(CASE WHEN quantity > 0 AND ? >= drink_from_year AND ? <= drink_to_year AND ? >= drink_to_year - ? THEN quantity ELSE 0 END), 0) AS soonBottles,
+              COALESCE(sum(CASE WHEN quantity > 0 AND ? >= drink_from_year AND ? < drink_to_year AND ? >= drink_to_year - ? THEN quantity ELSE 0 END), 0) AS soonBottles,
               COALESCE(sum(CASE WHEN quantity > 0 AND ? < drink_from_year THEN quantity ELSE 0 END), 0) AS youngBottles,
-              COALESCE(sum(CASE WHEN quantity > 0 AND ? > drink_to_year THEN quantity ELSE 0 END), 0) AS overdueBottles
+              COALESCE(sum(CASE WHEN quantity > 0 AND ? >= drink_to_year THEN quantity ELSE 0 END), 0) AS overdueBottles
        FROM stock_per_wine`,
       [user.id, currentYear, currentYear, warningYears, currentYear, currentYear, currentYear, warningYears, currentYear, currentYear],
     )

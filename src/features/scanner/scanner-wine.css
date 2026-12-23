@@ -803,6 +803,7 @@
   background: rgb(0 0 0 / 0.55);
 }
 
+.vinora-scanner__heading .aura-btn,
 .vinora-scanner__capture > .aura-btn {
   flex: none;
   border-color: rgb(255 255 255 / 0.3);

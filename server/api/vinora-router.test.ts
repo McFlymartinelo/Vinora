@@ -481,6 +481,7 @@ test("dashboard agrège le stock et sépare les fenêtres de garde depuis SQLite
       { name: "Prêt", from: currentYear - 1, to: currentYear + 4, qty: 3, price: 2000 },
       { name: "Bientôt", from: currentYear - 1, to: currentYear + 1, qty: 1, price: 1000 },
       { name: "Trop jeune", from: currentYear + 3, to: currentYear + 7, qty: 2, price: 1200 },
+      { name: "Dernière année", from: currentYear - 3, to: currentYear, qty: 4, price: 0 },
     ]
     for (const bottle of bottles) {
       const response = await request(app.baseUrl, token, "/bottles", {
@@ -505,18 +506,25 @@ test("dashboard agrège le stock et sépare les fenêtres de garde depuis SQLite
     const response = await request(app.baseUrl, token, "/dashboard")
     assert.equal(response.status, 200)
     const dashboard = await response.json() as {
-      summary: { referenceCount: number; bottlesCount: number; purchaseValueCents: number; matureBottles: number; soonBottles: number; youngBottles: number }
+      summary: { referenceCount: number; bottlesCount: number; purchaseValueCents: number; matureBottles: number; soonBottles: number; youngBottles: number; overdueBottles: number }
       drinkNow: Array<{ name: string }>
       watch: Array<{ name: string }>
       tooYoung: Array<{ name: string }>
       allBottles: Array<{ name: string; drinkStatus: string }>
     }
-    assert.equal(dashboard.summary.referenceCount, 3)
-    assert.equal(dashboard.summary.bottlesCount, 6)
+    assert.equal(dashboard.summary.referenceCount, 4)
+    assert.equal(dashboard.summary.bottlesCount, 10)
     assert.equal(dashboard.summary.purchaseValueCents, 9400)
     assert.equal(dashboard.summary.matureBottles, 3)
     assert.equal(dashboard.summary.soonBottles, 1)
     assert.equal(dashboard.summary.youngBottles, 2)
+    assert.equal(dashboard.summary.overdueBottles, 4)
+    // L’accueil et « Ma cave » doivent annoncer les mêmes chiffres.
+    const cellar = await (await request(app.baseUrl, token, "/bottles-summary")).json() as {
+      data: { byStatus: Record<string, { bottles: number }> }
+    }
+    assert.equal(cellar.data.byStatus.overdue?.bottles, dashboard.summary.overdueBottles)
+    assert.equal(cellar.data.byStatus.soon?.bottles, dashboard.summary.soonBottles)
     assert.deepEqual(dashboard.drinkNow.map((item) => item.name), ["Prêt"])
     assert.deepEqual(dashboard.watch.map((item) => item.name), ["Bientôt"])
     assert.deepEqual(dashboard.tooYoung.map((item) => item.name), ["Trop jeune"])
@@ -524,6 +532,7 @@ test("dashboard agrège le stock et sépare les fenêtres de garde depuis SQLite
       ["Bientôt", "soon"],
       ["Prêt", "mature"],
       ["Trop jeune", "too_young"],
+      ["Dernière année", "overdue"],
     ])
   } finally {
     await app.close()

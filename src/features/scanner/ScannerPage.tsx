@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { useNotify } from "../../aura/notify/react"
-import { Badge, Button, Card, EmptyState, Input, ListRow, Segmented, Sheet, Skeleton } from "../../aura/react"
+import { Badge, Button, Card, EmptyState, Input, ListRow, Segmented, Skeleton } from "../../aura/react"
+import { Sheet } from "../../shared/Sheet"
 import { BottleFormSheet, type BottleDraft } from "../bottles/BottleFormSheet"
 import { PurchaseFormSheet } from "../purchases/PurchaseFormSheet"
 import { prepareImage, readWineLabel } from "./read-label"

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react"
-import { Badge, Button, Card, EmptyState, Input, Select, Sheet } from "../../aura/react"
+import { Badge, Button, Card, EmptyState, Input, Select } from "../../aura/react"
+import { Sheet } from "../../shared/Sheet"
 import { scanCounts, type BottleColor, type ScanStatus, type ShoppingScan, type WineType } from "./shopping-model"
 
 const COLORS: Array<{ value: BottleColor; label: string }> = [

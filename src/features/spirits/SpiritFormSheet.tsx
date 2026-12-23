@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react"
 import { useNotify } from "../../aura/notify/react"
-import { Button, Input, Select, Sheet, Switch, Textarea } from "../../aura/react"
+import { Button, Input, Select, Switch, Textarea } from "../../aura/react"
+import { Sheet } from "../../shared/Sheet"
 import { announceInventoryChanged } from "../../shared/app-events"
 import { SPIRIT_CATEGORIES, SPIRIT_CATEGORY_LABELS } from "../../../lib/spirits"
 import { GiftGlyph } from "./GiftGlyph"

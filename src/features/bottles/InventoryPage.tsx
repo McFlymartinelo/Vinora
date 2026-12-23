@@ -1,6 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { useNotify } from "../../aura/notify/react"
-import { Button, Card, EmptyState, Input, Select, Sheet, Skeleton } from "../../aura/react"
+import { Button, Card, EmptyState, Input, Select, Skeleton } from "../../aura/react"
+import { Sheet } from "../../shared/Sheet"
+import { BACK_LEVEL, useBackLayer } from "../../shared/useBackLayer"
 import { announceInventoryChanged } from "../../shared/app-events"
 import { WINE_REGIONS } from "../../../lib/wine-regions"
 import { BottleDetailPage } from "./BottleDetailPage"
@@ -210,6 +212,21 @@ export function InventoryPage({
     else setSelectedId(id)
   }
 
+  function closeDetail() {
+    setSelectedId(null)
+    onInitialSelectionHandled?.()
+  }
+
+  function closeSubView() {
+    setCollection("wines")
+    setShowLocationManager(false)
+    setShowCellarConfig(false)
+    setShowCellar3D(false)
+  }
+
+  useBackLayer(collection === "spirits" || showLocationManager || showCellarConfig || showCellar3D, BACK_LEVEL.view, closeSubView)
+  useBackLayer(collection === "wines" && selectedId != null, BACK_LEVEL.detail, closeDetail)
+
   async function deleteBottle() {
     if (!deletingBottle || deleting) return
     setDeleting(true)
@@ -247,7 +264,7 @@ export function InventoryPage({
           id={selectedId}
           revision={detailRevision}
           locations={locations}
-          onBack={() => { setSelectedId(null); onInitialSelectionHandled?.() }}
+          onBack={closeDetail}
           onEdit={(bottle) => { setEditing(bottle); setFormOpen(true) }}
           onChanged={() => {
             setDetailRevision((value) => value + 1)

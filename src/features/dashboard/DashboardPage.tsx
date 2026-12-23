@@ -122,13 +122,14 @@ export function DashboardPage({ onOpenStatistics, onOpenAdvisor, onOpenCellar, o
     )
   }
 
-  const tonight = data.watch[0] ?? data.drinkNow[0] ?? data.priority
   const priorityWines = [...data.allBottles]
     .filter((wine) => wine.drinkStatus === "overdue" || wine.drinkStatus === "soon" || wine.drinkStatus === "mature")
     .sort((first, second) =>
       STATUS_RANK[first.drinkStatus ?? "mature"] - STATUS_RANK[second.drinkStatus ?? "mature"]
       || (first.drinkToYear ?? 9999) - (second.drinkToYear ?? 9999))
     .slice(0, 8)
+  // Même classement que « À boire en priorité » : le plus urgent d’abord.
+  const tonight = priorityWines[0] ?? null
   const totalBottles = data.summary.bottlesCount
   const colorEntries = COLOR_ORDER
     .map((key) => ({ key, bottles: data.byColor.find((item) => item.color === key)?.bottles ?? 0 }))

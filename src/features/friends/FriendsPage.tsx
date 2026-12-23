@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react"
 import { BackButton } from "../../BackButton"
-import { Badge, Button, Card, EmptyState, Input, ListRow, Sheet, Skeleton } from "../../aura/react"
+import { Badge, Button, Card, EmptyState, Input, ListRow, Skeleton } from "../../aura/react"
+import { Sheet } from "../../shared/Sheet"
+import { BACK_LEVEL, useBackLayer } from "../../shared/useBackLayer"
 import "./friends.css"
 
 type ShareEntry = { id: number; friendId: number; displayName: string; createdAt: string }
@@ -134,6 +136,8 @@ export function FriendsPage({ onBack }: { onBack: () => void }) {
       setActionError("Copie impossible : sélectionne le code manuellement.")
     }
   }
+
+  useBackLayer(viewId != null, BACK_LEVEL.view, () => setViewId(null))
 
   if (viewId != null) {
     return <FriendCellarView shareId={viewId} onBack={() => setViewId(null)} />

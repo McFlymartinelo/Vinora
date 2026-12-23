@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react"
-import { Button, Sheet } from "../../aura/react"
+import { Button } from "../../aura/react"
+import { Sheet } from "../../shared/Sheet"
 import { ASSIGNMENT_COLORS, CELLAR_TYPES, TYPE_PRESETS, defaultAssignments, type CellarType } from "../cellar/cellar-model"
 import { CoachMark } from "./CoachMark"
 import { currentStep, doneCount, STEP_ORDER, type OnboardingSteps } from "./onboarding-model"

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { BACK_LEVEL, useBackLayer } from "../../shared/useBackLayer"
 import { Button, Card, EmptyState, Input, Skeleton } from "../../aura/react"
 import { SPIRIT_CATEGORIES, SPIRIT_CATEGORY_LABELS, formatAbvPercent, giftOriginLine, spiritFamilyLabel, type SpiritCategory } from "../../../lib/spirits"
 import { CollectionSwitch } from "./CollectionSwitch"
@@ -90,6 +91,13 @@ export function SpiritsPage({ onSwitchToWines }: { onSwitchToWines: () => void }
     return () => controller.abort()
   }, [reloadRevision])
 
+  function closeDetail() {
+    setSelectedId(null)
+    setReloadRevision((value) => value + 1)
+  }
+
+  useBackLayer(selectedId != null, BACK_LEVEL.detail, closeDetail)
+
   function handleSaved(id: number) {
     const wasEditing = editing != null
     setFormOpen(false)
@@ -105,7 +113,7 @@ export function SpiritsPage({ onSwitchToWines }: { onSwitchToWines: () => void }
         <SpiritDetailPage
           id={selectedId}
           revision={detailRevision}
-          onBack={() => { setSelectedId(null); setReloadRevision((value) => value + 1) }}
+          onBack={closeDetail}
           onEdit={(spirit) => { setEditing(spirit); setFormOpen(true) }}
           onChanged={() => {
             setDetailRevision((value) => value + 1)

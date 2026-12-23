@@ -13,6 +13,7 @@ import { AlertScheduleSync } from "./features/alerts/AlertScheduleSync"
 import { AdvisorPage } from "./features/recommendations/AdvisorPage"
 import { OnboardingProvider } from "./features/onboarding/OnboardingProvider"
 import { OnboardingLayer } from "./features/onboarding/OnboardingLayer"
+import { BACK_LEVEL, useBackLayer } from "./shared/useBackLayer"
 
 const StatisticsPage = lazy(() => import("./features/statistics/StatisticsPage").then((module) => ({ default: module.StatisticsPage })))
 const BadgesPage = lazy(() => import("./features/badges/BadgesPage").then((module) => ({ default: module.BadgesPage })))
@@ -39,6 +40,10 @@ export function App() {
     setDatasetOpen(false)
     setTab(next)
   }, [])
+
+  const signedIn = status !== "loading" && status !== "anonymous"
+  useBackLayer(signedIn && tab !== "home", BACK_LEVEL.tab, () => navigateFromOnboarding("home"))
+  useBackLayer(signedIn && tab === "scanner" && datasetOpen, BACK_LEVEL.view, () => setDatasetOpen(false))
 
   function openCellarConfig() {
     setCellarStatus(null)
@@ -104,7 +109,8 @@ export function App() {
           title="VINORA"
           subtitle={user?.displayName ? `Bonjour, ${user.displayName}` : "Votre cave à vin"}
         />}
-        <Screen className={tab === "scanner" && !datasetOpen ? "vinora-screen--scanner" : undefined}>
+        {/* La clé remonte l’écran : chaque onglet s’ouvre en haut, sans hériter du défilement précédent. */}
+        <Screen key={datasetOpen ? "dataset" : tab} className={tab === "scanner" && !datasetOpen ? "vinora-screen--scanner" : undefined}>
           {tab === "home" ? <DashboardPage
               onOpenStatistics={() => setTab("stats")}
               onOpenAdvisor={() => setTab("advisor")}

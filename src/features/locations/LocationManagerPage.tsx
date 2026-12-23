@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useNotify } from "../../aura/notify/react"
-import { Badge, Button, EmptyState, ListRow, Skeleton, Sheet } from "../../aura/react"
+import { Badge, Button, EmptyState, ListRow, Skeleton } from "../../aura/react"
+import { Sheet } from "../../shared/Sheet"
 import { BackButton } from "../../BackButton"
 import { LocationFormSheet } from "./LocationFormSheet"
 
