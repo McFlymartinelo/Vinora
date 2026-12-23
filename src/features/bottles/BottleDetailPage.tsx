@@ -10,15 +10,15 @@ import { PurchaseFormSheet } from "../purchases/PurchaseFormSheet"
 import { TastingFormSheet, ratingWord, type TastingNotes } from "../tastings/TastingFormSheet"
 import { StockOperationSheet } from "../stock/StockOperationSheet"
 import type { BottleFormValue } from "./BottleFormSheet"
+import { DRINK_STATUS_LABELS, drinkAdvice, shortDuration } from "../../shared/wine-display"
 import { announceInventoryChanged } from "../../shared/app-events"
 import { CoachMark } from "../onboarding/CoachMark"
 import { useOnboarding } from "../onboarding/OnboardingProvider"
-import { getCellarStatus, getPreparationAdvice, type CellarStatusInfo } from "../../../lib/wineRules"
+import { getPreparationAdvice } from "../../../lib/wineRules"
 
 interface BottleDetail extends BottleFormValue {
   quantityAvailable: number
   drinkStatus: "too_young" | "mature" | "soon" | "overdue"
-  cellarStatus?: CellarStatusInfo
   cellarTempC?: number
   preparationAdvice?: {
     cellarExitMinutes: number
@@ -68,6 +68,7 @@ interface BottleDetail extends BottleFormValue {
 export function BottleDetailPage({
   id,
   revision,
+  initialTasting = false,
   locations,
   onBack,
   onEdit,
@@ -76,6 +77,8 @@ export function BottleDetailPage({
 }: {
   id: number
   revision: number
+  /** Ouvre directement la feuille de dégustation (« Ouvrir cette bouteille » depuis l’Accueil). */
+  initialTasting?: boolean
   locations: Array<{ id: number; name: string; parentId: number | null }>
   onBack: () => void
   onEdit: (bottle: BottleDetail) => void
@@ -89,7 +92,7 @@ export function BottleDetailPage({
   const [archiving, setArchiving] = useState(false)
   const [archiveError, setArchiveError] = useState<string | null>(null)
   const [purchaseOpen, setPurchaseOpen] = useState(false)
-  const [tastingOpen, setTastingOpen] = useState(false)
+  const [tastingOpen, setTastingOpen] = useState(initialTasting)
   const [menuOpen, setMenuOpen] = useState(false)
   const [tab, setTab] = useState<DetailTab>("summary")
   const [stockOperation, setStockOperation] = useState<{
@@ -148,10 +151,8 @@ export function BottleDetailPage({
   const servingTempC = bottle.servingTempC ?? defaultServingTemp(bottle.color, bottle.wineType)
   const decantingMinutes = bottle.decantingMinutes ?? 0
   const cellarTempC = bottle.cellarTempC ?? 12
-  const status = bottle.cellarStatus ?? getCellarStatus(
-    { drinkFromYear: bottle.drinkFromYear, peakStartYear, peakEndYear, drinkUntilYear: bottle.drinkToYear },
-    currentYear,
-  )
+  const statusLabel = DRINK_STATUS_LABELS[bottle.drinkStatus]
+  const hasPeak = peakStartYear !== bottle.drinkFromYear || peakEndYear !== bottle.drinkToYear
   const preparation = bottle.preparationAdvice ?? getPreparationAdvice(servingTempC, cellarTempC, decantingMinutes)
 
   async function archiveBottle() {
@@ -177,11 +178,8 @@ export function BottleDetailPage({
   const averagePriceCents = pricedBottles > 0
     ? priced.reduce((total, purchase) => total + (purchase.unitPriceCents ?? 0) * purchase.quantityReceived, 0) / pricedBottles
     : null
-  const rated = bottle.tastingHistory.filter((entry) => entry.ratingTenths != null)
-  const averageRating = rated.length > 0
-    ? rated.reduce((total, entry) => total + (entry.ratingTenths ?? 0), 0) / rated.length
-    : null
   const lots = bottle.positions.filter((position) => position.quantityAvailable > 0)
+  const place = placeOf(lots.map((position) => position.locationName))
   const gaugeMin = Math.min(bottle.drinkFromYear, currentYear) - 1
   const gaugeSpan = Math.max(1, Math.max(bottle.drinkToYear, currentYear) + 1 - gaugeMin)
   const gaugePos = (year: number) => Math.max(0, Math.min(100, ((year - gaugeMin) / gaugeSpan) * 100))
@@ -203,7 +201,7 @@ export function BottleDetailPage({
           selector='[data-tour="guard-window"]'
           eyebrow="Étape 4"
           title="Quand la boire ?"
-          text={`La barre montre la fenêtre de garde de ce vin et où nous en sommes aujourd’hui. Le statut « ${status.label} » est toujours écrit en toutes lettres, et les années restent modifiables. Quand vous l’ouvrez, « Déguster » retire la bouteille du stock et garde votre note.`}
+          text={`La barre montre la fenêtre de garde de ce vin et où nous en sommes aujourd’hui. Le statut « ${statusLabel} » est toujours écrit en toutes lettres, et les années restent modifiables. Quand vous l’ouvrez, « Déguster » retire la bouteille du stock et garde votre note.`}
           progress="5 / 5"
           primaryLabel={guideReady ? "Terminer" : "Compris"}
           onPrimary={() => {
@@ -221,9 +219,9 @@ export function BottleDetailPage({
       <Card variant="hero" className="vinora-fiche__hero" data-color={bottle.color}>
         <div className="vinora-fiche__hero-top">
           <div className="vinora-fiche__hero-main">
-            <span className="vinora-hero-pill" data-tone={status.tone}><i aria-hidden="true" />{status.label.toUpperCase()}</span>
-            <p className="aura-hero__eyebrow">{[bottle.domaine ?? bottle.producer, bottle.vintageYear ?? "Sans millésime"].filter(Boolean).join(" · ").toUpperCase()}</p>
+            <span className="vinora-hero-pill" data-status={bottle.drinkStatus}><i aria-hidden="true" />{statusLabel.toUpperCase()}</span>
             <h1 className="vinora-fiche__name">{bottle.name}</h1>
+            <p className="aura-hero__meta">{[bottle.domaine ?? bottle.producer, bottle.vintageYear ?? "Sans millésime"].filter(Boolean).join(" · ")}</p>
             <p className="aura-hero__meta">{[bottle.appellation, bottle.region, colorLabel(bottle.color)].filter(Boolean).join(" · ")}</p>
           </div>
           {bottle.labelAssetId ? (
@@ -238,19 +236,15 @@ export function BottleDetailPage({
             <i className="vinora-fiche__gauge-peak" style={{ left: `${gaugePos(peakStartYear)}%`, width: `${Math.max(2, gaugePos(peakEndYear) - gaugePos(peakStartYear))}%` }} />
             <b className="vinora-fiche__gauge-now" style={{ left: `${gaugePos(currentYear)}%` }} />
           </div>
-          <div className="vinora-fiche__gauge-labels"><span>{bottle.drinkFromYear}</span><span>à boire jusqu’en {bottle.drinkToYear}</span></div>
-          <div className="vinora-fiche__gauge-legend">
-            <span><i data-kind="window" />Fenêtre de garde</span>
-            <span><i data-kind="peak" />Apogée {peakStartYear}–{peakEndYear}</span>
-          </div>
-          <p className="aura-hero__meta">{status.description}</p>
+          <div className="vinora-fiche__gauge-labels"><span>Garde {bottle.drinkFromYear}–{bottle.drinkToYear}</span>{hasPeak ? <span><i data-kind="peak" />Apogée {peakStartYear}–{peakEndYear}</span> : null}</div>
+          <p>{drinkAdvice(bottle.drinkStatus, bottle.drinkFromYear, bottle.drinkToYear, currentYear)}</p>
         </div>
       </Card>
 
       <div className="vinora-fiche__stats">
         <div><span className="aura-stat__label">En stock</span><strong className="aura-stat__value aura-num">{bottle.quantityAvailable}<small>bt.</small></strong></div>
+        <div><span className="aura-stat__label">{place.label}</span><strong className="aura-stat__value vinora-fiche__place">{place.value}</strong></div>
         <div><span className="aura-stat__label">Prix moyen</span><strong className="aura-stat__value aura-num">{averagePriceCents == null ? "—" : formatCurrency(Math.round(averagePriceCents))}</strong></div>
-        <div><span className="aura-stat__label">Note moy.</span><strong className="aura-stat__value aura-num">{averageRating == null ? "—" : (averageRating / 10).toFixed(1).replace(".", ",")}{averageRating == null ? null : <small>/10</small>}</strong></div>
       </div>
 
       <div className="vinora-cave-chips vinora-fiche__tabs" role="group" aria-label="Sections de la fiche">
@@ -267,8 +261,8 @@ export function BottleDetailPage({
             <h2 className="vinora-fiche__lbl" id="service-title">Service et préparation</h2>
             <div className="vinora-fiche__service">
               <div><strong className="aura-num">{servingTempC} °C</strong><small>service</small></div>
-              <div><strong>{preparation.shortText}</strong><small>sortie de cave</small></div>
-              <div><strong className="aura-num">{decantingMinutes > 0 ? `${decantingMinutes} min` : "Non"}</strong><small>carafage</small></div>
+              <div><strong className="aura-num">{preparation.cellarExitMinutes > 0 ? `${shortDuration(preparation.cellarExitMinutes)} avant` : "Au dernier moment"}</strong><small>sortie de cave</small></div>
+              <div><strong className="aura-num">{decantingMinutes > 0 ? shortDuration(decantingMinutes) : "Non"}</strong><small>carafage</small></div>
             </div>
             <p className="aura-muted vinora-fiche__text">Cave à {cellarTempC} °C. {preparation.text}</p>
             {bottle.sommelierNote ? (
@@ -407,12 +401,16 @@ export function BottleDetailPage({
       ) : null}
 
       <div className="vinora-fiche__cta">
-        <Button variant="outline" aria-label="Ajouter un achat" onClick={() => setPurchaseOpen(true)}>+</Button>
+        <button type="button" className="vinora-fiche__buy" aria-label="Ajouter un achat" onClick={() => setPurchaseOpen(true)}>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          {bottle.quantityAvailable > 0 ? "Achat" : "Ajouter un achat"}
+        </button>
         {bottle.quantityAvailable > 0 ? (
-          <Button block onClick={() => setTastingOpen(true)}>Déguster une bouteille</Button>
-        ) : (
-          <Button block variant="outline" onClick={() => setPurchaseOpen(true)}>Ajouter un achat</Button>
-        )}
+          <button type="button" className="vinora-fiche__taste" onClick={() => setTastingOpen(true)}>
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 3h10l.6 5a5.6 5.6 0 0 1-11.2 0zM12 14v7M8 21h8M6.6 9h10.8" /></svg>
+            Déguster
+          </button>
+        ) : null}
       </div>
 
       <Sheet
@@ -470,6 +468,14 @@ export function BottleDetailPage({
       ) : null}
     </div>
   )
+}
+
+function placeOf(names: string[]): { label: string; value: string } {
+  const unique = [...new Set(names)]
+  if (unique.length === 0) return { label: "Emplacement", value: "—" }
+  if (unique.length > 1) return { label: "Rangé dans", value: `${unique.length} endroits` }
+  const shelf = /^étagère\s+(.+)$/i.exec(unique[0]!)
+  return shelf ? { label: "Étagère", value: /^\d+$/.test(shelf[1]!) ? `n° ${shelf[1]}` : shelf[1]! } : { label: "Emplacement", value: unique[0]! }
 }
 
 function defaultServingTemp(color: string, wineType: string) {

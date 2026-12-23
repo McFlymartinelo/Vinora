@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useNotify } from "../../aura/notify/react"
-import { Badge, Button, Card, EmptyState, Input, ListRow, Segmented, Skeleton } from "../../aura/react"
+import { Badge, Button, Card, EmptyState, Input, ListRow } from "../../aura/react"
 import { Sheet } from "../../shared/Sheet"
 import { BottleFormSheet, type BottleDraft } from "../bottles/BottleFormSheet"
-import { PurchaseFormSheet } from "../purchases/PurchaseFormSheet"
 import { prepareImage, readWineLabel } from "./read-label"
 import { LabelCropSheet } from "./LabelCropSheet"
-import { BottleCapture } from "./BottleCapture"
+import { BACK_LEVEL, useBackLayer } from "../../shared/useBackLayer"
+import { LiveScanner } from "./LiveScanner"
+import { RecognizedWine } from "./RecognizedWine"
+import { readBarcodeFromFile } from "./barcode-reader"
 import {
   WineIdentifySheet,
   legacyColorForCatalog,
@@ -69,13 +71,11 @@ const COLOR_LABELS: Record<string, string> = {
   other: "Autre",
 }
 
-type ScanMode = "ean" | "label" | "courses"
 
 const BOTTLE_COLORS = ["red", "white", "rose", "orange", "other"] as const
 
-export function ScannerPage({ onCreated: onCreatedProp, onOpenDataset }: {
+export function ScannerPage({ onCreated: onCreatedProp }: {
   onCreated: (id: number) => void
-  onOpenDataset?: () => void
 }) {
   const onboarding = useOnboarding()
   const { active: guiding, state: guideState, setFocus: setGuideFocus, skip: skipGuide } = onboarding
@@ -84,9 +84,7 @@ export function ScannerPage({ onCreated: onCreatedProp, onOpenDataset }: {
     if (guiding && guideState && !guideState.steps.guard) setGuideFocus("guard")
     onCreatedProp(id)
   }, [guiding, guideState, setGuideFocus, onCreatedProp])
-  const hostId = `vinora-reader-${useId().replace(/:/g, "")}`
-  const [cameraActive, setCameraActive] = useState(false)
-  const [cameraError, setCameraError] = useState<string | null>(null)
+  const [scanError, setScanError] = useState<string | null>(null)
   const [ean, setEan] = useState("")
   const [lookup, setLookup] = useState<LookupResult | null>(null)
   const [lookupError, setLookupError] = useState<string | null>(null)
@@ -94,7 +92,6 @@ export function ScannerPage({ onCreated: onCreatedProp, onOpenDataset }: {
   const [formOpen, setFormOpen] = useState(false)
   const [draft, setDraft] = useState<BottleDraft | undefined>()
   const [locations, setLocations] = useState<Array<{ id: number; name: string; parentId: number | null }>>([])
-  const handledScan = useRef(false)
 
   const [wineQuery, setWineQuery] = useState("")
   const [wineVintage, setWineVintage] = useState("")
@@ -105,27 +102,21 @@ export function ScannerPage({ onCreated: onCreatedProp, onOpenDataset }: {
   const [ocrHint, setOcrHint] = useState<string | null>(null)
   const [ocrText, setOcrText] = useState<string | null>(null)
   const [readingLabel, setReadingLabel] = useState(false)
-  const [scanningPhoto, setScanningPhoto] = useState(false)
   const [labelPhotoFile, setLabelPhotoFile] = useState<File | null>(null)
   const [formLabelFile, setFormLabelFile] = useState<File | null>(null)
-  const [visualMatch, setVisualMatch] = useState<VisualCandidate | null>(null)
+  // Vin déjà en cave, reconnu par son étiquette (`file`) ou par son code-barres (`ean`).
+  const [recognized, setRecognized] = useState<{ wineId: number; name: string; file: File | null; ean: string | null } | null>(null)
   const [visualStatus, setVisualStatus] = useState<VisualSearchStatus | null>(null)
   const [visualNote, setVisualNote] = useState<string | null>(null)
-  const [purchaseMatch, setPurchaseMatch] = useState<VisualCandidate | null>(null)
   const [identifyOpen, setIdentifyOpen] = useState(false)
   const [identifyDraft, setIdentifyDraft] = useState<WineIdentificationDraft | null>(null)
   const [identifyingLabel, setIdentifyingLabel] = useState(false)
   const labelInputRef = useRef<HTMLInputElement>(null)
   const identifyInputRef = useRef<HTMLInputElement>(null)
-  const barcodePhotoInputRef = useRef<HTMLInputElement>(null)
   const bottlePhotoInputRef = useRef<HTMLInputElement>(null)
 
   const [moreOpen, setMoreOpen] = useState(false)
-  const [torchSupported, setTorchSupported] = useState(false)
-  const [torchOn, setTorchOn] = useState(false)
-  const scannerRef = useRef<import("html5-qrcode").Html5Qrcode | null>(null)
   const [shoppingMode, setShoppingMode] = useState(false)
-  const [cameraMode, setCameraMode] = useState<"ean" | "photo">("ean")
   const [shoppingScans, setShoppingScans] = useState<ShoppingScan[]>([])
   const [shoppingSyncing, setShoppingSyncing] = useState(false)
   const [shoppingNotice, setShoppingNotice] = useState<string | null>(null)
@@ -134,7 +125,6 @@ export function ScannerPage({ onCreated: onCreatedProp, onOpenDataset }: {
   const [editingScan, setEditingScan] = useState<ShoppingScan | null>(null)
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine)
   const scansRef = useRef<ShoppingScan[]>([])
-  const cooldownRef = useRef<number | null>(null)
   const { notify } = useNotify()
 
   const updateScans = useCallback((update: (current: ShoppingScan[]) => ShoppingScan[]) => {
@@ -307,7 +297,7 @@ export function ScannerPage({ onCreated: onCreatedProp, onOpenDataset }: {
 
   const searchEan = useCallback(async (value: string) => {
     setFormLabelFile(null)
-    setVisualMatch(null)
+    setRecognized(null)
     setVisualNote(null)
     setEan(value)
     setLookup(null)
@@ -424,57 +414,48 @@ export function ScannerPage({ onCreated: onCreatedProp, onOpenDataset }: {
     }
   }, [ean, wineVintage])
 
-  const acceptBarcode = useCallback((raw: string) => {
-    const normalized = normalizeGtin(raw)
-    if (!normalized) return false
-    handledScan.current = true
-    if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate?.(40)
-    if (shoppingMode) {
-      // La caméra reste ouverte : on réarme après un court délai pour ne pas
-      // recompter la même bouteille tant qu'elle est sous l'objectif.
-      if (cooldownRef.current != null) window.clearTimeout(cooldownRef.current)
-      cooldownRef.current = window.setTimeout(() => { handledScan.current = false }, 1500)
-      setShoppingNotice(`Bouteille ${normalized} ajoutée à la session.`)
-      void enqueueShoppingEan(normalized)
-      return true
-    }
-    setCameraActive(false)
-    setCameraError(null)
-    setEan(normalized)
-    void searchEan(normalized)
-    return true
-  }, [enqueueShoppingEan, searchEan, shoppingMode])
-
-  const handleBarcodePhoto = useCallback(async (file: File) => {
-    setCameraError(null)
-    setScanningPhoto(true)
-    const host = document.createElement("div")
-    host.id = `vinora-barcode-photo-${Date.now()}`
-    host.setAttribute("aria-hidden", "true")
-    Object.assign(host.style, { position: "fixed", left: "-10000px", top: "0", width: "640px", height: "480px" })
-    document.body.appendChild(host)
-    let scanner: import("html5-qrcode").Html5Qrcode | null = null
+  // Un code déjà connu de la cave mène droit à l’ajout ; sinon, le catalogue est interrogé.
+  const lookUpBarcode = useCallback(async (value: string) => {
+    setScanError(null)
+    setLookup(null)
+    setLookupError(null)
+    setEan(value)
+    setLookingUp(true)
     try {
-      const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import("html5-qrcode")
-      scanner = new Html5Qrcode(host.id, {
-        verbose: false,
-        formatsToSupport: [
-          Html5QrcodeSupportedFormats.EAN_13,
-          Html5QrcodeSupportedFormats.EAN_8,
-          Html5QrcodeSupportedFormats.UPC_A,
-          Html5QrcodeSupportedFormats.UPC_E,
-        ],
-        useBarCodeDetectorIfSupported: true,
-      })
-      const decoded = await scanner.scanFile(file, false)
-      if (!acceptBarcode(decoded)) throw new Error("Code-barres non reconnu.")
+      const response = await fetch(`/api/bottles/by-ean/${encodeURIComponent(value)}`, { credentials: "same-origin" })
+      const payload = response.ok
+        ? await response.json() as { wine: { id: number; name: string; archived: boolean } | null }
+        : null
+      if (payload?.wine && !payload.wine.archived) {
+        setRecognized({ wineId: payload.wine.id, name: payload.wine.name, file: null, ean: value })
+        setLookingUp(false)
+        return
+      }
     } catch {
-      setCameraError("Aucun code-barres EAN lisible sur cette photo. Rapproche-toi, évite les reflets ou saisis le code manuellement.")
-    } finally {
-      try { scanner?.clear() } catch { /* ignore */ }
-      host.remove()
-      setScanningPhoto(false)
+      // Sans réponse de la cave, le catalogue prend le relais.
     }
+    await searchEan(value)
+  }, [searchEan])
+
+  const acceptBarcode = useCallback((code: string) => {
+    if (shoppingMode) {
+      setShoppingNotice(`Bouteille ${code} ajoutée à la session.`)
+      void enqueueShoppingEan(code)
+    } else {
+      void lookUpBarcode(code)
+    }
+  }, [enqueueShoppingEan, lookUpBarcode, shoppingMode])
+
+  // Photo choisie : code-barres s’il y en a un, sinon cadrage de l’étiquette.
+  const handlePickedPhoto = useCallback(async (file: File) => {
+    setScanError(null)
+    setReadingLabel(true)
+    setOcrHint("Lecture de la photo…")
+    const code = await readBarcodeFromFile(file)
+    setReadingLabel(false)
+    setOcrHint(null)
+    if (code) acceptBarcode(code)
+    else setLabelPhotoFile(file)
   }, [acceptBarcode])
 
   const runOcrFallback = useCallback(async (file: File) => {
@@ -501,9 +482,9 @@ export function ScannerPage({ onCreated: onCreatedProp, onOpenDataset }: {
   }, [searchQueries])
 
   const openIdentifyFromPhoto = useCallback(async (file: File) => {
-    setCameraError(null)
+    setScanError(null)
     setIdentifyingLabel(true)
-    setVisualMatch(null)
+    setRecognized(null)
     setVisualNote(null)
     setOcrText(null)
     setCandidates([])
@@ -609,7 +590,7 @@ export function ScannerPage({ onCreated: onCreatedProp, onOpenDataset }: {
 
   const handleLabel = useCallback(async (file: File) => {
     setFormLabelFile(file)
-    setVisualMatch(null)
+    setRecognized(null)
     setVisualNote(null)
     setOcrText(null)
     setCandidates([])
@@ -620,7 +601,7 @@ export function ScannerPage({ onCreated: onCreatedProp, onOpenDataset }: {
       const visual = await searchWineByPhoto(file)
       void getVisualSearchStatus().then(setVisualStatus).catch(() => {})
       if (visual.matched && visual.candidates[0]?.source === "personal" && visual.candidates[0].wineId != null) {
-        setVisualMatch(visual.candidates[0])
+        setRecognized({ wineId: visual.candidates[0].wineId, name: visual.candidates[0].name, file, ean: null })
         setOcrHint(null)
         setReadingLabel(false)
         return
@@ -644,101 +625,22 @@ export function ScannerPage({ onCreated: onCreatedProp, onOpenDataset }: {
     await runOcrFallback(file)
   }, [runOcrFallback])
 
-  const acceptVisualMatch = useCallback((candidate: VisualCandidate, action: "open" | "purchase") => {
-    if (candidate.wineId == null) return
-    if (formLabelFile) void confirmVisualMatch(formLabelFile, candidate.wineId).catch(() => {})
-    if (action === "open") {
-      onCreated(candidate.wineId)
-    } else {
-      setPurchaseMatch(candidate)
+  const leaveRecognized = useCallback((wineId: number, file: File | null) => {
+    // La photo confirmée enrichit l’index visuel de la cave.
+    if (file) void confirmVisualMatch(file, wineId).catch(() => {})
+    onCreated(wineId)
+  }, [onCreated])
+
+  const rejectRecognized = useCallback(() => {
+    if (!recognized) return
+    setRecognized(null)
+    if (recognized.file) {
+      setVisualNote("Correspondance refusée → lecture OCR.")
+      void runOcrFallback(recognized.file)
+    } else if (recognized.ean) {
+      void searchEan(recognized.ean)
     }
-  }, [formLabelFile, onCreated])
-
-  const rejectVisualMatch = useCallback(() => {
-    const file = formLabelFile
-    setVisualMatch(null)
-    setVisualNote("Correspondance refusée → lecture OCR.")
-    if (file) void runOcrFallback(file)
-  }, [formLabelFile, runOcrFallback])
-
-  useEffect(() => {
-    if (!cameraActive) return
-    let disposed = false
-    let scanner: import("html5-qrcode").Html5Qrcode | null = null
-
-    void import("html5-qrcode").then(async ({ Html5Qrcode, Html5QrcodeSupportedFormats }) => {
-      scanner = new Html5Qrcode(hostId, {
-        verbose: false,
-        formatsToSupport: [
-          Html5QrcodeSupportedFormats.EAN_13,
-          Html5QrcodeSupportedFormats.EAN_8,
-          Html5QrcodeSupportedFormats.UPC_A,
-          Html5QrcodeSupportedFormats.UPC_E,
-        ],
-        useBarCodeDetectorIfSupported: true,
-      })
-      if (disposed) {
-        scanner.clear()
-        return
-      }
-      try {
-        await scanner.start(
-          { facingMode: { ideal: "environment" } },
-          {
-            fps: 15,
-            qrbox: (width, height) => ({
-              width: Math.max(120, Math.min(420, Math.floor(width * 0.9))),
-              height: Math.max(70, Math.min(220, Math.floor(height * 0.6))),
-            }),
-            aspectRatio: 1.777,
-            disableFlip: true,
-            videoConstraints: {
-              facingMode: { ideal: "environment" },
-              width: { ideal: 1280 },
-              height: { ideal: 720 },
-            },
-          },
-          (decoded) => {
-            if (handledScan.current) return
-            acceptBarcode(decoded)
-          },
-          () => {},
-        )
-        if (disposed && scanner.isScanning) await scanner.stop()
-        if (!disposed) {
-          scannerRef.current = scanner
-          try {
-            setTorchSupported(scanner.getRunningTrackCameraCapabilities().torchFeature().isSupported())
-          } catch {
-            setTorchSupported(false)
-          }
-        }
-      } catch {
-        if (!disposed) {
-          setCameraActive(false)
-          setCameraError("La caméra n’est pas accessible. Vérifie la permission, essaie avec une photo du code-barres ou saisis l’EAN manuellement.")
-        }
-        try { scanner.clear() } catch { /* ignore */ }
-      }
-    }).catch(() => {
-      if (!disposed) {
-        setCameraActive(false)
-        setCameraError("Le lecteur de code-barres n’a pas pu démarrer. Tu peux saisir le code manuellement.")
-      }
-    })
-
-    return () => {
-      disposed = true
-      scannerRef.current = null
-      setTorchSupported(false)
-      setTorchOn(false)
-      if (scanner?.isScanning) {
-        void scanner.stop().then(() => scanner?.clear()).catch(() => scanner?.clear())
-      } else {
-        try { scanner?.clear() } catch { /* ignore */ }
-      }
-    }
-  }, [acceptBarcode, cameraActive, hostId])
+  }, [recognized, runOcrFallback, searchEan])
 
   useEffect(() => {
     let active = true
@@ -775,28 +677,20 @@ export function ScannerPage({ onCreated: onCreatedProp, onOpenDataset }: {
     }
   }, [])
 
-  useEffect(() => () => {
-    if (cooldownRef.current != null) window.clearTimeout(cooldownRef.current)
-  }, [])
-
   function toggleShoppingMode() {
     if (shoppingMode) {
-      setCameraActive(false)
       setShoppingMode(false)
-      setCameraMode("ean")
       setShoppingNotice(null)
       setEditingScan(null)
       return
     }
-    setVisualMatch(null)
+    setRecognized(null)
     setVisualNote(null)
-    setPurchaseMatch(null)
     setFormOpen(false)
+    setLookup(null)
+    setLookupError(null)
     setShoppingNotice(null)
-    handledScan.current = false
-    setCameraActive(false)
     setShoppingMode(true)
-    setCameraMode("photo")
   }
 
   function saveEditedScan(scan: ShoppingScan) {
@@ -828,32 +722,17 @@ export function ScannerPage({ onCreated: onCreatedProp, onOpenDataset }: {
     setShoppingNotice(`${candidate.name} ajoutée à la session.`)
   }
 
-  function toggleTorch() {
-    const scanner = scannerRef.current
-    if (!scanner) return
-    const next = !torchOn
-    void scanner.getRunningTrackCameraCapabilities().torchFeature().apply(next)
-      .then(() => setTorchOn(next))
-      .catch(() => setCameraError("La lampe n’est pas disponible sur cette caméra."))
-  }
-
-  function startCamera() {
-    handledScan.current = false
-    setCameraError(null)
-    setCameraActive(true)
-  }
-
   function openManualForm() {
     // On conserve formLabelFile : si l'utilisateur vient de photographier une
     // étiquette, la saisie manuelle doit quand même l'indexer.
-    setVisualMatch(null)
+    setRecognized(null)
     setDraft({ name: wineQuery.trim() || undefined, barcodeEan: ean || null })
     setFormOpen(true)
   }
 
   function createFromSuggestion() {
     setFormLabelFile(null)
-    setVisualMatch(null)
+    setRecognized(null)
     const suggestions = lookup?.suggestions
     setDraft({
       name: suggestions?.name ?? "",
@@ -868,84 +747,28 @@ export function ScannerPage({ onCreated: onCreatedProp, onOpenDataset }: {
     else await handleLabel(file)
   }, [handleBottlePhoto, handleLabel, shoppingMode])
 
-  const scanMode: ScanMode = shoppingMode ? "courses" : cameraMode === "photo" ? "label" : "ean"
-  const purchaseWineId = purchaseMatch?.wineId ?? null
+  // Retour referme le vin reconnu et relance la caméra, sans quitter le scanner.
+  useBackLayer(recognized != null, BACK_LEVEL.view, () => setRecognized(null))
 
-  function changeScanMode(next: ScanMode) {
-    if (next === scanMode) return
-    if (next === "courses") {
-      toggleShoppingMode()
-      return
-    }
-    if (shoppingMode) toggleShoppingMode()
-    setCameraActive(false)
-    setCameraMode(next === "label" ? "photo" : "ean")
-  }
-
-  const moreButton = (
-    <Button block variant="outline" onClick={() => setMoreOpen(true)}>Autre façon d’ajouter</Button>
-  )
-
-  const cameraPanel = (
-    <div className="vinora-scanner__capture">
-      {shoppingMode ? (
-        <Segmented
-          label="Source du scan en mode courses"
-          value={cameraMode}
-          onChange={(value) => { setCameraActive(false); setCameraMode(value) }}
-          options={[{ value: "ean", label: "Code-barres" }, { value: "photo", label: "Photo bouteille" }]}
-        />
-      ) : null}
-      <div className="vinora-scanner__stage" data-tour="scanner-stage">
-        {cameraMode === "photo" ? (
-          <BottleCapture active onCapture={handlePhotoCapture} />
-        ) : cameraActive ? (
-          <>
-            <div id={hostId} className="vinora-scanner__reader" aria-label="Vue de la caméra pour scanner un code-barres" />
-            <span className="vinora-scanner__viewfinder vinora-scanner__viewfinder--live" aria-hidden="true"><i /><i /><i /><i /></span>
-            <div className="vinora-scanner__stage-actions">
-              {torchSupported ? (
-                <Button variant="outline" size="sm" aria-pressed={torchOn} onClick={toggleTorch}>{torchOn ? "Éteindre la lampe" : "Allumer la lampe"}</Button>
-              ) : null}
-              <Button variant="outline" size="sm" onClick={() => setCameraActive(false)}>Fermer la caméra</Button>
-            </div>
-          </>
-        ) : (
-          <div className="vinora-scanner__camera-prompt">
-            <span className="vinora-scanner__viewfinder" aria-hidden="true"><i /><i /><i /><i /></span>
-            <span className="vinora-scanner__mark" aria-hidden="true"><ScannerGlyph /></span>
-            <p className="aura-h3">Place le code-barres dans le cadre</p>
-            <p className="aura-muted">Tiens le téléphone à 15–20 cm, parallèle à l’étiquette. La caméra ne s’ouvre qu’après ton accord.</p>
-            <Button block onClick={startCamera}>Ouvrir la caméra</Button>
-          </div>
-        )}
-      </div>
-      {cameraError ? <p className="aura-error-text vinora-scanner__error" role="alert">{cameraError}</p> : null}
-      {moreButton}
-    </div>
-  )
+  const sheetOpen = moreOpen || formOpen || identifyOpen || nearMatch != null || labelPhotoFile != null || editingScan != null
+  const busyMessage = lookingUp
+    ? "Recherche du vin…"
+    : readingLabel || identifyingLabel
+      ? ocrHint ?? "Lecture de l’étiquette…"
+      : readingBottlePhoto ? "Analyse de la photo…" : null
 
   return (
     <div className="vinora-scanner">
-      <header className="vinora-scanner__heading">
-        <p className="aura-eyebrow">AJOUTER À LA CAVE</p>
-        <h1 className="aura-h1">Scanner</h1>
-        <Segmented
-          label="Mode de scan"
-          value={scanMode}
-          onChange={changeScanMode}
-          options={[
-            { value: "ean", label: "Code-barres" },
-            { value: "label", label: "Étiquette" },
-            { value: "courses", label: "Courses" },
-          ]}
-        />
-        {onOpenDataset ? (
-          <div>
-            <Button size="sm" variant="outline" onClick={onOpenDataset}>Collecte dataset</Button>
-          </div>
-        ) : null}
-      </header>
+      <h1 className="vinora-scanner__title">Scanner</h1>
+      <LiveScanner
+        active={!sheetOpen}
+        mode={shoppingMode ? "courses" : "cave"}
+        frozen={recognized != null || busyMessage != null}
+        busyMessage={busyMessage}
+        successMessage={recognized ? (recognized.file ? "Étiquette reconnue" : "Code-barres reconnu") : null}
+        onBarcode={acceptBarcode}
+        onPhoto={handlePhotoCapture}
+      />
 
       <input
         ref={identifyInputRef}
@@ -961,23 +784,10 @@ export function ScannerPage({ onCreated: onCreatedProp, onOpenDataset }: {
         }}
       />
       <input
-        ref={barcodePhotoInputRef}
-        className="aura-sr-only"
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        tabIndex={-1}
-        onChange={(event) => {
-          const file = event.target.files?.[0]
-          event.target.value = ""
-          if (file) void handleBarcodePhoto(file)
-        }}
-      />
-      <input
         ref={bottlePhotoInputRef}
         className="aura-sr-only"
         type="file"
         accept="image/jpeg,image/png,image/webp"
-        capture="environment"
         tabIndex={-1}
         onChange={(event) => {
           const file = event.target.files?.[0]
@@ -990,18 +800,27 @@ export function ScannerPage({ onCreated: onCreatedProp, onOpenDataset }: {
         className="aura-sr-only"
         type="file"
         accept="image/jpeg,image/png,image/webp"
-        capture="environment"
         tabIndex={-1}
         onChange={(event) => {
           const file = event.target.files?.[0]
           event.target.value = ""
-          if (file) setLabelPhotoFile(file)
+          if (file) void handlePickedPhoto(file)
         }}
       />
 
-      {shoppingMode ? (
+      <section className="vinora-scanner__panel" aria-label="Ajouter un vin">
+      {recognized ? (
+        <RecognizedWine
+          key={recognized.wineId}
+          wineId={recognized.wineId}
+          name={recognized.name}
+          locations={locations}
+          onAdded={() => leaveRecognized(recognized.wineId, recognized.file)}
+          onOpen={() => leaveRecognized(recognized.wineId, recognized.file)}
+          onReject={rejectRecognized}
+        />
+      ) : shoppingMode ? (
         <ShoppingSession
-          camera={cameraPanel}
           scans={shoppingScans}
           online={online}
           syncing={shoppingSyncing}
@@ -1017,15 +836,12 @@ export function ScannerPage({ onCreated: onCreatedProp, onOpenDataset }: {
         />
       ) : (
         <>
-          {cameraPanel}
-
-          <div className="vinora-scanner__results">
-          {lookingUp ? (
-            <div className="aura-stack" aria-live="polite" aria-busy="true">
-              <Skeleton height={92} />
-              <span className="aura-sr-only">Recherche dans le catalogue</span>
-            </div>
-          ) : null}
+          <div className="vinora-scanner__ways">
+            <button type="button" onClick={() => setMoreOpen(true)}><SearchGlyph />Chercher</button>
+            <button type="button" onClick={openManualForm}><PenGlyph />À la main</button>
+            <button type="button" onClick={() => labelInputRef.current?.click()}><PhotoGlyph />Photo</button>
+          </div>
+          {scanError ? <p className="aura-error-text" role="alert">{scanError}</p> : null}
 
           {lookupError ? (
             <EmptyState
@@ -1060,54 +876,20 @@ export function ScannerPage({ onCreated: onCreatedProp, onOpenDataset }: {
               action={<Button onClick={openManualForm}>Créer une référence</Button>}
             />
           ) : null}
-
-          </div>
         </>
       )}
-
-      <Sheet
-        open={visualMatch != null && !shoppingMode}
-        onClose={() => setVisualMatch(null)}
-        title="Bouteille reconnue"
-        description={visualMatch ? `${Math.round(visualMatch.score * 100)} % de similarité` : undefined}
-        className="vinora-form-sheet"
-      >
-        {visualMatch ? (
-          <div className="vinora-visual-match">
-            <div className="vinora-visual-match__body">
-              {visualMatch.labelAssetId ? (
-                <img
-                  className="vinora-visual-match__photo"
-                  src={`/api/media/${visualMatch.labelAssetId}`}
-                  alt={`Étiquette de ${visualMatch.name}`}
-                  loading="lazy"
-                />
-              ) : null}
-              <div>
-                <h3 className="aura-h3">{visualMatch.name}</h3>
-                <p className="aura-muted">{[visualMatch.producer ?? visualMatch.domaine, visualMatch.vintageYear ?? "Sans millésime"].filter(Boolean).join(" · ")}</p>
-                <p className="aura-muted">{[visualMatch.appellation, visualMatch.region].filter(Boolean).join(" · ")}</p>
-              </div>
-            </div>
-            <div className="vinora-scanner__facts">
-              <div><span className="aura-stat__label">Garde</span><strong className="aura-num">{visualMatch.drinkFromYear}–{visualMatch.drinkToYear}</strong></div>
-              <div><span className="aura-stat__label">En cave</span><strong className="aura-num">{visualMatch.quantityAvailable} bt.</strong></div>
-            </div>
-            <p className="aura-hint">Reconnue parmi les étiquettes de ta cave, sans OCR ni catalogue externe. Vérifie avant d’ajouter du stock.</p>
-            <div className="vinora-scanner__sheet-actions">
-              <Button block onClick={() => acceptVisualMatch(visualMatch, "purchase")}>Ajouter un lot</Button>
-              <Button block variant="outline" onClick={() => acceptVisualMatch(visualMatch, "open")}>Ouvrir la fiche</Button>
-              <Button block variant="ghost" onClick={rejectVisualMatch} disabled={readingLabel}>Ce n’est pas ce vin</Button>
-            </div>
-          </div>
-        ) : null}
-      </Sheet>
+      {recognized ? null : (
+        <label className="vinora-scanner__courses-switch">
+          <span><strong>Mode courses</strong><small>Enchaîner plusieurs vins en magasin</small></span>
+          <input type="checkbox" role="switch" checked={shoppingMode} onChange={toggleShoppingMode} />
+        </label>
+      )}
+      </section>
 
       <Sheet
         open={moreOpen}
         onClose={() => setMoreOpen(false)}
-        title="Autre façon d’ajouter"
-        description="Si la caméra ne suffit pas."
+        title="Chercher un vin"
         className="vinora-form-sheet"
       >
         <div className="aura-stack">
@@ -1115,7 +897,7 @@ export function ScannerPage({ onCreated: onCreatedProp, onOpenDataset }: {
             <>
               <form
                 className="vinora-scanner__manual"
-                onSubmit={(event) => { event.preventDefault(); setMoreOpen(false); void searchEan(ean.trim()) }}
+                onSubmit={(event) => { event.preventDefault(); setMoreOpen(false); void lookUpBarcode(ean.trim()) }}
               >
                 <label className="aura-label" htmlFor="manual-ean">Saisir un code EAN</label>
                 <div className="vinora-scanner__manual-row">
@@ -1194,33 +976,15 @@ export function ScannerPage({ onCreated: onCreatedProp, onOpenDataset }: {
             </p>
           ) : null}
 
-          <p className="aura-eyebrow">AUTRES OPTIONS</p>
           <div className="vinora-scanner__options">
-            {!shoppingMode ? (
-              <button type="button" disabled={identifyingLabel} onClick={() => { setMoreOpen(false); identifyInputRef.current?.click() }}>
-                <strong>Identifier l’étiquette</strong>
-                <span>Photo de l’étiquette : lecture Vision, vérification du millésime, enrichissement IA.</span>
-              </button>
-            ) : (
-              <button type="button" disabled={readingBottlePhoto} onClick={() => { setMoreOpen(false); bottlePhotoInputRef.current?.click() }}>
-                <strong>Photographier la bouteille entière</strong>
-                <span>Reconnue si elle est déjà en cave, sinon l’étiquette est lue.</span>
-              </button>
-            )}
-            <button type="button" disabled={scanningPhoto} onClick={() => { setMoreOpen(false); barcodePhotoInputRef.current?.click() }}>
-              <strong>Lire une photo de code-barres</strong>
-              <span>Choisis une photo déjà prise ou prends-en une.</span>
+            <button type="button" disabled={identifyingLabel} onClick={() => { setMoreOpen(false); identifyInputRef.current?.click() }}>
+              <strong>Analyse détaillée de l’étiquette</strong>
+              <span>Une photo, puis le millésime, la garde et les accords proposés par l’IA.</span>
             </button>
-            {!shoppingMode ? (
-              <button type="button" disabled={readingLabel} onClick={() => { setMoreOpen(false); labelInputRef.current?.click() }}>
-                <strong>Lire l’étiquette (OCR)</strong>
-                <span>Cadre l’étiquette seule, droite et sans reflets.</span>
-              </button>
-            ) : null}
-            {!shoppingMode ? (
+            {formLabelFile ? (
               <button type="button" onClick={() => { setMoreOpen(false); openManualForm() }}>
-                <strong>Saisie manuelle</strong>
-                <span>Remplir la fiche à la main.</span>
+                <strong>Remplir la fiche à la main</strong>
+                <span>La photo de l’étiquette est conservée.</span>
               </button>
             ) : null}
           </div>
@@ -1282,8 +1046,8 @@ export function ScannerPage({ onCreated: onCreatedProp, onOpenDataset }: {
         <CoachMark
           selector='[data-tour="scanner-stage"]'
           eyebrow="Étape 2"
-          title="Visez le code-barres ou l’étiquette"
-          text="Ouvrez la caméra et cadrez le code-barres, ou choisissez « Étiquette » en haut. Pas de caméra ou vin introuvable ? « Autre façon d’ajouter » permet la saisie à la main."
+          title="Visez l’étiquette ou le code-barres"
+          text="Le scanner reconnaît l’un ou l’autre tout seul. Pas de caméra ou vin introuvable ? « Chercher » et « À la main » sont juste en dessous."
           progress="3 / 5"
           onPrimary={() => setGuideFocus(null)}
           onSkip={skipGuide}
@@ -1299,19 +1063,6 @@ export function ScannerPage({ onCreated: onCreatedProp, onOpenDataset }: {
         draftLabelFile={formLabelFile}
       />
 
-      {purchaseMatch && purchaseWineId != null ? (
-        <PurchaseFormSheet
-          open
-          onClose={() => setPurchaseMatch(null)}
-          onSaved={() => {
-            setPurchaseMatch(null)
-            onCreated(purchaseWineId)
-          }}
-          wineId={purchaseWineId}
-          wineName={purchaseMatch.name}
-          locations={locations}
-        />
-      ) : null}
     </div>
   )
 }
@@ -1328,14 +1079,6 @@ function formatVisualStatus(status: VisualSearchStatus): string {
     return `Recherche visuelle prête (seuil ${threshold} %) : aucune étiquette indexée pour l’instant.${pending}`
   }
   return `Recherche visuelle active : ${status.indexedWines} vin${status.indexedWines === 1 ? "" : "s"} · ${status.indexedPhotos} photo${status.indexedPhotos === 1 ? "" : "s"} indexée${status.indexedPhotos === 1 ? "" : "s"} · seuil ${threshold} %.`
-}
-
-function normalizeGtin(raw: string): string | null {
-  const digits = raw.replace(/\D/g, "")
-  // UPC-A (12 chiffres) et GTIN-14 à préfixe 0 sont des EAN-13.
-  if (digits.length === 12) return `0${digits}`
-  if (digits.length === 14 && digits.startsWith("0")) return digits.slice(1)
-  return /^(?:\d{8}|\d{13}|\d{14})$/.test(digits) ? digits : null
 }
 
 function parseOptionalVintage(value: string): number | null {
@@ -1355,37 +1098,26 @@ function messageFrom(caught: unknown, fallback: string): string {
   return fallback
 }
 
-function ScannerGlyph() {
+function SearchGlyph() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" />
-      <path d="M7 12h10M9 10v4m3-4v4m3-4v4" />
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0zM20 20l-4-4" />
     </svg>
   )
 }
 
-function BarcodeGlyph() {
+function PenGlyph() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-      <path d="M4 5v14M8 5v14M12 5v14M17 5v14M20 5v14" />
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 20h4L19 9l-4-4L4 16z" />
     </svg>
   )
 }
 
-function BottleGlyph() {
+function PhotoGlyph() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M9 3h6v3l-1.5 2v3c0 2 3 3.5 3 6v1a3 3 0 0 1-3 3h-3a3 3 0 0 1-3-3v-1c0-2.5 3-4 3-6V8L9 6V3Z" />
-      <path d="M9 15c2 1 4 1 6 0" />
-    </svg>
-  )
-}
-
-function BasketGlyph() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="m5 11 2-7h10l2 7M4 11h16l-2 9H6l-2-9Z" />
-      <path d="M9 15v2m6-2v2" />
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4" />
     </svg>
   )
 }

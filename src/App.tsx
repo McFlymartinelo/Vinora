@@ -5,6 +5,7 @@ import { AppBar, BottomTabs, Screen, Skeleton } from "./aura/react"
 import { DashboardPage } from "./features/dashboard/DashboardPage"
 import { InventoryPage } from "./features/bottles/InventoryPage"
 import { ProfilePage } from "./features/profile/ProfilePage"
+import { initialsOf } from "./features/profile/initials"
 import { ScannerPage } from "./features/scanner/ScannerPage"
 import { ShoppingAutoSync } from "./features/scanner/ShoppingAutoSync"
 import { DatasetAutoSync } from "./features/dataset/DatasetAutoSync"
@@ -27,6 +28,7 @@ export function App() {
   const { status, user } = useAuth()
   const [tab, setTab] = useState("home")
   const [focusedBottleId, setFocusedBottleId] = useState<number | null>(null)
+  const [tasteOnOpen, setTasteOnOpen] = useState(false)
   const [cellarView, setCellarView] = useState<"config" | "locations" | null>(null)
   const [cellarStatus, setCellarStatus] = useState<"too_young" | "mature" | "soon" | "overdue" | null>(null)
   const [cellarBadge, setCellarBadge] = useState<string | null>(null)
@@ -43,7 +45,7 @@ export function App() {
 
   const signedIn = status !== "loading" && status !== "anonymous"
   useBackLayer(signedIn && tab !== "home", BACK_LEVEL.tab, () => navigateFromOnboarding("home"))
-  useBackLayer(signedIn && tab === "scanner" && datasetOpen, BACK_LEVEL.view, () => setDatasetOpen(false))
+  useBackLayer(signedIn && tab === "profile" && datasetOpen, BACK_LEVEL.view, () => setDatasetOpen(false))
 
   function openCellarConfig() {
     setCellarStatus(null)
@@ -53,7 +55,8 @@ export function App() {
     setTab("cellar")
   }
 
-  function openBottle(id: number) {
+  function openBottle(id: number, taste = false) {
+    setTasteOnOpen(taste)
     setCellarView(null)
     setCellarStatus(null)
     setCellarBadge(null)
@@ -95,27 +98,30 @@ export function App() {
       <DatasetAutoSync />
       <div className="aura-frame">
         {tab === "scanner" ? null : <AppBar
-          leading={
+          leading={<span className="vinora-logo"><BrandMark className="vinora-mark vinora-mark--appbar" /></span>}
+          actions={
             <button
               type="button"
-              className="vinora-logo"
+              className="vinora-account"
               aria-label="Ouvrir mon profil"
               title="Mon profil"
-              onClick={() => setTab("profile")}
+              onClick={() => { setDatasetOpen(false); setTab("profile") }}
             >
-              <BrandMark className="vinora-mark vinora-mark--appbar" />
+              {initialsOf(user?.displayName ?? "", user?.email ?? "")}
             </button>
           }
           title="VINORA"
           subtitle={user?.displayName ? `Bonjour, ${user.displayName}` : "Votre cave à vin"}
         />}
         {/* La clé remonte l’écran : chaque onglet s’ouvre en haut, sans hériter du défilement précédent. */}
-        <Screen key={datasetOpen ? "dataset" : tab} className={tab === "scanner" && !datasetOpen ? "vinora-screen--scanner" : undefined}>
+        <Screen key={datasetOpen ? "dataset" : tab} className={tab === "scanner" ? "vinora-screen--scanner" : undefined}>
           {tab === "home" ? <DashboardPage
               onOpenStatistics={() => setTab("stats")}
               onOpenAdvisor={() => setTab("advisor")}
               onOpenCellar={(status) => { setCellarView(null); setCellarBadge(null); setFocusedBottleId(null); setCellarStatus(status ?? null); setTab("cellar") }}
-              onOpenBottle={openBottle}
+              onOpenBottle={(id) => openBottle(id)}
+              onTasteBottle={(id) => openBottle(id, true)}
+              onOpenBadges={() => setTab("badges")}
               onOpenQuiz={() => setTab("quiz")}
               onOpenBingo={() => setTab("bingo")}
               onOpenCalendar={() => setTab("calendar")}
@@ -129,10 +135,11 @@ export function App() {
               initialDrinkStatus={cellarStatus ?? undefined}
               initialBadge={cellarBadge ?? undefined}
               initialSelectedId={focusedBottleId}
-              onInitialSelectionHandled={() => setFocusedBottleId(null)}
+              initialTasting={tasteOnOpen}
+              onInitialSelectionHandled={() => { setFocusedBottleId(null); setTasteOnOpen(false) }}
             />
           ) : tab === "advisor" ? (
-            <AdvisorPage onBack={() => setTab("home")} onOpenBottle={(id) => { setCellarBadge(null); setFocusedBottleId(id); setTab("cellar") }} />
+            <AdvisorPage onBack={() => setTab("home")} onOpenBottle={(id) => openBottle(id)} />
           ) : tab === "stats" ? (
             <Suspense fallback={<div className="aura-content vinora-statistics"><Skeleton height={36} /><Skeleton height={220} /><span className="aura-sr-only">Chargement des statistiques</span></div>}>
               <StatisticsPage onBack={() => setTab("home")} onOpenBadges={() => setTab("badges")} />
@@ -147,15 +154,15 @@ export function App() {
             </Suspense>
           ) : tab === "quiz" ? (
             <Suspense fallback={<div className="aura-content"><Skeleton height={36} /><Skeleton height={260} /><span className="aura-sr-only">Chargement du quiz</span></div>}>
-              <QuizPage onBack={() => setTab("home")} onOpenBottle={openBottle} />
+              <QuizPage onBack={() => setTab("home")} onOpenBottle={(id) => openBottle(id)} />
             </Suspense>
           ) : tab === "bingo" ? (
             <Suspense fallback={<div className="aura-content"><Skeleton height={36} /><Skeleton height={320} /><span className="aura-sr-only">Chargement du bingo</span></div>}>
-              <BingoPage onBack={() => setTab("home")} onOpenBottle={openBottle} />
+              <BingoPage onBack={() => setTab("home")} onOpenBottle={(id) => openBottle(id)} />
             </Suspense>
           ) : tab === "calendar" ? (
             <Suspense fallback={<div className="aura-content"><Skeleton height={36} /><Skeleton height={220} /><span className="aura-sr-only">Chargement du calendrier</span></div>}>
-              <CalendarPage onBack={() => setTab("home")} onOpenBottle={openBottle} />
+              <CalendarPage onBack={() => setTab("home")} onOpenBottle={(id) => openBottle(id)} />
             </Suspense>
           ) : tab === "health" ? (
             <Suspense fallback={<div className="aura-content"><Skeleton height={36} /><Skeleton height={190} /><span className="aura-sr-only">Calcul du bilan</span></div>}>
@@ -165,24 +172,22 @@ export function App() {
             <Suspense fallback={<div className="aura-content"><Skeleton height={36} /><Skeleton height={180} /><span className="aura-sr-only">Chargement des partages</span></div>}>
               <FriendsPage onBack={() => setTab("home")} />
             </Suspense>
+          ) : tab === "profile" && datasetOpen ? (
+            <DatasetPage onBack={() => setDatasetOpen(false)} />
           ) : tab === "profile" ? (
             <ProfilePage
+              onOpenDataset={() => setDatasetOpen(true)}
               onBack={() => setTab("home")}
               onOpenBadges={() => setTab("badges")}
               onOpenFriends={() => setTab("friends")}
               onOpenCellarConfig={openCellarConfig}
               onOpenLocations={() => { setCellarStatus(null); setCellarBadge(null); setFocusedBottleId(null); setCellarView("locations"); setTab("cellar") }}
             />
-          ) : datasetOpen ? (
-            <DatasetPage onBack={() => setDatasetOpen(false)} />
-          ) : <ScannerPage
-            onOpenDataset={() => setDatasetOpen(true)}
-            onCreated={(id) => { setFocusedBottleId(id); setTab("cellar") }}
-          />}
+          ) : <ScannerPage onCreated={(id) => openBottle(id)} />}
         </Screen>
         <BottomTabs
           value={tab === "stats" || tab === "badges" || tab === "advisor" || tab === "profile" || tab === "quiz" || tab === "bingo" || tab === "calendar" || tab === "health" || tab === "friends" ? "home" : tab}
-          onChange={(id) => { setTab(id); setCellarStatus(null); setCellarBadge(null); setCellarView(null); if (id !== "scanner") setDatasetOpen(false); if (id !== "cellar") setFocusedBottleId(null) }}
+          onChange={(id) => { setTab(id); setCellarStatus(null); setCellarBadge(null); setCellarView(null); setDatasetOpen(false); setTasteOnOpen(false); if (id !== "cellar") setFocusedBottleId(null) }}
           items={[
             { id: "home", label: "Accueil", icon: <HomeGlyph /> },
             { id: "scanner", label: "Scanner", icon: <ScannerTabGlyph />, cta: true },

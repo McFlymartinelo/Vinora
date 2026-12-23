@@ -1755,6 +1755,54 @@ test("résumé de la cave : totaux, couleurs et garde", async () => {
   }
 })
 
+test("cave : tri par urgence paginé et famille des bulles", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("urgency@example.test")
+    const { location } = await (await request(app.baseUrl, token, "/locations", {
+      method: "POST", body: JSON.stringify({ name: "Étagère 1", kind: "shelf" }),
+    })).json() as { location: { id: number } }
+    const create = (name: string, color: string, wineType: string, to: number, quantity: number) => request(app.baseUrl, token, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({
+        name, color, wineType, drinkFromYear: 2020, drinkToYear: to,
+        ...(quantity > 0 ? { openingPurchase: { purchasedOn: "2026-01-02", quantity, locationId: location.id } } : {}),
+      }),
+    })
+    assert.equal((await create("Épuisé", "red", "still", 2021, 0)).status, 201)
+    assert.equal((await create("Tardif", "red", "still", 2095, 1)).status, 201)
+    assert.equal((await create("Urgent", "white", "still", 2024, 2)).status, 201)
+    assert.equal((await create("Fines bulles", "white", "champagne", 2040, 3)).status, 201)
+
+    const names: string[] = []
+    let cursor = ""
+    do {
+      const page = await (await request(app.baseUrl, token, `/bottles?sort=urgency&limit=1${cursor}`)).json() as {
+        data: Array<{ name: string }>; page: { nextCursor: string | null }
+      }
+      names.push(...page.data.map((item) => item.name))
+      cursor = page.page.nextCursor ? `&cursor=${encodeURIComponent(page.page.nextCursor)}` : ""
+    } while (cursor && names.length < 10)
+    assert.deepEqual(names, ["Urgent", "Fines bulles", "Tardif", "Épuisé"])
+
+    const list = async (family: string) => ((await (await request(app.baseUrl, token, `/bottles?family=${family}`)).json()) as { data: Array<{ name: string }> }).data.map((item) => item.name)
+    assert.deepEqual(await list("sparkling"), ["Fines bulles"])
+    assert.deepEqual(await list("white"), ["Urgent"])
+
+    const summary = await (await request(app.baseUrl, token, "/bottles-summary")).json() as { data: { byFamily: Record<string, { references: number; bottles: number }> } }
+    assert.deepEqual(summary.data.byFamily, {
+      red: { references: 2, bottles: 1 }, white: { references: 1, bottles: 2 }, sparkling: { references: 1, bottles: 3 },
+    })
+    const dashboard = await (await request(app.baseUrl, token, "/dashboard")).json() as {
+      byFamily: Array<{ family: string; bottles: number }>; allBottles: Array<{ name: string; locationName: string | null }>
+    }
+    assert.deepEqual(dashboard.byFamily, [{ family: "red", bottles: 1 }, { family: "sparkling", bottles: 3 }, { family: "white", bottles: 2 }])
+    assert.equal(dashboard.allBottles.find((item) => item.name === "Urgent")?.locationName, "Étagère 1")
+  } finally {
+    await app.close()
+  }
+})
+
 test("dégustation : les notes nez, bouche et finale sont enregistrées et relues", async () => {
   const app = await setup()
   try {

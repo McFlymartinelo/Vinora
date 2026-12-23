@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { Badge, Button, Card, EmptyState, ListRow, Segmented, Skeleton } from "../../aura/react"
 import { PwaInstallCard } from "../../aura/react"
 import { BottleGlyph } from "../../shared/BottleGlyph"
 import { FirstStepsCard } from "../onboarding/FirstStepsCard"
 import { useOnboarding } from "../onboarding/OnboardingProvider"
+import { DRINK_STATUS_LABELS, FAMILY_LABELS, FAMILY_ORDER, drinkAdvice, gaugePoint, gaugeSpan, wineFamily, yearScale, type DrinkStatus, type WineFamily, type YearScale } from "../../shared/wine-display"
 import "./dashboard-links.css"
-
-type DrinkStatus = "too_young" | "mature" | "soon" | "overdue"
 
 interface WineSummary {
   id: number
@@ -17,6 +16,8 @@ interface WineSummary {
   drinkFromYear?: number
   drinkToYear?: number
   color?: string
+  wineType?: string
+  locationName?: string | null
   quantityAvailable: number
   drinkStatus?: DrinkStatus
 }
@@ -42,7 +43,7 @@ interface DashboardData {
     youngBottles: number
     overdueBottles: number
   }
-  byColor: Array<{ color: string; bottles: number }>
+  byFamily: Array<{ family: WineFamily; bottles: number }>
   priority: WineSummary | null
   drinkNow: WineSummary[]
   watch: WineSummary[]
@@ -52,22 +53,15 @@ interface DashboardData {
   recentTastings: TastingSummary[]
 }
 
-const COLOR_LABELS: Record<string, string> = {
-  red: "Rouges",
-  white: "Blancs",
-  rose: "Rosés",
-  orange: "Oranges",
-  other: "Autres",
-}
-
-const COLOR_ORDER = ["red", "white", "rose", "orange", "other"] as const
 const STATUS_RANK: Record<DrinkStatus, number> = { overdue: 0, soon: 1, mature: 2, too_young: 3 }
 
-export function DashboardPage({ onOpenStatistics, onOpenAdvisor, onOpenCellar, onOpenBottle, onOpenQuiz, onOpenBingo, onOpenCalendar, onOpenHealth, onOpenScanner, onOpenCellarConfig }: {
+export function DashboardPage({ onOpenStatistics, onOpenAdvisor, onOpenCellar, onOpenBottle, onTasteBottle, onOpenBadges, onOpenQuiz, onOpenBingo, onOpenCalendar, onOpenHealth, onOpenScanner, onOpenCellarConfig }: {
   onOpenStatistics: () => void
   onOpenAdvisor: () => void
   onOpenCellar: (status?: DrinkStatus) => void
   onOpenBottle: (id: number) => void
+  onTasteBottle: (id: number) => void
+  onOpenBadges: () => void
   onOpenQuiz: () => void
   onOpenBingo: () => void
   onOpenCalendar: () => void
@@ -131,8 +125,11 @@ export function DashboardPage({ onOpenStatistics, onOpenAdvisor, onOpenCellar, o
   // Même classement que « À boire en priorité » : le plus urgent d’abord.
   const tonight = priorityWines[0] ?? null
   const totalBottles = data.summary.bottlesCount
-  const colorEntries = COLOR_ORDER
-    .map((key) => ({ key, bottles: data.byColor.find((item) => item.color === key)?.bottles ?? 0 }))
+  // La première est déjà dans la carte du haut.
+  const nextWines = priorityWines.slice(1)
+  const scale = yearScale(nextWines, data.year)
+  const familyEntries = FAMILY_ORDER
+    .map((key) => ({ key, bottles: data.byFamily.find((item) => item.family === key)?.bottles ?? 0 }))
     .filter((item) => item.bottles > 0)
 
   return (
@@ -152,18 +149,21 @@ export function DashboardPage({ onOpenStatistics, onOpenAdvisor, onOpenCellar, o
 
       {tonight ? (
         <Card variant="hero" className="vinora-home__tonight" data-color={tonight.color ?? "other"}>
-          <span className="vinora-hero-pill" data-status={tonight.drinkStatus ?? "mature"}><i aria-hidden="true" />{statusLabel(tonight.drinkStatus).toUpperCase()}</span>
+          <span className="vinora-hero-pill" data-status={tonight.drinkStatus ?? "mature"}><i aria-hidden="true" />{DRINK_STATUS_LABELS[tonight.drinkStatus ?? "mature"].toUpperCase()}</span>
           <div className="vinora-home__tonight-body">
             <div>
               <p className="vinora-dashboard__hero-name">{tonight.name}</p>
               <p className="aura-hero__meta">{[tonight.domaine, vintageLabel(tonight.vintageYear)].filter(Boolean).join(" · ") || "Référence enregistrée"}</p>
-              <p className="aura-hero__meta">{[colorLabel(tonight.color), `${tonight.quantityAvailable} ${plural(tonight.quantityAvailable, "bouteille", "bouteilles")}`].join(" · ")}</p>
+              <p className="aura-hero__meta">{[FAMILY_LABELS[wineFamily(tonight.color, tonight.wineType)].one, `${tonight.quantityAvailable} ${plural(tonight.quantityAvailable, "bouteille", "bouteilles")}`, tonight.locationName].filter(Boolean).join(" · ")}</p>
             </div>
             <BottleGlyph color={tonight.color} className="vinora-home__tonight-bottle" />
           </div>
           <TonightGauge wine={tonight} year={data.year} />
-          <Button block onClick={onOpenAdvisor}>✦ Demander conseil pour ce soir</Button>
-          <span className="vinora-home__link-line">ou <button type="button" className="vinora-home__link-light" onClick={() => onOpenBottle(tonight.id)}>ouvrir la fiche de ce vin</button></span>
+          <Button block onClick={() => onTasteBottle(tonight.id)}>Ouvrir cette bouteille</Button>
+          <div className="vinora-home__links">
+            <button type="button" className="vinora-home__link-light" onClick={() => onOpenBottle(tonight.id)}>Voir la fiche</button>
+            <button type="button" className="vinora-home__link-light" onClick={onOpenAdvisor}>Demander conseil</button>
+          </div>
         </Card>
       ) : onboarding.active ? null : (
         <Card variant="hero" className="vinora-home__tonight">
@@ -198,11 +198,11 @@ export function DashboardPage({ onOpenStatistics, onOpenAdvisor, onOpenCellar, o
           {totalBottles > 0 ? (
             <>
               <div className="vinora-home__split" aria-hidden="true">
-                {colorEntries.map((item) => <i key={item.key} data-color={item.key} style={{ width: `${(item.bottles / totalBottles) * 100}%` }} />)}
+                {familyEntries.map((item) => <i key={item.key} data-color={item.key} style={{ width: `${(item.bottles / totalBottles) * 100}%` }} />)}
               </div>
               <ul className="vinora-home__legend">
-                {colorEntries.map((item) => (
-                  <li key={item.key} data-color={item.key}><i aria-hidden="true" />{COLOR_LABELS[item.key]} <strong className="aura-num">{item.bottles}</strong></li>
+                {familyEntries.map((item) => (
+                  <li key={item.key} data-color={item.key}><i aria-hidden="true" />{FAMILY_LABELS[item.key].many} <strong className="aura-num">{item.bottles}</strong></li>
                 ))}
               </ul>
             </>
@@ -210,45 +210,57 @@ export function DashboardPage({ onOpenStatistics, onOpenAdvisor, onOpenCellar, o
         </div>
       </section>
 
-      {priorityWines.length > 0 ? (
+      {nextWines.length > 0 ? (
         <section className="vinora-home__section" aria-labelledby="priority-title">
           <div className="vinora-home__section-head">
             <h2 className="aura-h2" id="priority-title">À boire en priorité</h2>
             <button type="button" onClick={() => onOpenCellar()}>Tout voir</button>
           </div>
           <div className="aura-no-scrollbar vinora-home__rail" role="region" aria-label="Bouteilles à boire en priorité" tabIndex={0}>
-            {priorityWines.map((wine) => (
+            {nextWines.map((wine) => (
               <button
                 type="button"
                 key={wine.id}
                 className="vinora-home__card"
-                data-color={wine.color ?? "other"}
+                data-color={wineFamily(wine.color, wine.wineType)}
                 data-status={wine.drinkStatus ?? "mature"}
                 onClick={() => onOpenBottle(wine.id)}
               >
-                <span className="vinora-home__pill">{statusLabel(wine.drinkStatus)}</span>
+                <span className="vinora-home__pill">{DRINK_STATUS_LABELS[wine.drinkStatus ?? "mature"]}</span>
                 <strong className="aura-h3">{wine.name}</strong>
                 <span className="vinora-home__card-sub">{[wine.domaine, vintageLabel(wine.vintageYear)].filter(Boolean).join(" · ") || "Référence enregistrée"}</span>
                 <span className="vinora-home__qty aura-num">{wine.quantityAvailable}<small>bt.</small></span>
-                <GaugeBar wine={wine} year={data.year} />
+                <GaugeBar wine={wine} year={data.year} scale={scale} />
               </button>
             ))}
           </div>
         </section>
       ) : null}
 
+      <section className="vinora-home__section" aria-labelledby="discover-title">
+        <h2 className="aura-h2" id="discover-title">Explorer ma cave</h2>
+        <div className="vinora-home__extras" role="group" aria-label="Jeux et outils">
+          <button type="button" onClick={onOpenCalendar}><strong>Calendrier de garde</strong><span>Quoi boire, année par année</span></button>
+          <button type="button" onClick={onOpenStatistics}><strong>Statistiques</strong><span>Dépenses et valeur</span></button>
+          <button type="button" onClick={onOpenHealth}><strong>Santé de la cave</strong><span>Forces et manques</span></button>
+          <button type="button" onClick={onOpenBadges}><strong>Atlas des régions</strong><span>Vos badges</span></button>
+          <button type="button" onClick={onOpenQuiz}><strong>Quiz du sommelier</strong><span>Sur vos bouteilles</span></button>
+          <button type="button" onClick={onOpenBingo}><strong>Bingo des cépages</strong><span>Au fil des dégustations</span></button>
+        </div>
+      </section>
+
       <section className="vinora-home__section" aria-labelledby="activity-title">
-        <h2 className="aura-h2" id="activity-title">Activité</h2>
-        <Segmented
+        <h2 className="aura-h2" id="activity-title">{data.recentTastings.length > 0 ? "Activité" : "Derniers ajouts"}</h2>
+        {data.recentTastings.length > 0 ? <Segmented
           label="Type d’activité"
           value={activity}
           onChange={setActivity}
           options={[{ value: "additions", label: "Derniers ajouts" }, { value: "tastings", label: "Dégustations" }]}
-        />
+        /> : null}
         {activity === "additions" ? (
           data.recentAdditions.length > 0 ? (
             <div className="aura-stack">
-              {data.recentAdditions.map((wine) => (
+              {data.recentAdditions.slice(0, 3).map((wine) => (
                 <ListRow
                   key={wine.id}
                   title={wine.name}
@@ -261,7 +273,7 @@ export function DashboardPage({ onOpenStatistics, onOpenAdvisor, onOpenCellar, o
           ) : <p className="aura-muted">Vos nouvelles références apparaîtront ici.</p>
         ) : data.recentTastings.length > 0 ? (
           <div className="aura-stack">
-            {data.recentTastings.map((tasting) => (
+            {data.recentTastings.slice(0, 3).map((tasting) => (
               <ListRow
                 key={tasting.id}
                 title={tasting.wineName}
@@ -275,30 +287,6 @@ export function DashboardPage({ onOpenStatistics, onOpenAdvisor, onOpenCellar, o
         ) : <p className="aura-muted">Vos dégustations s’afficheront ici.</p>}
       </section>
 
-      <section className="vinora-home__section" aria-labelledby="discover-title">
-        <h2 className="aura-h2" id="discover-title">Explorer ma cave</h2>
-        <div className="vinora-home__extras" role="group" aria-label="Jeux et outils">
-          <button type="button" onClick={onOpenQuiz}>
-            <strong>Quiz du sommelier</strong>
-            <span>Teste tes connaissances sur tes bouteilles</span>
-          </button>
-          <button type="button" onClick={onOpenBingo}>
-            <strong>Bingo des cépages</strong>
-            <span>Coche les cépages au fil des dégustations</span>
-          </button>
-          <button type="button" onClick={onOpenCalendar}>
-            <strong>Calendrier de garde</strong>
-            <span>Vois les années où tout se boit</span>
-          </button>
-          <button type="button" onClick={onOpenHealth}>
-            <strong>Santé de la cave</strong>
-            <span>Découvre ses forces et ses manques</span>
-          </button>
-        </div>
-      </section>
-
-      <Button variant="outline" block onClick={onOpenStatistics}>Voir les statistiques</Button>
-
       <PwaInstallCard
         appName="VINORA"
         title="Emportez VINORA avec vous"
@@ -311,55 +299,35 @@ export function DashboardPage({ onOpenStatistics, onOpenAdvisor, onOpenCellar, o
 function TonightGauge({ wine, year }: { wine: WineSummary; year: number }) {
   const from = wine.drinkFromYear
   const to = wine.drinkToYear
-  if (from == null || to == null || to <= from) return null
-  const min = Math.min(from, year) - 1
-  const span = Math.max(1, Math.max(to, year) + 1 - min)
-  const position = (value: number) => Math.max(0, Math.min(100, ((value - min) / span) * 100))
+  if (from == null || to == null) return null
+  const scale = yearScale([wine], year)
+  const bar = gaugeSpan(from, to, scale)
   return (
-    <div className="vinora-home__tgauge">
-      <div className="vinora-home__tgauge-track" role="img" aria-label={`Fenêtre de garde : ${from} à ${to}`}>
-        <i style={{ left: `${position(from)}%`, width: `${Math.max(2, position(to) - position(from))}%` }} />
-        <b style={{ left: `${position(year)}%` }} />
+    <>
+      <p>{drinkAdvice(wine.drinkStatus ?? "mature", from, to, year)}</p>
+      <div className="vinora-home__tgauge">
+        <div className="vinora-home__tgauge-track" role="img" aria-label={`Fenêtre de garde : ${from} à ${to}, nous sommes en ${year}`}>
+          <i style={{ left: `${bar.left}%`, width: `${bar.width}%` }} />
+          <b style={{ left: `${gaugePoint(year, scale)}%` }} />
+        </div>
+        <div className="vinora-home__tgauge-labels"><span>Garde {from}–{to}</span><em>Aujourd’hui {year}</em></div>
       </div>
-      <div className="vinora-home__tgauge-labels"><span>{from}</span><em>Fin de garde en {to}</em><span>{to}</span></div>
-    </div>
+    </>
   )
 }
 
-function WindowBar({ wine, year }: { wine: WineSummary; year: number }) {
-  const from = wine.drinkFromYear
-  const to = wine.drinkToYear
-  if (from == null || to == null || to <= from) return null
-  const progress = Math.max(0, Math.min(1, (year - from) / (to - from)))
-  const position = `${progress * 100}%`
-  return (
-    <div className="vinora-dashboard__window">
-      <div className="vinora-dashboard__window-track" role="img" aria-label={`Fenêtre de garde : ${from} à ${to}`}>
-        <div className="vinora-dashboard__window-fill" style={{ width: position }} />
-        <span className="vinora-dashboard__window-now" style={{ left: position }} />
-      </div>
-      <div className="vinora-dashboard__window-labels">
-        <span>{from}</span>
-        <span>{to}</span>
-      </div>
-    </div>
-  )
-}
-
-function GaugeBar({ wine, year }: { wine: WineSummary; year: number }) {
+function GaugeBar({ wine, year, scale }: { wine: WineSummary; year: number; scale: YearScale }) {
   const from = wine.drinkFromYear
   const to = wine.drinkToYear
   if (from == null || to == null) return null
-  const min = Math.min(from, year) - 2
-  const span = Math.max(1, Math.max(to, year) + 2 - min)
-  const position = (value: number) => ((value - min) / span) * 100
+  const bar = gaugeSpan(from, to, scale)
   return (
     <span className="vinora-home__gauge">
       <span className="vinora-home__gauge-bar" aria-hidden="true">
-        <i style={{ left: `${position(from)}%`, width: `${Math.max(2, position(to) - position(from))}%` }} />
-        <b style={{ left: `${position(year)}%` }} />
+        <i style={{ left: `${bar.left}%`, width: `${bar.width}%` }} />
+        <b style={{ left: `${gaugePoint(year, scale)}%` }} />
       </span>
-      <span className="vinora-home__gauge-years"><span>{from}</span><span>{to}</span></span>
+      <span className="vinora-home__gauge-years"><span>Garde</span><span>{from}–{to}</span></span>
     </span>
   )
 }
@@ -379,28 +347,6 @@ function DashboardSkeleton() {
 
 function vintageLabel(vintage?: number | null) {
   return vintage == null ? null : `${vintage}`
-}
-
-function statusLabel(status?: DrinkStatus) {
-  switch (status) {
-    case "soon": return "À surveiller"
-    case "mature": return "À maturité"
-    case "too_young": return "Trop jeune"
-    case "overdue": return "À boire vite"
-    default: return "À découvrir"
-  }
-}
-
-function colorLabel(color?: string) {
-  if (!color) return "—"
-  const labels: Record<string, string> = {
-    red: "Rouge",
-    white: "Blanc",
-    rose: "Rosé",
-    orange: "Orange",
-    other: "Autre",
-  }
-  return labels[color] ?? "Autre"
 }
 
 function plural(count: number, singular: string, pluralForm: string) {

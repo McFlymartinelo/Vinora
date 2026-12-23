@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { Badge, Button, Card, EmptyState, Input, Select } from "../../aura/react"
 import { Sheet } from "../../shared/Sheet"
 import { scanCounts, type BottleColor, type ScanStatus, type ShoppingScan, type WineType } from "./shopping-model"
@@ -29,7 +29,6 @@ const STATUS: Record<ScanStatus, { label: string; tone: "neutral" | "accent" | "
 }
 
 export function ShoppingSession({
-  camera,
   scans,
   online,
   syncing,
@@ -43,7 +42,6 @@ export function ShoppingSession({
   onClearDone,
   onExit,
 }: {
-  camera: ReactNode
   scans: ShoppingScan[]
   online: boolean
   syncing: boolean
@@ -121,8 +119,6 @@ export function ShoppingSession({
         ) : null}
         {notice ? <p className="aura-hint vinora-shopping__notice" role="status">{notice}</p> : null}
       </Card>
-
-      {camera}
 
       <Sheet
         open={listOpen && draft == null}
