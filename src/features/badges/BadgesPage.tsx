@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
-import { Badge, Button, Card, EmptyState, Sheet, Skeleton } from "../../aura/react"
+import { Badge, Button, Card, EmptyState, Skeleton } from "../../aura/react"
+import { Sheet } from "../../shared/Sheet"
 import { BackButton } from "../../BackButton"
 import { FRANCE_MAP_VIEWBOX, FRANCE_OUTLINE_PATH, projectLonLat } from "../statistics/france-map"
 import "./badges.css"

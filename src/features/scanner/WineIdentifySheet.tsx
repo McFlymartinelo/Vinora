@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react"
-import { Button, Input, Select, Sheet } from "../../aura/react"
+import { Button, Input, Select } from "../../aura/react"
+import { Sheet } from "../../shared/Sheet"
 
 export interface WineIdentificationDraft {
   barcode?: string | null

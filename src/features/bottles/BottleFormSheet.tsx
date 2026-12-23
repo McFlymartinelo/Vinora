@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { useNotify } from "../../aura/notify/react"
-import { Button, Input, Select, Sheet, Textarea } from "../../aura/react"
+import { Button, Input, Select, Textarea } from "../../aura/react"
+import { Sheet } from "../../shared/Sheet"
 import { announceInventoryChanged } from "../../shared/app-events"
 import { useOnboarding } from "../onboarding/OnboardingProvider"
 
@@ -368,7 +369,7 @@ export function BottleFormSheet({
               <Input name="quantity" label="Quantité" type="number" min={0} max={10000} defaultValue={0} />
               <Input name="unitPrice" label="Prix unitaire (€)" inputMode="decimal" placeholder="Ex. 18,50" />
             </div>
-            <div className="vinora-form__two-columns">
+            <div className="vinora-form__two-columns vinora-form__two-columns--date">
               <Input name="purchasedOn" label="Date d’achat" type="date" defaultValue={today} />
               <Select name="locationId" label="Emplacement" defaultValue="">
                 <option value="">Choisir</option>

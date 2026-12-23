@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react"
-import { Button, Input, Sheet } from "../../aura/react"
+import { Button, Input } from "../../aura/react"
+import { Sheet } from "../../shared/Sheet"
 import {
   clampBox,
   clampBoxes,

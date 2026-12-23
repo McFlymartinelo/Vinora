@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Badge, Button, Card, EmptyState, Input, Sheet, Textarea } from "../../aura/react"
+import { Badge, Button, Card, EmptyState, Input, Textarea } from "../../aura/react"
+import { Sheet } from "../../shared/Sheet"
 import { evaluateFileQuality } from "../scanner/image-quality"
 import { BoxAnnotator } from "./BoxAnnotator"
 import { detectBoxesFromFile, readBarcodeFromFile } from "./dataset-browser"

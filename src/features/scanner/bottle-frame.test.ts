@@ -12,6 +12,13 @@ test("déclenche pour une bouteille centrée et assez grande", () => {
   assert.equal(bottleInsideFrame(box(), FRAME, 960, 640), true)
 })
 
+test("accepte une bouteille qui remplit l’image quand on vise l’étiquette de près", () => {
+  const close = box({ x: 200, y: 0, width: 560, height: 640 })
+  const full: FrameRect = { x: 0, y: 0, width: 1, height: 1 }
+  assert.equal(bottleInsideFrame(close, full, 800, 640), false)
+  assert.equal(bottleInsideFrame(close, full, 800, 640, { width: 0.9, height: 1 }), true)
+})
+
 test("ignore une bouteille hors cadre ou trop petite", () => {
   assert.equal(bottleInsideFrame(box({ x: 0 }), FRAME, 960, 640), false)
   assert.equal(bottleInsideFrame(box({ y: -400 }), FRAME, 960, 640), false)

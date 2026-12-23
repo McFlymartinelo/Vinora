@@ -1568,13 +1568,14 @@ export function createVinoraRouter({
     const querySchema = z.object({
       q: z.string().trim().max(120).optional(),
       color: z.enum(["red", "white", "rose", "orange", "other"]).optional(),
+      family: z.enum(["red", "white", "sparkling", "rose", "orange", "other"]).optional(),
       region: z.string().trim().max(120).optional(),
       badge: z.string().trim().max(60).optional(),
       vintage: z.coerce.number().int().min(1800).max(2200).optional(),
       in_stock: z.enum(["true", "false"]).optional(),
       location_id: z.coerce.number().int().positive().optional(),
       drink_status: z.enum(["too_young", "mature", "soon", "overdue"]).optional(),
-      sort: z.enum(["newest", "name", "vintage"]).default("newest"),
+      sort: z.enum(["newest", "name", "vintage", "urgency"]).default("newest"),
       cursor: z.string().max(500).optional(),
       limit: z.coerce.number().int().min(1).max(100).default(30),
     }).strict()
@@ -1592,6 +1593,7 @@ export function createVinoraRouter({
       params.push(q, q, q)
     }
     if (query.color) { conditions.push("w.color = ?"); params.push(query.color) }
+    if (query.family) { conditions.push(`${WINE_FAMILY_SQL} = ?`); params.push(query.family) }
     if (query.region) { conditions.push("w.region = ? COLLATE NOCASE"); params.push(query.region) }
     if (query.badge) {
       const region = WINE_REGIONS.find((item) => item.id === query.badge)
@@ -1622,6 +1624,8 @@ export function createVinoraRouter({
         ? "(w.name COLLATE NOCASE > ? OR (w.name COLLATE NOCASE = ? AND w.id > ?))"
         : query.sort === "vintage"
           ? "(COALESCE(w.vintage_year, 0) < ? OR (COALESCE(w.vintage_year, 0) = ? AND w.id < ?))"
+          : query.sort === "urgency"
+            ? `(${WINE_URGENCY_SQL} > ? OR (${WINE_URGENCY_SQL} = ? AND w.id > ?))`
           : "(w.created_at < ? OR (w.created_at = ? AND w.id < ?))"
       conditions.push(cursorCondition)
       params.push(cursor.value, cursor.value, cursor.id)
@@ -1630,6 +1634,8 @@ export function createVinoraRouter({
       ? "w.name COLLATE NOCASE ASC, w.id ASC"
       : query.sort === "vintage"
         ? "COALESCE(w.vintage_year, 0) DESC, w.id DESC"
+        : query.sort === "urgency"
+          ? `${WINE_URGENCY_SQL} ASC, w.id ASC`
         : "w.created_at DESC, w.id DESC"
     const rows = db.all(
       `SELECT w.id, w.name, w.domaine, w.appellation, w.region, w.country, w.color, w.wine_type AS wineType,
@@ -1668,12 +1674,13 @@ export function createVinoraRouter({
     const warningYears = settings?.warning_years ?? 2
     const currentYear = currentYearForUser(db, user.id)
     const rows = db.all(
-      `SELECT w.color, w.drink_from_year AS drinkFromYear, w.drink_to_year AS drinkToYear,
+      `SELECT w.color, ${WINE_FAMILY_SQL} AS family, w.drink_from_year AS drinkFromYear, w.drink_to_year AS drinkToYear,
               COALESCE((SELECT sum(sp.quantity_on_hand) FROM stock_positions sp WHERE sp.user_id = w.user_id AND sp.wine_id = w.id), 0) AS quantity
        FROM wines w WHERE w.user_id = ? AND w.archived_at IS NULL`,
       [user.id],
-    ) as Array<{ color: string; drinkFromYear: number; drinkToYear: number; quantity: number }>
+    ) as Array<{ color: string; family: string; drinkFromYear: number; drinkToYear: number; quantity: number }>
     const byColor: Record<string, { references: number; bottles: number }> = {}
+    const byFamily: Record<string, { references: number; bottles: number }> = {}
     const byStatus: Record<DrinkStatus, { references: number; bottles: number }> = {
       too_young: { references: 0, bottles: 0 },
       mature: { references: 0, bottles: 0 },
@@ -1687,11 +1694,14 @@ export function createVinoraRouter({
       const color = (byColor[row.color] ??= { references: 0, bottles: 0 })
       color.references += 1
       color.bottles += quantity
+      const family = (byFamily[row.family] ??= { references: 0, bottles: 0 })
+      family.references += 1
+      family.bottles += quantity
       const status = byStatus[classifyDrinkStatus(currentYear, Number(row.drinkFromYear), Number(row.drinkToYear), warningYears)]
       status.references += 1
       status.bottles += quantity
     }
-    res.json({ data: { currentYear, references: rows.length, bottles, byColor, byStatus } })
+    res.json({ data: { currentYear, references: rows.length, bottles, byColor, byFamily, byStatus } })
   }))
 
   router.get("/badges", asyncRoute(async (req, res) => {
@@ -1777,9 +1787,9 @@ export function createVinoraRouter({
               COALESCE(sum(quantity), 0) AS bottlesCount,
               COALESCE(sum(value_cents), 0) AS purchaseValueCents,
               COALESCE(sum(CASE WHEN quantity > 0 AND ? >= drink_from_year AND ? < drink_to_year - ? THEN quantity ELSE 0 END), 0) AS matureBottles,
-              COALESCE(sum(CASE WHEN quantity > 0 AND ? >= drink_from_year AND ? <= drink_to_year AND ? >= drink_to_year - ? THEN quantity ELSE 0 END), 0) AS soonBottles,
+              COALESCE(sum(CASE WHEN quantity > 0 AND ? >= drink_from_year AND ? < drink_to_year AND ? >= drink_to_year - ? THEN quantity ELSE 0 END), 0) AS soonBottles,
               COALESCE(sum(CASE WHEN quantity > 0 AND ? < drink_from_year THEN quantity ELSE 0 END), 0) AS youngBottles,
-              COALESCE(sum(CASE WHEN quantity > 0 AND ? > drink_to_year THEN quantity ELSE 0 END), 0) AS overdueBottles
+              COALESCE(sum(CASE WHEN quantity > 0 AND ? >= drink_to_year THEN quantity ELSE 0 END), 0) AS overdueBottles
        FROM stock_per_wine`,
       [user.id, currentYear, currentYear, warningYears, currentYear, currentYear, currentYear, warningYears, currentYear, currentYear],
     )
@@ -1787,6 +1797,12 @@ export function createVinoraRouter({
       `SELECT w.color, COALESCE(sum(sp.quantity_on_hand), 0) AS bottles
        FROM wines w LEFT JOIN stock_positions sp ON sp.wine_id = w.id AND sp.user_id = w.user_id
        WHERE w.user_id = ? AND w.archived_at IS NULL GROUP BY w.color ORDER BY w.color`,
+      [user.id],
+    )
+    const byFamily = db.all(
+      `SELECT ${WINE_FAMILY_SQL} AS family, COALESCE(sum(sp.quantity_on_hand), 0) AS bottles
+       FROM wines w LEFT JOIN stock_positions sp ON sp.wine_id = w.id AND sp.user_id = w.user_id
+       WHERE w.user_id = ? AND w.archived_at IS NULL GROUP BY family ORDER BY family`,
       [user.id],
     )
     const drinkNow = bottlesByStatus(db, user.id, "mature", currentYear, warningYears, 5)
@@ -1812,6 +1828,7 @@ export function createVinoraRouter({
       year: currentYear,
       summary,
       byColor,
+      byFamily,
       priority: drinkNow[0] ?? watch[0] ?? null,
       drinkNow,
       watch,
@@ -3749,8 +3766,10 @@ function allStockBottles(db: Database, userId: number, currentYear: number, warn
   const rows = db.all(
     `SELECT w.id, w.name, w.domaine, w.appellation, w.vintage_year AS vintageYear,
             w.color, w.drink_from_year AS drinkFromYear, w.drink_to_year AS drinkToYear,
-            sum(sp.quantity_on_hand) AS quantityAvailable
+            w.wine_type AS wineType, sum(sp.quantity_on_hand) AS quantityAvailable,
+            CASE WHEN count(DISTINCT l.id) = 1 THEN max(l.name) END AS locationName
      FROM wines w JOIN stock_positions sp ON sp.wine_id = w.id AND sp.user_id = w.user_id
+     LEFT JOIN locations l ON l.id = sp.location_id AND l.user_id = sp.user_id
      WHERE w.user_id = ? AND w.archived_at IS NULL AND sp.quantity_on_hand > 0
      GROUP BY w.id HAVING quantityAvailable > 0`,
     [userId],
@@ -3763,7 +3782,9 @@ function allStockBottles(db: Database, userId: number, currentYear: number, warn
     color: string
     drinkFromYear: number | null
     drinkToYear: number | null
+    wineType: string
     quantityAvailable: number
+    locationName: string | null
   }>
   const statusOrder: Record<DrinkStatus, number> = { soon: 0, mature: 1, too_young: 2, overdue: 3 }
   return rows
@@ -3795,6 +3816,14 @@ function withTastingNotes<T extends Record<string, unknown>>(row: T | undefined)
   return { ...rest, notes: parseTastingNotes(notesJson) }
 }
 
+/** Les effervescents forment leur propre famille, quelle que soit leur couleur. */
+const WINE_FAMILY_SQL = "CASE WHEN w.wine_type IN ('sparkling', 'champagne') THEN 'sparkling' ELSE w.color END"
+
+/** Fin de garde la plus proche d’abord ; les références épuisées passent après toutes les autres. */
+const WINE_URGENCY_SQL = `(w.drink_to_year + CASE WHEN EXISTS (
+  SELECT 1 FROM stock_positions sp WHERE sp.user_id = w.user_id AND sp.wine_id = w.id AND sp.quantity_on_hand > 0
+) THEN 0 ELSE 10000 END)`
+
 function decodeBottleCursor(value: string | undefined, sort: string) {
   if (!value) return null
   try {
@@ -3809,7 +3838,9 @@ function decodeBottleCursor(value: string | undefined, sort: string) {
 }
 
 function encodeBottleCursor(sort: string, last: Record<string, unknown>) {
-  const value = sort === "name" ? String(last.name) : sort === "vintage" ? Number(last.vintageYear ?? 0) : String(last.createdAt)
+  const value = sort === "urgency"
+    ? Number(last.drinkToYear) + (Number(last.quantityAvailable) > 0 ? 0 : 10_000)
+    : sort === "name" ? String(last.name) : sort === "vintage" ? Number(last.vintageYear ?? 0) : String(last.createdAt)
   return Buffer.from(JSON.stringify({ sort, value, id: Number(last.id) })).toString("base64url")
 }
 

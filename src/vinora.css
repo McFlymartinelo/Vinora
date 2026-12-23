@@ -35,7 +35,9 @@
   --aura-surface-3: var(--vinora-brand-border);
   --aura-ink: var(--vinora-brand-ink);
   --aura-ink-2: var(--vinora-brand-muted);
-  --aura-ink-3: color-mix(in srgb, var(--vinora-brand-muted) 70%, var(--vinora-brand-border));
+  /* Petits textes : la teinte pleine reste lisible sur les fonds crème (≥ 4,5:1). */
+  --aura-ink-3: var(--vinora-brand-muted);
+  --aura-text-xs: 12px;
   --aura-line: var(--vinora-brand-border);
   --aura-line-strong: color-mix(in srgb, var(--vinora-brand-border) 70%, var(--vinora-brand-ink));
 
@@ -77,7 +79,7 @@
   --vinora-brand-danger: #f08a80;
 
   --aura-canvas: #100d0e;
-  --aura-ink-3: color-mix(in srgb, var(--vinora-brand-muted) 72%, var(--vinora-brand-bg));
+  --aura-ink-3: var(--vinora-brand-muted);
   --aura-line-strong: color-mix(in srgb, var(--vinora-brand-border) 60%, var(--vinora-brand-ink));
   --aura-accent-soft: color-mix(in srgb, var(--vinora-brand-accent) 16%, var(--vinora-brand-surface));
   --aura-shadow-accent: 0 16px 38px -18px rgb(210 120 142 / 0.45);
@@ -162,12 +164,25 @@
   border-radius: var(--aura-r-md);
   background: transparent;
   color: inherit;
+}
+
+.vinora-account {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-right: 4px;
+  padding: 0;
+  border: 1px solid var(--aura-line);
+  border-radius: 50%;
+  background: var(--aura-surface-2);
+  color: var(--aura-accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
   cursor: pointer;
 }
 
-.vinora-logo:hover {
-  background: var(--aura-accent-soft);
-}
+.vinora-account:hover { border-color: var(--aura-accent); }
 
 .vinora-dashboard {
   display: grid;
@@ -1319,6 +1334,11 @@
   gap: var(--aura-space-3);
 }
 
+/* Un champ date a besoin d'environ 170 px : en dessous, les deux champs s'empilent. */
+.vinora-form__two-columns--date {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+}
+
 .vinora-form__fieldset {
   display: grid;
   gap: var(--aura-space-3);
@@ -1431,66 +1451,6 @@
   justify-content: flex-start;
 }
 
-.vinora-scanner {
-  display: grid;
-  gap: var(--aura-space-5);
-}
-
-.vinora-scanner__heading {
-  display: grid;
-  gap: var(--aura-space-2);
-}
-
-.vinora-scanner__heading h1,
-.vinora-scanner__heading p {
-  margin: 0;
-}
-
-.vinora-scanner__camera-card {
-  display: grid;
-  gap: var(--aura-space-3);
-}
-
-.vinora-scanner__camera-prompt {
-  display: grid;
-  justify-items: center;
-  gap: var(--aura-space-3);
-  text-align: center;
-}
-
-.vinora-scanner__camera-prompt .aura-h3,
-.vinora-scanner__camera-prompt .aura-muted {
-  margin: 0;
-}
-
-.vinora-scanner__mark {
-  display: grid;
-  width: 52px;
-  height: 52px;
-  place-items: center;
-  border-radius: var(--aura-r-md);
-  background: var(--aura-accent-soft);
-  color: var(--aura-accent-strong);
-}
-
-.vinora-scanner__mark svg {
-  width: 26px;
-  height: 26px;
-}
-
-.vinora-scanner__reader {
-  width: 100%;
-  min-height: 220px;
-  overflow: hidden;
-  border-radius: var(--aura-r-md);
-  background: var(--aura-canvas);
-}
-
-.vinora-scanner__reader video {
-  border-radius: var(--aura-r-md);
-  object-fit: cover;
-}
-
 .vinora-scanner__manual {
   display: grid;
   gap: var(--aura-space-2);
@@ -1554,7 +1514,6 @@
   }
 }
 
-
 /* ===== Ma cave : résumé, filtres, cartes ===== */
 .vinora-inventory {
   --cave-red: #6e2337;
@@ -1562,11 +1521,12 @@
   --cave-rose: #d98a86;
   --cave-orange: #d58a4a;
   --cave-other: #9a8574;
-  --cave-young: #8b8f9a;
+  --cave-young: #666b77;
 }
 
 [data-color="red"] { --c: var(--cave-red); }
 [data-color="white"] { --c: var(--cave-white); }
+[data-color="sparkling"] { --c: #a98f4e; }
 [data-color="rose"] { --c: var(--cave-rose); }
 [data-color="orange"] { --c: var(--cave-orange); }
 [data-color="other"] { --c: var(--cave-other); }
@@ -1626,8 +1586,11 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 9.5px;
-  letter-spacing: 0.06em;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
 }
 
 .vinora-cave-stats__item i {
@@ -1654,36 +1617,28 @@
 
 .vinora-cave-tiles {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--aura-space-2);
 }
 
 .vinora-cave-tiles button {
   font: inherit;
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding: var(--aura-space-3) var(--aura-space-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 var(--aura-space-2);
   border: 1px solid var(--aura-line);
   border-radius: var(--aura-r-md);
   background: var(--aura-surface);
   color: var(--aura-ink);
-  font-size: var(--aura-text-xs);
-  font-weight: 650;
-  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
 }
 
-.vinora-cave-tiles button span {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  border-radius: var(--aura-r-xs);
-  background: var(--aura-accent-soft);
-  color: var(--aura-accent-strong);
-  font-size: 18px;
-}
+.vinora-cave-tiles svg { color: var(--aura-accent); }
 
 .vinora-cave-tools {
   position: sticky;
@@ -1696,12 +1651,42 @@
   background: var(--aura-bg);
 }
 
-.vinora-cave-tools__row--split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--aura-space-2);
+.vinora-cave-search { display: flex; gap: var(--aura-space-2); }
+
+.vinora-cave-search :is(label, button) {
+  display: flex;
+  align-items: center;
+  min-height: 50px;
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-r-md);
+  background: var(--aura-surface);
+  color: var(--aura-ink-2);
 }
+
+.vinora-cave-search label { flex: 1; gap: 10px; min-width: 0; padding: 0 14px; }
+.vinora-cave-search label:focus-within { border-color: var(--aura-accent-solid); box-shadow: 0 0 0 3px var(--aura-accent-soft); }
+.vinora-cave-search svg { flex: none; }
+
+.vinora-cave-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--aura-ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.vinora-cave-search button { justify-content: center; flex: none; width: 50px; color: var(--aura-ink); cursor: pointer; }
+
+.vinora-cave-options { display: grid; gap: var(--aura-space-4); }
+.vinora-cave-options fieldset { display: grid; margin: 0; padding: 0; border: 0; }
+.vinora-cave-options p { margin: 0 0 var(--aura-space-2); }
+.vinora-cave-options label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.vinora-cave-options input { width: 20px; height: 20px; margin: 0; accent-color: var(--aura-accent-solid); }
 
 .vinora-cave-view {
   display: flex;
@@ -1713,7 +1698,8 @@
 
 .vinora-cave-view button {
   font-family: inherit;
-  min-height: 38px;
+  flex: 1;
+  min-height: 44px;
   padding: 0 10px;
   border: 0;
   border-radius: var(--aura-r-xs);
@@ -1746,7 +1732,7 @@
   flex: none;
   align-items: center;
   gap: 7px;
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 13px;
   border: 1px solid var(--aura-line);
   border-radius: var(--aura-r-full);
@@ -1783,8 +1769,6 @@
   color: #fff;
 }
 
-.vinora-cave-chips--status button { min-height: 32px; font-size: var(--aura-text-xs); }
-
 .vinora-cave-list { display: grid; gap: var(--aura-space-2); }
 
 .vinora-cave-list--grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1792,7 +1776,8 @@
 .vinora-cave-card {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--aura-line);
@@ -1813,7 +1798,7 @@
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--aura-space-3);
   align-items: center;
-  padding: var(--aura-space-3) var(--aura-space-3) var(--aura-space-2) var(--aura-space-4);
+  padding: var(--aura-space-3) 0 var(--aura-space-3) var(--aura-space-4);
   border: 0;
   background: transparent;
   color: inherit;
@@ -1822,14 +1807,16 @@
   cursor: pointer;
 }
 
-.vinora-cave-card__glyph { display: block; width: 34px; height: 60px; }
+.vinora-cave-card__glyph { display: block; width: 28px; height: 60px; }
 .vinora-cave-card__glyph svg { width: 100%; height: 100%; }
 .vinora-cave-card__glyph path { fill: var(--c); }
 .vinora-cave-card__label { fill: #fff; opacity: 0.85; }
 
 .vinora-cave-card__body { display: grid; gap: 1px; min-width: 0; }
 
-.vinora-cave-card__body > strong { margin: 0; }
+.vinora-cave-card__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--aura-space-2); }
+.vinora-cave-card__head strong { min-width: 0; margin: 0; line-height: 1.2; overflow-wrap: anywhere; }
+.vinora-cave-card__qty { flex: none; }
 
 .vinora-cave-card__meta {
   overflow: hidden;
@@ -1875,15 +1862,6 @@
 
 .vinora-cave-card__years em { color: var(--s); font-style: normal; font-weight: 600; }
 
-.vinora-cave-card__side {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-inline: var(--aura-space-4) var(--aura-space-3);
-  padding-block: var(--aura-space-1);
-  border-top: 1px solid var(--aura-line);
-}
-
 .vinora-cave-card__qty {
   font-family: var(--aura-font-display);
   font-size: 22px;
@@ -1914,11 +1892,14 @@
   cursor: pointer;
 }
 
+.vinora-cave-list--grid .vinora-cave-card { align-items: stretch; grid-template-columns: minmax(0, 1fr); }
 .vinora-cave-list--grid .vinora-cave-card::before { inset: 0 0 auto 0; width: auto; height: 4px; }
-.vinora-cave-list--grid .vinora-cave-card__main { grid-template-columns: minmax(0, 1fr); padding: var(--aura-space-4) var(--aura-space-3) var(--aura-space-2); }
+.vinora-cave-list--grid .vinora-cave-card__main { grid-template-columns: minmax(0, 1fr); align-content: start; padding: var(--aura-space-4) var(--aura-space-3) var(--aura-space-3); }
 .vinora-cave-list--grid .vinora-cave-card__glyph { width: 26px; height: 46px; }
-.vinora-cave-list--grid .vinora-cave-card__body > strong { font-size: var(--aura-text-body); }
-.vinora-cave-list--grid .vinora-cave-card__side { margin-inline: var(--aura-space-3); }
+.vinora-cave-list--grid .vinora-cave-card__head { flex-direction: column; gap: 2px; }
+.vinora-cave-list--grid .vinora-cave-card__head strong { font-size: var(--aura-text-body); }
+.vinora-cave-list--grid .vinora-cave-card__years { flex-wrap: wrap; }
+.vinora-cave-list--grid .vinora-cave-card__more { position: absolute; top: var(--aura-space-2); right: 0; }
 
 .vinora-cave-groups { display: grid; gap: var(--aura-space-4); }
 
@@ -1945,7 +1926,7 @@
   --cave-rose: #d98a86;
   --cave-orange: #d58a4a;
   --cave-other: #9a8574;
-  --cave-young: #8b8f9a;
+  --cave-young: #666b77;
   display: grid;
   gap: var(--aura-space-5);
 }
@@ -2114,6 +2095,7 @@
   margin-inline: calc(var(--aura-space-4) * -1);
   padding: 2px var(--aura-space-4) var(--aura-space-2);
   overflow-x: auto;
+  scroll-padding-inline: var(--aura-space-4);
   scroll-snap-type: x mandatory;
 }
 
@@ -2145,7 +2127,7 @@
   border-radius: var(--aura-r-full);
   background: color-mix(in srgb, var(--s) 14%, var(--aura-surface));
   color: var(--s);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -2443,11 +2425,6 @@
 
 .vinora-fiche__gauge-labels { display: flex; justify-content: space-between; font-size: var(--aura-text-xs); opacity: 0.85; }
 
-.vinora-fiche__gauge-legend { display: flex; flex-wrap: wrap; gap: var(--aura-space-1) var(--aura-space-4); font-size: var(--aura-text-xs); opacity: 0.85; }
-.vinora-fiche__gauge-legend i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 3px; }
-.vinora-fiche__gauge-legend [data-kind="window"] { background: rgb(255 255 255 / 0.4); }
-.vinora-fiche__gauge-legend [data-kind="peak"] { background: oklch(74% 0.13 140); }
-
 .vinora-fiche__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--aura-space-2); }
 
 .vinora-fiche__stats > div {
@@ -2569,19 +2546,9 @@
 .aura-screen:has(.vinora-fiche) { padding-bottom: 0; }
 .vinora-fiche { padding-bottom: 0; }
 
-.vinora-fiche__cta {
-  position: sticky;
-  bottom: var(--aura-space-2);
-  z-index: 10;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--aura-space-2);
-  padding: var(--aura-space-3) 0 calc(20px + env(safe-area-inset-bottom));
-  background: linear-gradient(transparent, var(--aura-bg) 35%);
-}
-
 /* ===== Cartes « héros » alignées sur les maquettes ===== */
 .aura-card.vinora-home__tonight,
+.aura-card.vinora-cave-stats__hero,
 .aura-card.vinora-fiche__hero {
   --hero-tint: #8a3049;
   border: 0;
@@ -2631,10 +2598,7 @@
 .vinora-home__tgauge-labels { display: flex; justify-content: space-between; font-size: var(--aura-text-xs); opacity: 0.9; }
 .vinora-home__tgauge-labels em { color: oklch(82% 0.13 85); font-style: normal; font-weight: 600; }
 
-.vinora-home__tonight .aura-btn { background: #fff; color: var(--aura-accent-strong); box-shadow: 0 6px 16px rgb(0 0 0 / 0.25); }
-
-.vinora-home__link-line { text-align: center; font-size: var(--aura-text-sm); opacity: 0.9; }
-.vinora-home__link-line .vinora-home__link-light { padding: 0; font-size: inherit; }
+.vinora-home__tonight .aura-btn { background: #fff; color: #561a2b; box-shadow: 0 6px 16px rgb(0 0 0 / 0.25); }
 
 .vinora-fiche__label--tile {
   display: grid;
@@ -2643,3 +2607,63 @@
 }
 
 .vinora-bottle-tile__glyph { width: 40px; height: 86px; }
+
+.vinora-home__tonight .aura-hero__meta,
+.vinora-fiche__hero .aura-hero__meta { font-size: var(--aura-text-sm); line-height: 1.45; }
+
+.vinora-home__links { display: flex; justify-content: space-around; margin-block: -6px -8px; }
+.vinora-home__links .vinora-home__link-light { min-height: 44px; }
+
+.vinora-fiche__gauge-labels i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 3px; background: oklch(74% 0.13 140); }
+.vinora-fiche__stats .aura-stat__label { font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.vinora-fiche__stats .aura-stat__value { font-size: 19px; }
+.vinora-fiche__place { overflow-wrap: anywhere; line-height: 1.15; }
+
+/* Actions de la fiche : alignées sur la barre d’onglets, sur un fond plein
+   pour ne jamais couper une ligne de texte en deux. */
+.vinora-fiche__cta {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  gap: var(--aura-space-2);
+  margin-inline: -4px;
+  padding: var(--aura-space-3) 0 calc(20px + env(safe-area-inset-bottom));
+  background: var(--aura-bg);
+}
+
+.vinora-fiche__cta::before {
+  content: "";
+  position: absolute;
+  inset: -20px 0 100%;
+  background: linear-gradient(transparent, var(--aura-bg));
+  pointer-events: none;
+}
+
+.vinora-fiche__cta button {
+  display: flex;
+  flex: 2;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 54px;
+  border: 0;
+  border-radius: var(--aura-r-full);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.vinora-fiche__cta .vinora-fiche__buy { background: color-mix(in srgb, var(--aura-accent) 13%, var(--aura-bg)); color: var(--aura-accent-strong); }
+.vinora-fiche__cta .vinora-fiche__taste { flex: 3; background: var(--aura-accent-solid); color: var(--aura-on-accent); box-shadow: var(--aura-shadow-accent); }
+.vinora-fiche__cta button:active { transform: scale(0.98); }
+
+/* Le bordeaux de la bouteille disparaîtrait sur la carte sombre. */
+.vinora-home__tonight[data-color="red"] .vinora-home__tonight-bottle path { fill: #a8465f; }
+
+.vinora-cave-stats__split [data-color="red"] { --c: #a8465f; }
+
+.aura-content.vinora-inventory { gap: var(--aura-space-4); }
+.vinora-inventory .vinora-cave-tools { margin-block: calc(var(--aura-space-3) * -1) calc(var(--aura-space-2) * -1); }
+.vinora-cave-tools .vinora-cave-chips { margin-right: calc(var(--aura-space-4) * -1); padding-right: var(--aura-space-4); }

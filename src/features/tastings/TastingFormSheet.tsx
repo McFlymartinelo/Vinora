@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { useNotify } from "../../aura/notify/react"
-import { Button, Input, Select, Sheet, Textarea } from "../../aura/react"
+import { Button, Input, Select, Textarea } from "../../aura/react"
+import { Sheet } from "../../shared/Sheet"
 import { clearIdempotencyKey, idempotencyKeyFor } from "../../shared/idempotency"
 import { announceInventoryChanged } from "../../shared/app-events"
 

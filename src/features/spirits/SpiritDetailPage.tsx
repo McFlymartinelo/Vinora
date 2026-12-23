@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useNotify } from "../../aura/notify/react"
-import { Button, Card, EmptyState, Sheet, Skeleton } from "../../aura/react"
+import { Button, Card, EmptyState, Skeleton } from "../../aura/react"
+import { Sheet } from "../../shared/Sheet"
 import { BackButton } from "../../BackButton"
 import { clearIdempotencyKey, idempotencyKeyFor } from "../../shared/idempotency"
 import { announceInventoryChanged } from "../../shared/app-events"

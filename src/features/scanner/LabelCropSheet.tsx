@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react"
-import { Button, Sheet } from "../../aura/react"
+import { Button } from "../../aura/react"
+import { Sheet } from "../../shared/Sheet"
 
 interface CropRect {
   x: number

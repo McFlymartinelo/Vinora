@@ -481,6 +481,7 @@ test("dashboard agrège le stock et sépare les fenêtres de garde depuis SQLite
       { name: "Prêt", from: currentYear - 1, to: currentYear + 4, qty: 3, price: 2000 },
       { name: "Bientôt", from: currentYear - 1, to: currentYear + 1, qty: 1, price: 1000 },
       { name: "Trop jeune", from: currentYear + 3, to: currentYear + 7, qty: 2, price: 1200 },
+      { name: "Dernière année", from: currentYear - 3, to: currentYear, qty: 4, price: 0 },
     ]
     for (const bottle of bottles) {
       const response = await request(app.baseUrl, token, "/bottles", {
@@ -505,18 +506,25 @@ test("dashboard agrège le stock et sépare les fenêtres de garde depuis SQLite
     const response = await request(app.baseUrl, token, "/dashboard")
     assert.equal(response.status, 200)
     const dashboard = await response.json() as {
-      summary: { referenceCount: number; bottlesCount: number; purchaseValueCents: number; matureBottles: number; soonBottles: number; youngBottles: number }
+      summary: { referenceCount: number; bottlesCount: number; purchaseValueCents: number; matureBottles: number; soonBottles: number; youngBottles: number; overdueBottles: number }
       drinkNow: Array<{ name: string }>
       watch: Array<{ name: string }>
       tooYoung: Array<{ name: string }>
       allBottles: Array<{ name: string; drinkStatus: string }>
     }
-    assert.equal(dashboard.summary.referenceCount, 3)
-    assert.equal(dashboard.summary.bottlesCount, 6)
+    assert.equal(dashboard.summary.referenceCount, 4)
+    assert.equal(dashboard.summary.bottlesCount, 10)
     assert.equal(dashboard.summary.purchaseValueCents, 9400)
     assert.equal(dashboard.summary.matureBottles, 3)
     assert.equal(dashboard.summary.soonBottles, 1)
     assert.equal(dashboard.summary.youngBottles, 2)
+    assert.equal(dashboard.summary.overdueBottles, 4)
+    // L’accueil et « Ma cave » doivent annoncer les mêmes chiffres.
+    const cellar = await (await request(app.baseUrl, token, "/bottles-summary")).json() as {
+      data: { byStatus: Record<string, { bottles: number }> }
+    }
+    assert.equal(cellar.data.byStatus.overdue?.bottles, dashboard.summary.overdueBottles)
+    assert.equal(cellar.data.byStatus.soon?.bottles, dashboard.summary.soonBottles)
     assert.deepEqual(dashboard.drinkNow.map((item) => item.name), ["Prêt"])
     assert.deepEqual(dashboard.watch.map((item) => item.name), ["Bientôt"])
     assert.deepEqual(dashboard.tooYoung.map((item) => item.name), ["Trop jeune"])
@@ -524,6 +532,7 @@ test("dashboard agrège le stock et sépare les fenêtres de garde depuis SQLite
       ["Bientôt", "soon"],
       ["Prêt", "mature"],
       ["Trop jeune", "too_young"],
+      ["Dernière année", "overdue"],
     ])
   } finally {
     await app.close()
@@ -1741,6 +1750,54 @@ test("résumé de la cave : totaux, couleurs et garde", async () => {
     assert.deepEqual(summary.data.byColor.red, { references: 1, bottles: 3 })
     assert.deepEqual(summary.data.byStatus.too_young, { references: 1, bottles: 3 })
     assert.deepEqual(summary.data.byStatus.overdue, { references: 1, bottles: 2 })
+  } finally {
+    await app.close()
+  }
+})
+
+test("cave : tri par urgence paginé et famille des bulles", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("urgency@example.test")
+    const { location } = await (await request(app.baseUrl, token, "/locations", {
+      method: "POST", body: JSON.stringify({ name: "Étagère 1", kind: "shelf" }),
+    })).json() as { location: { id: number } }
+    const create = (name: string, color: string, wineType: string, to: number, quantity: number) => request(app.baseUrl, token, "/bottles", {
+      method: "POST",
+      body: JSON.stringify({
+        name, color, wineType, drinkFromYear: 2020, drinkToYear: to,
+        ...(quantity > 0 ? { openingPurchase: { purchasedOn: "2026-01-02", quantity, locationId: location.id } } : {}),
+      }),
+    })
+    assert.equal((await create("Épuisé", "red", "still", 2021, 0)).status, 201)
+    assert.equal((await create("Tardif", "red", "still", 2095, 1)).status, 201)
+    assert.equal((await create("Urgent", "white", "still", 2024, 2)).status, 201)
+    assert.equal((await create("Fines bulles", "white", "champagne", 2040, 3)).status, 201)
+
+    const names: string[] = []
+    let cursor = ""
+    do {
+      const page = await (await request(app.baseUrl, token, `/bottles?sort=urgency&limit=1${cursor}`)).json() as {
+        data: Array<{ name: string }>; page: { nextCursor: string | null }
+      }
+      names.push(...page.data.map((item) => item.name))
+      cursor = page.page.nextCursor ? `&cursor=${encodeURIComponent(page.page.nextCursor)}` : ""
+    } while (cursor && names.length < 10)
+    assert.deepEqual(names, ["Urgent", "Fines bulles", "Tardif", "Épuisé"])
+
+    const list = async (family: string) => ((await (await request(app.baseUrl, token, `/bottles?family=${family}`)).json()) as { data: Array<{ name: string }> }).data.map((item) => item.name)
+    assert.deepEqual(await list("sparkling"), ["Fines bulles"])
+    assert.deepEqual(await list("white"), ["Urgent"])
+
+    const summary = await (await request(app.baseUrl, token, "/bottles-summary")).json() as { data: { byFamily: Record<string, { references: number; bottles: number }> } }
+    assert.deepEqual(summary.data.byFamily, {
+      red: { references: 2, bottles: 1 }, white: { references: 1, bottles: 2 }, sparkling: { references: 1, bottles: 3 },
+    })
+    const dashboard = await (await request(app.baseUrl, token, "/dashboard")).json() as {
+      byFamily: Array<{ family: string; bottles: number }>; allBottles: Array<{ name: string; locationName: string | null }>
+    }
+    assert.deepEqual(dashboard.byFamily, [{ family: "red", bottles: 1 }, { family: "sparkling", bottles: 3 }, { family: "white", bottles: 2 }])
+    assert.equal(dashboard.allBottles.find((item) => item.name === "Urgent")?.locationName, "Étagère 1")
   } finally {
     await app.close()
   }

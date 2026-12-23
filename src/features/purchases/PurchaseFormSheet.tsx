@@ -1,7 +1,9 @@
 import { useRef, useState, type FormEvent } from "react"
 import { useNotify } from "../../aura/notify/react"
-import { Button, Input, Select, Sheet } from "../../aura/react"
+import { Button, Input, Select } from "../../aura/react"
+import { Sheet } from "../../shared/Sheet"
 import { clearIdempotencyKey, idempotencyKeyFor } from "../../shared/idempotency"
+import { euroToCents } from "../../shared/money"
 import { announceInventoryChanged } from "../../shared/app-events"
 
 interface LocationOption {
@@ -118,12 +120,4 @@ export function PurchaseFormSheet({
       </form>
     </Sheet>
   )
-}
-
-function euroToCents(value: string) {
-  const normalized = value.replace(",", ".")
-  if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return null
-  const [euros, cents = ""] = normalized.split(".")
-  const amount = Number(euros) * 100 + Number(cents.padEnd(2, "0"))
-  return Number.isSafeInteger(amount) && amount <= 100_000_000 ? amount : null
 }
