@@ -1319,6 +1319,11 @@
   gap: var(--aura-space-3);
 }
 
+/* Un champ date a besoin d'environ 170 px : en dessous, les deux champs s'empilent. */
+.vinora-form__two-columns--date {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+}
+
 .vinora-form__fieldset {
   display: grid;
   gap: var(--aura-space-3);

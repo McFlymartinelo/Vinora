@@ -782,6 +782,8 @@ a {
 
 .aura-field {
   display: grid;
+  /* Sans cela, la largeur native d'un champ date (mobile) élargit la piste et le champ déborde. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   min-width: 0;
 }
@@ -795,6 +797,7 @@ a {
 
 .aura-input {
   width: 100%;
+  min-width: 0;
   min-height: 52px;
   padding: 0 14px;
   border: 1px solid var(--aura-line);
