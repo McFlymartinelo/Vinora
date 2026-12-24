@@ -3,7 +3,7 @@
 #   docker compose -f deploy/cloudflare/compose.yaml up -d --build
 #
 # cloudflared tourne déjà dans un conteneur sur le réseau Docker partagé
-# (PROXY_NETWORK, par défaut « proxy ») avec les autres apps martylab.fr.
+# (apex-grid_default) avec les autres apps martylab.fr.
 # Aucun cloudflared à installer sur l'hôte, aucun token dans le .env,
 # aucun port publié sur l'hôte : la cible du tunnel est vinora-app-1:3000,
 # fournie ci-dessous comme alias réseau.
