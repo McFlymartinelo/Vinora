@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { buildCelebrations, type PendingRegion } from "./celebration-model"
+import { buildCelebrations, replayRegion, type PendingRegion } from "./celebration-model"
 
 const region = (id: string, bottles: number, previousTier: 0 | 1 | 2, tier: 1 | 2 | 3): PendingRegion =>
   ({ id, label: id, tone: "wine", position: [0, 45], bottles, previousTier, tier })
@@ -36,4 +36,16 @@ test("annonce le niveau maximum au passage or", () => {
   const [gold] = buildCelebrations({ unlockedCount: 1, regions: [region("loire", 7, 2, 3)], collections: [] })
   assert.equal(gold.next, "Niveau maximum atteint")
   assert.equal(gold.kind === "tier" && gold.progress.to, 1)
+})
+
+test("revoit la découverte puis le niveau actuel d'une région", () => {
+  const bronze = replayRegion(region("jura", 2, 0, 1), 4)
+  assert.deepEqual(bronze.map((item) => item.kind), ["regions"])
+  assert.equal(bronze[0].next, "Encore 1 bouteille pour l’argent")
+
+  const [discovery, gold] = replayRegion(region("loire", 7, 0, 3), 4)
+  assert.equal(discovery.kind === "regions" && discovery.regions[0].tier, 1)
+  assert.equal(discovery.next, "Depuis : Gardien, badge or")
+  assert.equal(gold.kind === "tier" && gold.region.previousTier, 2)
+  assert.equal(gold.text, "Tu passes Gardien, badge or")
 })
