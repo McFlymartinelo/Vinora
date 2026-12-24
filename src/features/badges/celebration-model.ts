@@ -51,6 +51,23 @@ function tierName(tier: BadgeTier) {
 
 const regionSeen = (region: PendingRegion): SeenBadge => ({ id: `region:${region.id}`, tier: region.tier })
 
+/**
+ * Les annonces d'une région déjà obtenue, à revoir depuis l'atlas : sa
+ * découverte sur la carte, puis le bandeau de son niveau actuel.
+ */
+export function replayRegion(region: Omit<PendingRegion, "previousTier">, unlockedCount: number): Celebration[] {
+  if (region.tier === 0) return []
+  const upgraded = region.tier > 1
+  const discovery = buildCelebrations({
+    unlockedCount,
+    regions: [{ ...region, tier: 1, previousTier: 0 }],
+    collections: [],
+  }).map((item) => upgraded ? { ...item, next: `Depuis : ${tierName(region.tier)}` } : item)
+  if (!upgraded) return discovery
+  const previousTier = (region.tier - 1) as BadgeTier
+  return [...discovery, ...buildCelebrations({ unlockedCount, regions: [{ ...region, previousTier }], collections: [] })]
+}
+
 /** Ordre : les bandeaux, les régions sur une seule carte, puis les collections. */
 export function buildCelebrations(pending: PendingBadges): Celebration[] {
   const discovered = pending.regions.filter((region) => region.previousTier === 0)

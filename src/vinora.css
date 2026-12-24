@@ -430,6 +430,7 @@
 .vinora-inventory,
 .vinora-locations {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--aura-space-5);
 }
 
@@ -1645,6 +1646,8 @@
   top: 0;
   z-index: 5;
   display: grid;
+  /* Sans minimum à 0, le champ de recherche élargit toute la page sur un petit écran. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--aura-space-2);
   margin-inline: calc(var(--aura-space-4) * -1);
   padding: var(--aura-space-3) var(--aura-space-4) var(--aura-space-2);

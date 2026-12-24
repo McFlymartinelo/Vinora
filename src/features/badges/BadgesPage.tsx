@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
+import { createPortal } from "react-dom"
 import { Badge, Button, Card, EmptyState, Skeleton } from "../../aura/react"
 import { Sheet } from "../../shared/Sheet"
 import { BackButton } from "../../BackButton"
 import { FRANCE_MAP_VIEWBOX, FRANCE_OUTLINE_PATH, projectLonLat } from "../statistics/france-map"
+import { buildCelebrations, replayRegion, type BadgeTone, type Celebration } from "./celebration-model"
+import { CelebrationView } from "./CelebrationView"
 import { Medal } from "./Medal"
 import "./badges.css"
 
@@ -11,7 +14,7 @@ type BadgeTier = 0 | 1 | 2 | 3
 interface BadgeRegion {
   id: string
   label: string
-  tone: string
+  tone: BadgeTone
   keywords: string[]
   position: [number, number]
   bottles: number
@@ -57,6 +60,8 @@ export function BadgesPage({ onBack, onOpenCellar, onOpenBottlesByRegion }: {
   const [reload, setReload] = useState(0)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [showAll, setShowAll] = useState(false)
+  const [replay, setReplay] = useState<Celebration[]>([])
+  const closeReplay = useCallback(() => setReplay((items) => items.slice(1)), [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -219,11 +224,18 @@ export function BadgesPage({ onBack, onOpenCellar, onOpenBottlesByRegion }: {
         </div>
         <div className="vinora-badges__collections">
           {data.collections.map((badge) => (
-            <div key={badge.id} className="vinora-badges__collection" data-unlocked={badge.unlocked}>
+            <button
+              type="button"
+              key={badge.id}
+              className="vinora-badges__collection"
+              data-unlocked={badge.unlocked}
+              disabled={!badge.unlocked}
+              onClick={() => setReplay(buildCelebrations({ unlockedCount: data.unlockedCount, regions: [], collections: [badge] }))}
+            >
               <span className="vinora-badges__collection-mark" aria-hidden="true">{badge.unlocked ? "✓" : "◌"}</span>
               <strong>{badge.label}</strong>
-              <span>{badge.unlocked ? "Débloqué" : `${badge.progress} / ${badge.required} régions`}</span>
-            </div>
+              <span>{badge.unlocked ? "Revoir l’animation" : `${badge.progress} / ${badge.required} régions`}</span>
+            </button>
           ))}
         </div>
       </section>
@@ -246,7 +258,17 @@ export function BadgesPage({ onBack, onOpenCellar, onOpenBottlesByRegion }: {
         {selected ? (
           <div className="vinora-badges__sheet">
             <div className="vinora-badges__sheet-head">
-              <Medal tier={selected.tier} tone={selected.tone} large />
+              <button
+                type="button"
+                className="vinora-badges__replay"
+                onClick={() => {
+                  setSelectedId(null)
+                  setReplay(replayRegion(selected, data.unlockedCount))
+                }}
+              >
+                <Medal tier={selected.tier} tone={selected.tone} large />
+                <span>Revoir l’animation</span>
+              </button>
               <p className="vinora-badges__stars" aria-hidden="true">{"✦".repeat(selected.tier) + "✧".repeat(3 - selected.tier)}</p>
               <Badge tone={selected.tier === 3 ? "warn" : "neutral"}>{tierLabel(selected.tier, data.tierThresholds)}</Badge>
               <p className="aura-small">
@@ -271,6 +293,17 @@ export function BadgesPage({ onBack, onOpenCellar, onOpenBottlesByRegion }: {
           </div>
         ) : null}
       </Sheet>
+
+      {replay[0] ? createPortal(
+        <CelebrationView
+          key={replay[0].key}
+          celebration={replay[0]}
+          last={false}
+          onClose={closeReplay}
+          onOpenAtlas={closeReplay}
+        />,
+        document.body,
+      ) : null}
     </div>
   )
 }

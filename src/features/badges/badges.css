@@ -299,9 +299,13 @@
   border: 1px solid var(--aura-line);
   border-radius: var(--aura-r-md);
   background: var(--aura-surface);
+  color: var(--aura-ink);
+  font: inherit;
+  text-align: left;
 }
 
 .vinora-badges__collection[data-unlocked="true"] {
+  cursor: pointer;
   border-color: color-mix(in srgb, var(--aura-success) 40%, var(--aura-line));
   background: var(--aura-success-soft);
 }
@@ -357,6 +361,24 @@
   text-align: center;
   padding-bottom: var(--aura-space-4);
 }
+
+.vinora-badges__replay {
+  display: grid;
+  justify-items: center;
+  gap: var(--aura-space-1);
+  padding: 0 var(--aura-space-3) var(--aura-space-1);
+  border: 0;
+  border-radius: var(--aura-r-md);
+  background: none;
+  color: var(--aura-accent-strong);
+  font: inherit;
+  font-size: var(--aura-text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vinora-badges__replay .vinora-badges__medal { transition: transform 150ms ease }
+.vinora-badges__replay:active .vinora-badges__medal { transform: scale(0.94) }
 
 .vinora-badges__sheet-head .aura-badge { margin: var(--aura-space-2) 0 }
 
