@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maquette : nouveau badge débloqué</title>
+<meta name="claude:search" content="Maquettes animées pour annoncer un nouveau badge dans l'application de cave VINORA. Quatre écrans de téléphone comparent une carte tachée de vin, un écran qui se remplit, un sceau de cire et un bandeau. On choisit le type de badge et la région, puis on rejoue, ralentit ou parcourt chaque animation.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Inter+Tight:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F6F2EA,#171314);--surface:light-dark(#FCFAF6,#211C1D);--surface2:light-dark(#EDE6D9,#2B2526);
+--ink:light-dark(#26201F,#F3EDE3);--muted:light-dark(#6A6059,#B5ABA0);--line:light-dark(#DCD3C3,#3B3334);
+--accent:light-dark(#6E2337,#D2788E);--on:light-dark(#FBF7F0,#2A0F17);--desk:light-dark(#E4DACA,#0F0B0C);
+--display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;--text:"Inter Tight",Inter,"Segoe UI",system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.5 var(--text);overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1320px;margin:auto;padding:0 20px}
+header{padding:32px 0 20px}
+h1{font:700 clamp(30px,4vw,44px)/1.05 var(--display);letter-spacing:-.03em;margin:0 0 20px;text-wrap:balance}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.seg{display:flex;flex-wrap:wrap;background:var(--surface2);border-radius:14px;padding:4px}
+.seg button{border:0;background:none;min-height:44px;padding:0 14px;border-radius:10px;font-weight:500}
+.seg button[aria-pressed=true]{background:var(--surface);font-weight:600;box-shadow:0 1px 3px #0002}
+select,.btn{min-height:52px;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:0 16px;font-weight:500}
+select:disabled{opacity:.45}
+.btn[aria-pressed=true]{border-color:var(--accent);color:var(--accent);font-weight:600}
+.btn.main{background:var(--accent);color:var(--on);border-color:transparent;font-weight:600}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:36px 16px;padding:12px 0 48px}
+article{display:grid;grid-template-rows:auto auto auto 1fr;justify-items:center}
+article>h2,article>p{width:300px;max-width:100%}
+article h2{font:700 22px/1.15 var(--display);letter-spacing:-.02em;margin:16px 0 4px}
+article>p{margin:0;color:var(--muted);font-size:15px}
+.bar{width:300px;max-width:100%;display:flex;gap:12px;align-items:center;margin-top:12px}
+.bar button{flex:none;min-height:44px;border:0;border-radius:12px;background:var(--surface);padding:0 16px;font-weight:600}
+input[type=range]{flex:1;height:44px;accent-color:var(--accent);margin:0}
+
+/* téléphone */
+.ph{position:relative;width:300px;height:620px;border-radius:36px;overflow:hidden;background:var(--bg);box-shadow:0 0 0 7px light-dark(#26201F,#3B3334),0 26px 50px -18px #0007;font-size:14px;line-height:1.35;isolation:isolate}
+.ph *{pointer-events:none}
+.abs{position:absolute}.full{position:absolute;inset:0}
+.app{position:absolute;inset:0;padding:28px 16px 0}
+.app h3{font:700 25px/1.1 var(--display);letter-spacing:-.03em;margin:0 0 14px}
+.ok{background:var(--surface2);border-radius:14px;padding:11px 14px;margin-bottom:12px;font-weight:600}
+.row{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.row svg{height:46px;margin:auto;display:block}.row b{display:block;font-weight:600}.row small{color:var(--muted);font-size:13px}
+.tabs{position:absolute;left:0;right:0;bottom:0;height:68px;background:var(--surface);border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;padding:0 14px}
+.tabs i{width:22px;height:22px;border-radius:7px;background:var(--line)}.tabs i:nth-child(2){background:var(--accent)}.tabs i:nth-child(3){width:46px;height:46px;border-radius:50%;background:var(--accent)}
+.txt{position:absolute;left:20px;right:20px;top:384px;text-align:center}
+.txt h3{font:700 32px/1.05 var(--display);letter-spacing:-.03em;margin:0 0 6px}
+.txt p{margin:0}.txt .n{font-size:13px;color:var(--muted);margin-top:4px}
+.go{position:absolute;left:20px;right:20px;bottom:66px;height:48px;border-radius:14px;background:var(--accent);color:var(--on);display:grid;place-items:center;font-weight:600;font-size:15px}
+.later{position:absolute;left:20px;right:20px;bottom:24px;height:34px;display:grid;place-items:center;font-weight:500;color:var(--muted)}
+.medal{position:absolute}.medal svg{display:block;width:100%;height:100%;overflow:visible}
+.glint{position:absolute;inset:3%;border-radius:50%;overflow:hidden}.glint i{position:absolute;inset:-20% 30%;background:linear-gradient(90deg,transparent,#fff9,transparent);transform:translateX(-260%) rotate(20deg)}
+.map{position:absolute;left:5px;top:120px;width:290px;height:276.6px;transform-origin:0 0;overflow:visible}
+.map .fr{fill:light-dark(#E7DDCC,#352D2E);stroke:light-dark(#BFB29C,#594E4F);stroke-width:1.1}
+.map .lock{fill:none;stroke:light-dark(#A89A84,#75696A);stroke-width:1.4;stroke-dasharray:2.5 2.5}
+.map .got{fill:#A9763F;stroke:light-dark(#FCFAF6,#211C1D);stroke-width:2}
+.map .st,.map .got,.ring{transform-box:fill-box;transform-origin:center}
+.veil{position:absolute;left:0;right:0;bottom:0;height:300px;background:linear-gradient(transparent,var(--bg) 24%)}
+.count{position:absolute;top:28px;left:20px;right:20px;display:flex;justify-content:space-between;align-items:baseline;font-weight:600}
+.count b{font:700 25px/1 var(--display)}
+.toast{position:absolute;left:10px;right:10px;top:14px;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:14px;display:grid;grid-template-columns:70px 1fr;gap:12px;align-items:center;box-shadow:0 18px 40px -14px #0008;overflow:hidden}
+.toast h3{font:700 19px/1.1 var(--display);letter-spacing:-.02em;margin:0 0 2px}.toast p{margin:0;font-size:13.5px}
+.track{grid-column:1/-1;font-size:13px;color:var(--muted)}.track div{height:7px;border-radius:9px;background:var(--surface2);margin-top:6px;overflow:hidden}.track i{display:block;height:100%;border-radius:9px;background:var(--accent);transform-origin:0 0}
+.coin{position:relative;width:70px;height:70px;transform-style:preserve-3d}.coin .medal{inset:0;backface-visibility:hidden}.coin .medal+.medal{transform:rotateY(180deg)}
+
+.reco{background:var(--surface);padding:44px 0 52px}
+.reco h2{font:700 clamp(26px,3vw,34px)/1.1 var(--display);letter-spacing:-.03em;margin:0 0 20px}
+dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:24px 36px}
+dt{font-weight:700;font-size:18px}dd{margin:4px 0 0;color:var(--muted);max-width:52ch}dd b{color:var(--accent)}
+.note{margin:28px 0 0;font-size:14px;color:var(--muted)}
+@media(max-width:600px){.seg{width:100%}.seg button{flex:1 1 40%}select{flex:1 1 100%}.btn{flex:1 1 auto}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="grape" viewBox="0 0 32 32"><path d="M16 4c0 4-2 6-5 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 5c-4-3-7-2-9 0 3 3 6 3 9 1z" fill="currentColor" opacity=".85"/><g fill="currentColor"><circle cx="16" cy="12" r="3.1"/><circle cx="11" cy="16" r="3.1"/><circle cx="21" cy="16" r="3.1"/><circle cx="8.8" cy="21" r="3.1"/><circle cx="16" cy="20.4" r="3.1"/><circle cx="23.2" cy="21" r="3.1"/><circle cx="12" cy="25.5" r="3"/><circle cx="20" cy="25.5" r="3"/><circle cx="16" cy="29.6" r="2.6"/></g></symbol>
+<symbol id="bottle" viewBox="0 0 192 337"><path fill="currentColor" d="M30 0L162 0L162 45L142 81L142 140C142 174 192 201 192 252L192 286C192 314 169 337 141 337L51 337C23 337 0 314 0 286L0 252C0 201 50 174 50 140L50 81L30 45Z"/></symbol>
+</svg>
+<div class="wrap">
+<header>
+<h1>Un nouveau badge, quatre façons de le fêter</h1>
+<div class="ctl">
+<div class="seg" role="group" aria-label="Badge obtenu" id="ev">
+<button data-v="1" aria-pressed="true">Nouvelle région</button><button data-v="2" aria-pressed="false">Passage argent</button><button data-v="3" aria-pressed="false">Passage or</button><button data-v="c" aria-pressed="false">Collection</button></div>
+<select id="reg" aria-label="Région"></select>
+<button class="btn" id="slow" aria-pressed="false">Ralenti</button>
+<button class="btn main" id="all">Tout rejouer</button>
+</div>
+</header>
+<main id="main"></main>
+</div>
+<section class="reco"><div class="wrap">
+<h2>Ma proposition : une animation selon l'importance du badge</h2>
+<dl>
+<div><dt>Nouvelle région</dt><dd><b>La tache sur la carte.</b> Elle montre où se trouve la région et donne envie d'ouvrir l'atlas.</dd></div>
+<div><dt>Passage argent ou or</dt><dd><b>Le bandeau.</b> Il n'interrompt pas l'ajout de bouteilles, même quand on en range six d'affilée.</dd></div>
+<div><dt>Collection</dt><dd><b>L'écran qui se remplit.</b> Quatre badges seulement dans toute l'app : ils méritent le plein écran.</dd></div>
+</dl>
+<p class="note">Les bouteilles et les compteurs affichés sont des exemples. Si l'appareil demande moins d'animations, le badge apparaît directement dans son état final.</p>
+</div></section>
+<script>
+{
+const FR="M20 106.5L21.6 101.7L25.2 101.7L24.5 100.5L26.4 100.5L25.6 99.5L29.5 99L29 98.5L31.1 97.7L32.2 98.3L32 99.1L34.8 98.8L34.3 98.4L35.3 97.3L38.1 97.5L38.3 96.5L40.3 95.8L40.8 98.5L42.4 97.8L42 98.2L43.4 99.5L43.2 97.5L43.7 98L44.4 95.8L50 97.6L50.2 95.8L51.5 95.5L50.1 93.7L51.8 91.9L54.7 93.1L58.9 90.8L59.5 91.4L59.2 93.6L61 91.1L62.4 90.8L62.7 92.3L61.5 94.8L63 92.5L64.5 92.6L63.6 93.8L66.3 94.5L66 95.8L69 98.5L69.3 100.6L71.8 102L71.3 102.9L72.6 103.8L72.8 102.7L74.2 102.6L78.2 99.2L77.5 98.8L80 98.8L81.8 97L82.6 98L81.4 99.5L83.4 98.8L84.3 101.2L84.8 100L85.3 101.2L85.6 100.1L86.6 100.2L86 99.2L88.4 98.8L90.2 103.7L91.2 102.9L90.2 101L90.8 101.5L88.9 99L91 97L93.6 96.5L93.1 99.1L94.8 100L105.8 99L103.6 98.3L100.8 95.3L100.5 92.6L99.6 91.6L101.1 88.5L100.6 87.7L101 85.1L102 84.9L99.8 85.1L99.5 82.5L100.4 81L99.4 78.4L101 78L99.2 77.6L99 78.3L97.2 74.9L97.2 73.4L96.8 74L95.5 72.3L94.3 72.3L94.2 69.9L92.5 67L93.7 63.9L92.9 62.3L91 61.8L91.3 60.1L99.5 62.8L104.4 60.5L108.1 61.1L109 63.7L107 66.1L110.3 71.2L110.1 73.3L111.6 73.7L112.9 71.9L116.2 72L119.1 73.1L129.4 73.8L134.2 76.1L140 74.1L143.7 71.2L149.9 69.9L152 68.4L150.2 69.4L146.1 69.5L142.3 68.4L141.6 66.9L143.9 61.3L145.6 59.9L154.6 55.3L170.2 50.9L176.1 45.7L177.7 42.4L181.5 43.2L180.8 42.5L181.3 42.2L178.2 40.2L178.5 37.6L179.9 36.8L178.5 35.6L179.1 31L179.9 30.4L178.7 25.7L179.8 21.7L179.2 18.9L187.7 14.3L202.7 11L203.6 14.1L204.9 15.6L204.1 17.3L204.3 19.7L207 21L209.3 24.1L211.8 25.1L214 22.9L217.9 22.1L220.5 25.1L221.4 31.2L223.7 32.5L226.6 31.4L227.1 32.6L229.9 33L230.8 34.1L231.2 38.7L232.1 39.4L233.5 37.7L237.1 38.5L239.7 37.8L242.8 40.9L244.6 40.9L242.8 45.5L244.2 45.6L244.9 48L243.1 49.3L243 51.1L250.5 52.6L255.8 50.7L256.7 47.1L260.1 44.4L261.5 45.1L259.3 51.7L261.2 53.3L260.5 55.5L260.9 57.6L263.9 57.5L268.9 61.4L271.1 61.3L272.2 62.3L272.1 64.1L274.7 64.5L276.1 68.2L283.3 66.4L287.9 68.8L288.7 70.3L291.6 69.9L294.5 68.2L297.8 69.7L299.7 69.4L302.5 70.9L304.1 73.4L303.6 74.4L306.7 78.7L307.2 78.5L307.5 80.4L310.2 80.8L310.5 78.6L312.5 78.7L314.9 79.6L315.7 82.3L316.7 81L321.5 82.4L324.9 80.1L326.6 80.7L327.7 83.1L330.5 84.8L338 84.9L344.7 87.7L341.9 93.1L338.9 94.9L338.6 96.2L334.9 100L335 103.5L334.1 104.2L333.1 107.5L333.4 109.9L332.2 111L331.8 113.1L329.3 117.5L329.1 120.2L330.2 123.2L328.6 126.4L327.8 130L328.1 131.8L327.5 132.7L329.3 137.1L326.7 138.6L327.3 139L326.8 140.4L325 140.5L325.3 141.8L324.1 142.7L320.6 143.2L318.9 142.2L319.2 140.6L314 140.6L314.4 141.9L312.8 142.9L311.3 145.4L314.8 144.9L315.6 146.3L313.6 147.7L313.6 149.3L306.9 155.3L306.3 157.4L300.7 160.2L300.4 166.8L292.6 173.2L293.3 174.3L291.3 177.2L291 179.1L293 180.8L292 185.1L288.5 187L289.2 188L288.6 189.5L293.2 188.8L296.7 185.5L295 182.8L296.4 180.7L301.7 178L305 177.7L309.3 179.3L308.4 181.7L310.4 184.5L308.8 188.7L311.4 190.1L310.9 192.4L312.5 192.4L314.4 194.4L315.2 196.9L313.4 199.3L309.7 200.4L309.6 204.3L313.7 207.1L314.2 211.8L318.7 215.4L317 218.5L317.4 220.8L316.1 222.5L313.6 222.6L310.8 225.5L308.1 224.5L304.7 226.4L306 228.9L307.8 229.7L308.3 233.5L314.8 236.6L316 241.5L313.7 241.6L313.3 243.6L310.6 246.9L311.2 249.1L312.6 250.5L311.3 252.8L314.2 257.5L318.3 258.7L322.9 261.7L331.1 259.8L330.7 261L331.9 263.7L326.6 271L327.2 273.6L326.6 274.6L325.6 275.4L324.4 274.9L322.9 277.5L321.1 277.3L319.8 279L318.5 278.6L317.8 280.4L318.1 282.2L316.9 281.7L315.6 282.9L313.7 282.7L312 286.8L307.9 287.5L307.6 289.5L306.5 289.7L304.4 292.5L307 292.3L306.4 293.5L306.7 294.9L299.7 296.9L298.8 297.9L299 298.9L296.7 297.9L294.5 298.2L293.5 299.6L294.2 300.9L291.9 300.9L292.9 299.6L290.3 299.3L288 298.1L288.2 297.3L286.7 297.8L288.4 299.3L286.1 300.5L284.2 299.3L285 298.3L282.1 296.9L281.5 295.7L280.5 295.4L280 296.4L277.8 294.5L273.3 294.4L273.9 292.4L273.1 290.1L272 289.4L270.6 290.4L265.5 290.1L264.8 288.4L265.3 287.4L269 286.7L270.3 284.9L270.2 284L268.2 284.7L267.3 283L265.4 282.1L264.9 283.5L266.2 285.9L265.9 286.7L261.4 287L261.4 289L262.2 289L261.1 289.9L258.6 287L258.2 283.3L257 281.3L258.2 287L260.2 289.7L254.5 289.2L253.8 288.8L254.2 286.7L252.5 285.8L244.2 285.5L243 284.6L242.3 282.3L238.5 282.7L233.2 287.3L230.2 288.7L227.5 292L222.6 292.7L217.5 298.3L215.6 304.2L215.7 315.5L216 318.2L218.1 319.3L219.2 322.6L216.8 322.8L215.4 321.4L213 321.2L209.4 323.3L206.9 323.5L205.7 324.7L206.2 326L203.4 325.5L202.5 326.4L196.6 322.7L193.1 323.2L191 325.5L189.6 325.6L187.9 322.4L182.5 320.4L182.7 318.4L183.8 317.9L182.5 316.9L182.7 316.2L178.2 314.8L176.3 315.1L175.4 316.7L173.2 312.7L168.5 312.7L166.9 310.4L162.7 309.9L160 308.2L156.1 308L155.5 311.4L156.3 313L155.8 313.5L149.9 313.6L148.5 312.3L146.5 314.1L145.6 312.6L143.9 312L138.7 313.5L136.7 312.4L135.6 309.5L133.8 309.9L131.6 307.8L129.1 309.7L126.3 309.1L125.4 310.3L123.5 307.6L121.2 306.3L120.7 304.1L116.1 304L110.9 302L107.3 300.2L106.8 299.2L107.5 298.2L106 298.8L105.5 301L103.8 300.9L102.5 299.2L104 297.3L104.6 293.4L100.7 291.9L99.1 293.3L98.3 291.5L96 291.7L94.8 288.7L98.1 287.8L102.7 281.3L107.6 255.3L108.2 246.1L110 242.2L113.5 242.1L113 240.3L110.4 238.1L108.2 243.6L111.2 212.5L112.5 209.7L113.2 209.7L113.7 211.9L116.8 213.9L120.5 218.4L121.8 225.3L122.6 227.4L125.4 230.2L126.3 233.9L126.2 231L124.8 229.3L127.3 230.2L123.3 226.6L121.7 217.2L119.8 213L112.6 206.4L108.5 204.6L108.9 201.6L110.6 201.1L115 204.3L111.5 201.1L110.9 198.9L112.8 197.6L112.4 195.9L112.9 195.4L111.9 193.5L112.8 193.9L113.4 192.8L111.7 189.5L109.4 187.9L110.2 185.9L111.9 184.8L111.9 183.3L110.2 182.4L109.3 183L109.3 184.1L108.7 183.9L105.4 181.4L103.4 181.8L102.6 179.5L99 178.6L95.6 176.4L94.9 175L94.8 176.4L94.1 172.8L91.9 169.3L86.7 164.6L86.4 162L89.9 156.9L88.9 154.8L83.6 153L85.5 152.1L85.7 148.4L89.3 147.4L96.5 150.6L89.4 146.7L86 146.9L82.7 149.3L80.4 147.9L78.5 148.6L76.1 147.4L78.8 147.1L77.6 145.6L77.1 146.6L76.8 145L75.8 144.4L79.9 142.9L78.5 142.7L77.3 140.5L80.6 139.9L73.9 139.4L75.2 138.2L73 139L72.6 140L69.2 140.2L66.9 138.1L71.1 138.3L72.4 136.4L72 135L72 136.5L69.9 135L66.7 136.7L65.3 134.3L66.2 138L64.8 136.7L64.6 137.3L64.4 136.3L64.3 137.2L62.8 137.4L61.6 136.6L61.6 139.5L62.6 140.9L61.4 140.9L61.1 136.6L59.7 135.1L60 133.7L61.9 132.8L61.7 131.8L59.8 131.3L60.7 132.6L59.5 133.1L59.8 133.5L59.1 134.5L55.7 133.1L57.6 133.3L55.7 132.6L57.6 129.8L55.1 131.6L55.6 132.3L53.5 132.8L51.5 130.1L46.6 128.9L43.4 129.3L40.6 125.8L38.7 127.4L37 126.5L36.4 124.9L36.9 126.9L35 126.7L35.2 127.9L35.8 127.9L35 128.9L30.4 129.1L31 127.1L28.8 123L26.3 121.2L25.4 121.9L21.5 120.7L22.1 119.5L32.5 118L32.1 115.1L30.2 113.8L27.5 113.4L25.7 115.8L26 113.1L24 112.6L24 111.8L25.3 111.7L26 109.7L26.1 111.2L26.8 111.5L35 111.1L31.5 110.6L32.9 109.1L28.3 110.1L32.4 106.6L24.7 109.6L20.8 109.9ZM353.3 329.8L356.9 328.3L354.8 327L355.5 326L355 325.5L353.5 326L353.4 324.6L356.2 322.7L356.4 319.8L357.6 319.1L357.4 317.3L359.3 317.9L359.8 316.3L365.9 314.3L367.6 311.8L370.6 312.1L372 313.9L373.2 311.2L372.3 307.9L373.7 304.7L373.3 302L375.2 301.5L376.3 302.5L376.7 309.3L375.7 315.1L376.6 317.3L377.5 317.8L376.9 316.1L377.9 317.9L378.7 332.9L374.7 339.9L374.7 348.7L373.3 351.9L372 351.6L371.6 352.6L373.3 352.4L373.4 353.2L371.3 355.1L371.4 357.3L369.9 358L369.9 359.5L370.9 358.8L370.2 360.8L367.1 359.6L367.7 358.5L366.3 357.5L366.7 356.8L365.6 357.5L363.1 356.6L359.5 354L359.7 351.2L361.5 350.7L362.7 349.2L359.4 348.5L359.3 347.4L357.1 347.9L356 347.2L357.6 346.4L357.4 345.2L359.3 344.5L358.4 343.7L359.5 343.2L359.8 341.5L358.8 340.5L355 341.7L354.3 339.3L356 338.9L356.3 337.6L358.3 336.1L357.1 334.2L353.7 332.6L354.5 331.9L353.8 331.9L354 330.2Z";
+const R=[["bordeaux","Bordeaux",-.6,44.9,"wine"],["bourgogne","Bourgogne",4.8,47,"clay"],["beaujolais","Beaujolais",4.5,46.1,"rose"],["champagne","Champagne",4,49,"gold"],["alsace","Alsace",7.35,48.3,"gold"],["loire","Loire",.5,47.4,"olive"],["rhone","Vallée du Rhône",4.8,44.4,"wine"],["provence","Provence",6.1,43.55,"rose"],["languedoc","Languedoc",3.25,43.5,"wine"],["roussillon","Roussillon",2.7,42.65,"clay"],["sud-ouest","Sud-Ouest",.8,43.9,"orange"],["jura","Jura",5.75,46.7,"gold"],["savoie","Savoie",6.1,45.55,"olive"],["charentes","Cognac / Charentes",-.3,45.7,"gold"],["corse","Corse",9.05,42.2,"orange"]]
+ .map(([id,label,lo,la,tone])=>({id,label,tone,x:(lo+5.132802)*25+11.3452,y:(51.087541-la)*36+11.0107}));
+const TONE={wine:"#6E2337",clay:"#a8402f",gold:"#d8c48c",olive:"#667653",rose:"#d98a86",orange:"#d58a4a"};
+// couleur du vin versé, puis couleur du texte posé dessus
+const ROBE={wine:["#6E2337","#FBF7F0"],clay:["#8A2B2B","#FBF7F0"],gold:["#E3C76B","#26201F"],olive:["#D6CF86","#26201F"],rose:["#E9A59C","#26201F"],orange:["#DB9150","#26201F"]};
+const RING=["","#a9763f","#8f8d86","#c39a4f"],METAL=["","bronze","argent","or"],TIER=["","Éclaireur","Connaisseur","Gardien"];
+const FIVE=["bordeaux","loire","bourgogne","rhone","alsace"];
+const still=matchMedia("(prefers-reduced-motion:reduce)");
+let ev="1",reg="bourgogne",rate=1,queue=false;
+const $=(s,r=document)=>r.querySelector(s);
+
+function info(){
+ if(ev==="c")return{col:1,tier:3,tone:"wine",h:"Explorateur",p:"5 régions débloquées dans ta cave",n:"Encore 5 régions pour « Grand tour »",from:.4,to:.5,pts:R.filter(r=>FIVE.includes(r.id))};
+ const r=R.find(r=>r.id===reg),t=+ev;
+ return{r,tier:t,tone:r.tone,h:r.label,p:t===1?"Nouvelle région dans ton atlas":`Tu passes ${TIER[t]}, badge ${METAL[t]}`,
+  n:["","Encore 2 bouteilles pour l'argent","Encore 3 bouteilles pour l'or","Niveau maximum atteint"][t],from:[0,0,.33,.83][t],to:[0,.33,.5,1][t],pts:[r]};
+}
+const medalSvg=(tier,tone,col)=>tier===0
+ ?`<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="var(--line)"/><circle cx="32" cy="32" r="24.5" fill="var(--surface2)"/><text x="32" y="41" text-anchor="middle" font-size="24" font-weight="700" fill="var(--muted)">?</text></svg>`
+ :`<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="${RING[tier]}" stroke="#fcfaf6" stroke-opacity=".7"/><circle cx="32" cy="32" r="24.5" fill="${TONE[tone]}"/><circle cx="32" cy="32" r="21" fill="none" stroke="#fcfaf6" stroke-opacity=".8" stroke-dasharray="2 3"/><g color="#fcfaf6">${col?'<use href="#bottle" x="20" y="17" width="24" height="30"/>':'<use href="#grape" x="20" y="19" width="24" height="24"/>'}</g></svg>`;
+const medal=(d,css,cls="")=>`<div class="medal ${cls}" style="${css}">${medalSvg(d.tier,d.tone,d.col)}<div class="glint"><i></i></div></div>`;
+const row=(c,n,s,q)=>`<div class="row"><svg viewBox="0 0 192 337" style="color:${c}"><use href="#bottle"/></svg><span><b>${n}</b><small>${s}</small></span><small>${q} bt.</small></div>`;
+const app=d=>`<div class="app"><h3>Ma cave</h3><div class="ok">Bouteille ajoutée</div>${row(d.r?ROBE[d.tone][0]:"#E3C76B","Domaine des Tilleuls",(d.r?d.r.label:"Alsace")+", 2021",d.r?[0,1,3,6][d.tier]:1)}${row("#6E2337","Clos du Moulin","Bordeaux, 2018",4)}${row("#E3C76B","Les Hauts Vergers","Loire, 2022",2)}${row("#8A2B2B","Mas de la Garrigue","Languedoc, 2020",3)}${row("#E9A59C","Bastide du Cap","Provence, 2023",1)}</div><div class="tabs"><i></i><i></i><i></i><i></i><i></i></div>`;
+const words=(d,b="Voir mon atlas")=>`<div class="txt"><h3 class="w">${d.h}</h3><p class="w">${d.p}</p><p class="w n">${d.n}</p></div><div class="go w">${b}</div><div class="later w">Continuer</div>`;
+function blob(r,amp,seed){const n=14,p=[];for(let i=0;i<n;i++){const a=i/n*2*Math.PI,q=r+amp*Math.sin(i*2.3+seed)+amp*.5*Math.sin(i*4.1+seed*2);p.push([100+q*Math.cos(a),100+q*Math.sin(a)])}
+ const m=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2],s=m(p[n-1],p[0]);return`M${s}`+p.map((q,i)=>`Q${q} ${m(q,p[(i+1)%n])}`).join("")+"Z"}
+
+const OUT="cubic-bezier(.22,1,.36,1)",IN="cubic-bezier(.55,0,.9,.45)",SPRING="cubic-bezier(.34,1.46,.64,1)",IO="cubic-bezier(.65,0,.35,1)";
+const rise=(A,q,t)=>q(".w").forEach((e,i)=>A(e,[{opacity:0,transform:"translateY(14px)"},{opacity:1,transform:"none"}],t+i*70,420,OUT));
+const shine=(A,q,t)=>q(".glint i").forEach(e=>A(e,[{transform:"translateX(-260%) rotate(20deg)"},{transform:"translateX(260%) rotate(20deg)"}],t,750,IO));
+
+const C=[
+{name:"La tache sur la carte",text:"L'atlas s'ouvre, une goutte tombe sur la région et la teinte. Le badge sort de la tache.",
+ html(d){const s=290/390,z=d.col?1:2.1;this.end=d.col?"none":`translate(${145-d.r.x*s*z}px,${120-d.r.y*s*z}px) scale(${z})`;
+  const old=R.filter(r=>d.col?0:["loire","rhone","languedoc","bordeaux"].includes(r.id)&&r!==d.r);
+  return app(d)+`<div class="full sc" style="background:var(--bg)"><svg class="map" viewBox="0 0 390 372"><clipPath id="cp"><path d="${FR}" clip-rule="evenodd"/></clipPath><path class="fr" d="${FR}" fill-rule="evenodd"/>
+  <g clip-path="url(#cp)">${d.pts.map((r,i)=>`<g transform="translate(${r.x-(d.col?34:75)} ${r.y-(d.col?34:75)}) scale(${d.col?.34:.75})"><path class="st" d="${blob(80,11,i+1)}" fill="${ROBE[r.tone][0]}" opacity=".85"/></g>`).join("")}</g>
+  ${R.filter(r=>!d.pts.includes(r)).map(r=>`<circle class="${old.includes(r)?"g0":"lock"}" ${old.includes(r)?'fill="#A9763F"':""} cx="${r.x}" cy="${r.y}" r="5"/>`).join("")}
+  ${d.col?d.pts.map(r=>`<circle class="got" cx="${r.x}" cy="${r.y}" r="8"/>`).join(""):""}</svg>
+  <div class="veil"></div><div class="count w0"><span>Mon atlas</span><span><b>${d.col?5:6}</b> / 15 régions</span></div>
+  ${d.col?"":`<svg class="abs drop" style="left:139px;top:210px" width="22" height="32" viewBox="0 0 22 32"><path d="M11 0C11 9 21 14 21 22A10 10 0 0 1 1 22C1 14 11 9 11 0Z" fill="${ROBE[d.tone][0]}"/></svg>`}
+  <svg class="abs" style="left:50px;top:140px;overflow:visible" width="200" height="200"><circle class="ring" cx="100" cy="100" r="60" fill="none" stroke="${RING[d.tier]}" stroke-width="2"/></svg>
+  ${medal(d,"left:90px;top:180px;width:120px;height:120px","m")}${words(d)}</div>`},
+ run(A,q,d){A(q(".sc")[0],[{opacity:0},{opacity:1}],250,350,"ease");
+  A(q(".map")[0],[{transform:"none"},{transform:this.end}],650,900,IO);
+  let t=1950;
+  if(d.col){q(".st").forEach((e,i)=>A(e,[{transform:"scale(0)"},{transform:"scale(1)"}],800+i*230,650,OUT));q(".got").forEach((e,i)=>A(e,[{transform:"scale(0)"},{transform:"scale(1)"}],800+i*230,420,SPRING));t=2450}
+  else{A(q(".drop")[0],[{transform:"translateY(-260px)",opacity:1},{transform:"none",opacity:1,offset:.98},{transform:"none",opacity:0}],1150,430,IN);
+   A(q(".st")[0],[{transform:"scale(0)"},{transform:"scale(.75)",offset:.35},{transform:"scale(1)"}],1560,1100,OUT)}
+  A(q(".m")[0],[{transform:"scale(0) rotate(-25deg)"},{transform:"none"}],t,620,SPRING);
+  A(q(".ring")[0],[{transform:"scale(.6)",opacity:0},{transform:"scale(.8)",opacity:.9,offset:.1},{transform:"scale(2.1)",opacity:0}],t+150,900,OUT);
+  shine(A,q,t+600);rise(A,q,t+300);return t+1500}},
+
+{name:"L'écran se remplit",text:"Le vin monte, de la robe de la région : rouge, blanc ou rosé. Le badge remonte à la surface et flotte.",
+ html(d){const[c,k]=ROBE[d.tone],w=(h,o)=>`M0 ${h}`+[0,1,2,3,4,5].map(i=>`q75 ${i%2?-o*2:o*2} 150 0`).join("")+"V480H0Z";
+  return app(d)+`<div class="full veilc" style="background:var(--bg)"></div><div class="abs stream" style="left:146px;top:0;width:9px;height:620px;background:${c};border-radius:0 0 9px 9px"></div>
+  <div class="full liq" style="color:${k}"><svg class="abs wa" style="left:-300px;top:220px" width="900" height="480"><path d="${w(20,8)}" fill="color-mix(in srgb,${c} 72%,#fff)"/></svg><svg class="abs wb" style="left:-150px;top:230px" width="900" height="480"><path d="${w(20,-7)}" fill="${c}"/></svg></div>
+  <div class="full bub">${[[60,9],[104,6],[196,7],[236,10],[150,5],[82,5],[218,5]].map(([x,r])=>`<i class="abs b" style="left:${x}px;top:270px;width:${r*2}px;height:${r*2}px;border-radius:50%;border:1.5px solid ${k};opacity:0"></i>`).join("")}</div>
+  ${medal(d,"left:75px;top:112px;width:150px;height:150px","m")}
+  <svg class="abs wf" style="left:-190px;top:232px" width="900" height="480"><path d="${w(20,-7)}" fill="${c}" opacity=".9"/></svg>
+  <div class="full t2" style="color:${k}">${words(d)}</div><style>.t2 .n,.t2 .later{color:inherit}.t2 .txt{top:326px}.t2 .go{background:${k};color:${k==="#26201F"?"#FBF7F0":"#6E2337"}}</style>`},
+ run(A,q){A(q(".veilc")[0],[{opacity:0},{opacity:1}],450,1100,"ease");
+  const s=q(".stream")[0];s.style.transformOrigin="50% 0";
+  A(s,[{transform:"translateY(-620px)"},{transform:"none",offset:.2,easing:"linear"},{transform:"none",offset:.78,easing:IN},{transform:"translateY(620px)"}],200,1700,IN);
+  A(q(".liq")[0],[{transform:"translateY(420px)"},{transform:"none"}],480,1700,IO);
+  A(q(".wf")[0],[{transform:"translate(-60px,420px)"},{transform:"translate(40px,0)",offset:.47,easing:OUT},{transform:"none"}],480,3600,IO);
+  A(q(".wa")[0],[{transform:"translateX(-120px)"},{transform:"none"}],480,3800,OUT);A(q(".wb")[0],[{transform:"translateX(-110px)"},{transform:"none"}],480,3800,OUT);
+  q(".b").forEach((e,i)=>A(e,[{transform:"translateY(280px)",opacity:0},{opacity:.6,offset:.3},{transform:"none",opacity:0}],1300+i*170,1200,"ease-out"));
+  A(q(".m")[0],[{transform:"translateY(470px) rotate(-30deg)"},{transform:"translateY(-26px) rotate(9deg)",offset:.45,easing:IO},{transform:"translateY(11px) rotate(-5deg)",offset:.65,easing:IO},{transform:"translateY(-4px) rotate(2deg)",offset:.84,easing:IO},{transform:"none"}],1500,2300,OUT);
+  rise(A,q,2350);shine(A,q,3000);return 4300}},
+
+{name:"Le sceau de cire",text:"La cire coule à la couleur de la région, puis un cachet de bronze, d'argent ou d'or la frappe.",
+ html(d){const c=TONE[d.tone],m=RING[d.tier],g=d.col?"#bottle":"#grape",u=(x,y,f,o)=>`<use href="${g}" x="${68+x}" y="${66+y}" width="64" height="64" style="color:${f}" opacity="${o}"/>`;
+  return app(d)+`<div class="full sc" style="background:var(--bg)"><div class="full sh">
+  <svg class="abs wax" style="left:35px;top:100px;overflow:visible;filter:drop-shadow(0 8px 9px #0005)" width="230" height="230" viewBox="0 0 200 200"><path d="${blob(84,5,2)}" fill="${c}"/><path d="${blob(78,5,2)}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"/>
+  <g class="print"><circle cx="100" cy="100" r="60" fill="color-mix(in srgb,${c} 84%,#000)"/><circle cx="100" cy="100" r="60" fill="none" stroke="${m}" stroke-width="6"/><circle cx="100" cy="100" r="51" fill="none" stroke="#fff" stroke-opacity=".45" stroke-dasharray="2 4"/>${u(1.5,2,"#000",.35)}${u(0,0,"#fcfaf6",.95)}</g></svg>
+  <svg class="abs drop" style="left:128px;top:176px" width="44" height="64" viewBox="0 0 22 32"><path d="M11 0C11 9 21 14 21 22A10 10 0 0 1 1 22C1 14 11 9 11 0Z" fill="${c}"/></svg>
+  <svg class="abs stamp" style="left:75px;top:140px;overflow:visible;opacity:0;filter:drop-shadow(0 16px 14px #0007)" width="150" height="150" viewBox="0 0 150 150"><circle cx="75" cy="75" r="74" fill="${m}"/><circle cx="75" cy="75" r="66" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2"/><circle cx="75" cy="75" r="42" fill="#4a2c20"/><circle cx="75" cy="75" r="33" fill="#6b4230"/><ellipse cx="65" cy="62" rx="13" ry="9" fill="#fff" opacity=".22"/></svg></div>
+  <div class="medal" style="left:81px;top:146px;width:138px;height:138px"><div class="glint"><i></i></div></div>${words(d)}</div>`},
+ run(A,q){A(q(".sc")[0],[{opacity:0},{opacity:1}],250,350,"ease");
+  A(q(".drop")[0],[{transform:"translateY(-280px)",opacity:1},{transform:"none",opacity:1,offset:.98},{transform:"none",opacity:0}],600,420,IN);
+  A(q(".wax")[0],[{transform:"scale(0)"},{transform:"scale(.86)",offset:.55,easing:"linear"},{transform:"scale(.86)",offset:.73,easing:OUT},{transform:"scale(1.05)",offset:.83},{transform:"scale(1)"}],1000,1300,OUT);
+  A(q(".print")[0],[{opacity:0},{opacity:1}],1950,60,"linear");
+  A(q(".stamp")[0],[{transform:"translateY(40px) scale(2.3)",opacity:0},{transform:"none",opacity:1,offset:.32,easing:"linear"},{transform:"none",opacity:1,offset:.55,easing:IN},{transform:"translateY(30px) scale(1.9)",opacity:0}],1550,1250,IN);
+  A(q(".sh")[0],[{transform:"none"},{transform:"translate(0,5px)"},{transform:"translate(-3px,-2px)"},{transform:"translate(2px,1px)"},{transform:"none"}],1950,260,"linear");
+  shine(A,q,2850);rise(A,q,2650);return 3750}},
+
+{name:"Le bandeau",text:"On reste dans la cave. La médaille se retourne sur son nouveau niveau. Dans l'app, le bandeau repartira tout seul après quelques secondes.",
+ html(d){return app(d)+`<div class="toast"><div style="perspective:400px"><div class="coin"><div class="medal">${medalSvg(d.col?0:d.tier-1,d.tone)}</div>${medal(d,"")}</div></div><div><h3>${d.h}</h3><p>${d.p}</p></div><div class="track">${d.n}<div><i style="width:100%;transform:scaleX(${d.to})"></i></div></div></div>`},
+ run(A,q,d){A(q(".toast")[0],[{transform:"translateY(-190px)"},{transform:"none"}],350,650,SPRING);
+  A(q(".coin")[0],[{transform:"rotateY(0) scale(1)"},{transform:"rotateY(330deg) scale(1.14)",offset:.55},{transform:"rotateY(540deg) scale(1)"}],1000,1100,OUT);
+  A(q(".track i")[0],[{transform:`scaleX(${d.from})`},{transform:`scaleX(${d.to})`}],1500,800,OUT);
+  shine(A,q,1950);return 2800}}
+];
+
+$("#reg").innerHTML=R.map(r=>`<option value="${r.id}">${r.label}</option>`).join("");$("#reg").value=reg;
+$("#main").innerHTML=C.map((c,i)=>`<article><div class="ph" role="img" aria-label="Aperçu : ${c.name}"></div><div class="bar"><button id="play${i}" aria-label="Rejouer : ${c.name}">Rejouer</button><input type="range" id="seek${i}" min="0" max="1000" value="1000" aria-label="Avancement : ${c.name}"></div><h2>${c.name}</h2><p>${c.text}</p></article>`).join("");
+
+const S=C.map((c,i)=>({c,i,ph:document.querySelectorAll(".ph")[i],bar:$("#seek"+i),an:[],len:1,on:false}));
+function build(s){s.an.forEach(a=>a.cancel());s.an=[];const d=info();s.ph.innerHTML=s.c.html(d);
+ const A=(e,k,delay,duration,easing)=>{k[0].easing??=easing;const a=e.animate(k,{delay,duration,fill:"both"});a.pause();s.an.push(a)};
+ s.len=s.c.run(A,x=>[...s.ph.querySelectorAll(x)],d)}
+function seek(s,t){s.t=t;s.an.forEach(a=>a.currentTime=t);s.bar.value=t/s.len*1000}
+function stop(s){s.on=false}
+function play(s){build(s);seek(s,0);s.on=true;let last=performance.now();const id=s.run=(s.run||0)+1;
+ const f=n=>{if(!s.on||s.run!==id)return;seek(s,Math.min(s.len,s.t+Math.min(60,Math.max(0,n-last))*rate));last=n;
+  if(s.t<s.len)requestAnimationFrame(f);else{s.on=false;if(queue&&S[s.i+1])setTimeout(()=>queue&&play(S[s.i+1]),500);else queue=false}};requestAnimationFrame(f)}
+function rest(){queue=false;S.forEach(s=>{stop(s);build(s);seek(s,s.len)})}
+function all(){rest();queue=true;play(S[0])}
+S.forEach(s=>{$("#play"+s.i).onclick=()=>{queue=false;play(s)};s.bar.oninput=()=>{queue=false;stop(s);seek(s,s.bar.value/1000*s.len)}});
+$("#all").onclick=all;
+$("#slow").onclick=e=>{rate=rate===1?.35:1;e.currentTarget.setAttribute("aria-pressed",rate!==1)};
+$("#reg").onchange=e=>{reg=e.target.value;still.matches?rest():all()};
+$("#ev").onclick=e=>{const b=e.target.closest("button");if(!b)return;ev=b.dataset.v;document.querySelectorAll("#ev button").forEach(x=>x.setAttribute("aria-pressed",x===b));$("#reg").disabled=ev==="c";still.matches?rest():all()};
+still.matches?rest():all();
+}
+</script>
+</body>
+</html>

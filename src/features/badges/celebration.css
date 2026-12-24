@@ -1,0 +1,333 @@
+/* Annonce d'un nouveau badge : carte, plein écran et bandeau. */
+
+/* Couleur du vin (robe) par région, distincte du disque de la médaille. */
+.vinora-fete__stain,
+.vinora-fete__drop { fill: #6e2337 }
+.vinora-fete [data-tone="clay"]:is(.vinora-fete__stain, .vinora-fete__drop) { fill: #8a2b2b }
+.vinora-fete [data-tone="gold"]:is(.vinora-fete__stain, .vinora-fete__drop) { fill: #e3c76b }
+.vinora-fete [data-tone="olive"]:is(.vinora-fete__stain, .vinora-fete__drop) { fill: #d6cf86 }
+.vinora-fete [data-tone="rose"]:is(.vinora-fete__stain, .vinora-fete__drop) { fill: #e9a59c }
+.vinora-fete [data-tone="orange"]:is(.vinora-fete__stain, .vinora-fete__drop) { fill: #db9150 }
+
+/* ---------- Plein écran ---------- */
+.vinora-fete {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden auto;
+  color: var(--aura-ink);
+  background: transparent;
+  outline: none;
+}
+
+.vinora-fete::backdrop { background: transparent }
+
+.vinora-fete__stage {
+  position: relative;
+  display: grid;
+  grid-template: 56% auto / minmax(0, 1fr);
+  min-height: max(100%, 540px);
+  height: 100%;
+  overflow: hidden;
+}
+
+.vinora-fete--map .vinora-fete__stage { background: var(--aura-bg) }
+
+.vinora-fete__art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+
+.vinora-fete__copy {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, var(--aura-content-max));
+  margin-inline: auto;
+  padding: var(--aura-space-2) var(--aura-space-5) calc(env(safe-area-inset-bottom, 0px) + var(--aura-space-4));
+  text-align: center;
+}
+
+.vinora-fete__copy h2 {
+  margin: 0 0 var(--aura-space-2);
+  font: 700 clamp(30px, 9vw, 40px)/1.05 var(--aura-font-display);
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.vinora-fete__copy p { margin: 0 }
+
+.vinora-fete__copy .vinora-fete__next {
+  margin: var(--aura-space-1) 0 auto;
+  padding-bottom: var(--aura-space-6);
+  color: var(--aura-ink-3);
+  font-size: var(--aura-text-sm);
+}
+
+.vinora-fete__copy .aura-btn { flex: none }
+.vinora-fete__copy .aura-btn + .aura-btn { margin-top: var(--aura-space-2) }
+
+.vinora-fete__medal {
+  position: relative;
+  z-index: 2;
+  width: 132px;
+  height: 132px;
+}
+
+.vinora-fete__medal .vinora-badges__medal { width: 100%; height: 100% }
+
+.vinora-fete__glint {
+  position: absolute;
+  inset: 3%;
+  border-radius: var(--aura-r-full);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.vinora-fete__glint i {
+  position: absolute;
+  inset: -20% 30%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.6), transparent);
+  transform: translateX(-260%) rotate(20deg);
+}
+
+/* ---------- Carte ---------- */
+.vinora-fete__count {
+  position: absolute;
+  z-index: 3;
+  top: calc(env(safe-area-inset-top, 0px) + var(--aura-space-5));
+  left: 50%;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  width: min(100%, var(--aura-content-max));
+  margin: 0;
+  padding-inline: var(--aura-space-5);
+  font-weight: 600;
+  transform: translateX(-50%);
+}
+
+.vinora-fete__count b { font: 700 26px/1 var(--aura-font-display) }
+
+.vinora-fete__map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* La carte zoomée se fond sous le texte. */
+.vinora-fete--map .vinora-fete__copy::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -72px -50vw 0;
+  background: linear-gradient(transparent, var(--aura-bg) 72px);
+}
+
+.vinora-fete__france { transform-origin: 0 0 }
+
+.vinora-fete__land {
+  fill: var(--aura-surface-2);
+  stroke: var(--aura-line-strong);
+  stroke-width: 1.1;
+}
+
+.vinora-fete__stain { opacity: 0.88 }
+
+.vinora-fete__pin,
+.vinora-fete__ring {
+  --ring: var(--badge-bronze);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.vinora-fete__pin[data-tier="2"], .vinora-fete__ring[data-tier="2"] { --ring: var(--badge-silver) }
+.vinora-fete__pin[data-tier="3"], .vinora-fete__ring[data-tier="3"] { --ring: var(--badge-gold) }
+.vinora-fete__pin { fill: var(--ring); stroke: var(--aura-surface); stroke-width: 2 }
+.vinora-fete__ring { fill: none; stroke: var(--ring); stroke-width: 2.5; opacity: 0 }
+.vinora-fete__drop { opacity: 0 }
+
+/* ---------- Plein écran qui se remplit ---------- */
+.vinora-fete--pour {
+  --robe: #6e2337;
+  --robe-ink: #fbf7f0;
+}
+
+.vinora-fete--pour .vinora-fete__stage { grid-template-rows: 42% auto }
+.vinora-fete--pour .vinora-fete__art { align-items: end }
+.vinora-fete--pour .vinora-fete__medal { width: 150px; height: 150px; margin-bottom: -18px }
+.vinora-fete--pour .vinora-fete__art { z-index: 1 }
+
+.vinora-fete__veil {
+  position: absolute;
+  inset: 0;
+  background: var(--aura-bg);
+}
+
+.vinora-fete__stream {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 10px;
+  margin-left: -5px;
+  border-radius: 0 0 10px 10px;
+  background: var(--robe);
+  transform: translateY(110%);
+}
+
+.vinora-fete__liquid {
+  position: absolute;
+  inset: 42% 0 0;
+  background: var(--robe);
+}
+
+.vinora-fete__liquid--front { z-index: 2 }
+
+.vinora-fete__wave {
+  position: absolute;
+  bottom: calc(100% - 1px);
+  left: 0;
+  width: 220%;
+  max-width: none;
+  height: 26px;
+  fill: var(--robe);
+}
+
+.vinora-fete__wave.is-back {
+  left: -40%;
+  height: 40px;
+  fill: color-mix(in srgb, var(--robe) 72%, #fff);
+}
+
+.vinora-fete__bubble {
+  position: absolute;
+  top: 12px;
+  border: 1.5px solid var(--robe-ink);
+  border-radius: var(--aura-r-full);
+  opacity: 0;
+}
+
+.vinora-fete--pour .vinora-fete__copy {
+  padding-top: var(--aura-space-10);
+  color: var(--robe-ink);
+}
+
+.vinora-fete--pour .vinora-fete__copy .vinora-fete__next,
+.vinora-fete--pour .vinora-fete__later { color: var(--robe-ink) }
+.vinora-fete--pour .vinora-fete__cta { background: var(--robe-ink); color: var(--robe) }
+
+/* ---------- Bandeau ---------- */
+.vinora-fete-banner {
+  position: fixed;
+  z-index: 135;
+  top: calc(env(safe-area-inset-top, 0px) + var(--aura-space-3));
+  left: 0;
+  right: 0;
+  padding-inline: var(--aura-space-3);
+  pointer-events: none;
+}
+
+.vinora-fete-banner__card {
+  position: relative;
+  width: min(100%, var(--aura-content-max));
+  margin-inline: auto;
+  border: 1px solid var(--aura-line);
+  border-radius: var(--aura-r-lg);
+  background: var(--aura-surface);
+  box-shadow: var(--aura-shadow-3);
+  pointer-events: auto;
+}
+
+.vinora-fete-banner__open {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: var(--aura-space-3);
+  align-items: center;
+  width: 100%;
+  padding: var(--aura-space-4);
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: var(--aura-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vinora-fete-banner__scene { perspective: 400px }
+
+.vinora-fete-banner__coin {
+  position: relative;
+  display: block;
+  width: 72px;
+  height: 72px;
+  transform: rotateY(180deg);
+  transform-style: preserve-3d;
+}
+
+.vinora-fete-banner__coin > span {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+
+.vinora-fete-banner__coin > span:last-child { transform: rotateY(180deg) }
+.vinora-fete-banner__coin .vinora-badges__medal { width: 100%; height: 100% }
+
+.vinora-fete-banner__copy { padding-right: var(--aura-space-8) }
+
+.vinora-fete-banner__copy strong {
+  display: block;
+  font: 700 20px/1.15 var(--aura-font-display);
+  letter-spacing: -0.02em;
+}
+
+.vinora-fete-banner__track {
+  grid-column: 1 / -1;
+  color: var(--aura-ink-3);
+  font-size: var(--aura-text-sm);
+}
+
+.vinora-fete-banner__track > span {
+  display: block;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: var(--aura-r-full);
+  background: var(--aura-surface-2);
+  overflow: hidden;
+}
+
+.vinora-fete-banner__track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--aura-accent-solid);
+  transform-origin: 0 0;
+}
+
+.vinora-fete-banner__close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--aura-r-full);
+  background: none;
+  color: var(--aura-ink-3);
+  cursor: pointer;
+}
+
+.vinora-fete-banner__close svg { width: 20px; height: 20px }

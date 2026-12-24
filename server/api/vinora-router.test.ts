@@ -1933,6 +1933,57 @@ test("l'atlas des régions débloque des badges par quantité et filtre la cave"
   }
 })
 
+test("chaque badge n'est annoncé qu'une fois, sans rafale pour une cave existante", async () => {
+  const app = await setup()
+  try {
+    const token = await app.tokenFor("fete@example.test")
+    const other = await app.tokenFor("voisin@example.test")
+    const pending = async (who = token) => (await (await request(app.baseUrl, who, "/badges/pending")).json() as {
+      data: { unlockedCount: number; regions: Array<{ id: string; previousTier: number; tier: number }>; collections: Array<{ id: string }> }
+    }).data
+    const seen = (badges: unknown, who = token) => request(app.baseUrl, who, "/badges/seen", { method: "POST", body: JSON.stringify({ badges }) })
+    const { location } = await (await request(app.baseUrl, token, "/locations", {
+      method: "POST",
+      body: JSON.stringify({ name: "Cave", kind: "cellar" }),
+    })).json() as { location: { id: number } }
+    const year = new Date().getFullYear()
+    const add = async (region: string, quantity: number) => {
+      const created = await request(app.baseUrl, token, "/bottles", {
+        method: "POST",
+        body: JSON.stringify({
+          name: `${region} ${quantity}`, region, color: "red", wineType: "still", drinkFromYear: year, drinkToYear: year + 4,
+          openingPurchase: { purchasedOn: `${year}-01-01`, quantity, unitPriceCents: 1000, locationId: location.id },
+        }),
+      })
+      assert.equal(created.status, 201)
+    }
+
+    // Cave remplie avant la première visite : rien à annoncer.
+    await add("Bordeaux", 1)
+    assert.deepEqual(await pending(), { unlockedCount: 1, regions: [], collections: [] })
+
+    await add("Bordeaux", 2)
+    await add("Jura", 1)
+    const news = await pending()
+    assert.deepEqual(news.regions.map(({ id, previousTier, tier }) => [id, previousTier, tier]), [["bordeaux", 1, 2], ["jura", 0, 1]])
+    assert.deepEqual((await pending()).regions.length, 2)
+
+    assert.equal((await seen([{ id: "region:bordeaux", tier: 2 }])).status, 204)
+    assert.deepEqual((await pending()).regions.map(({ id }) => id), ["jura"])
+    // Un marquage plus ancien ne fait pas revenir le badge.
+    assert.equal((await seen([{ id: "region:bordeaux", tier: 1 }, { id: "region:jura", tier: 1 }])).status, 204)
+    assert.deepEqual((await pending()).regions, [])
+
+    assert.equal((await seen([{ id: "region:patagonie", tier: 1 }])).status, 400)
+    assert.equal((await seen([])).status, 400)
+
+    // Un nouveau compte part d'une cave vide : sa première bouteille sera fêtée.
+    assert.deepEqual(await pending(other), { unlockedCount: 0, regions: [], collections: [] })
+  } finally {
+    await app.close()
+  }
+})
+
 test("le tutoriel Premiers pas suit la cave, la bouteille, le stock et la garde", async () => {
   const app = await setup()
   try {

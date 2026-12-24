@@ -282,6 +282,17 @@ const cellarConfigSchema = z.object({
   assignments: z.array(cellarAssignmentSchema).min(2).max(8).optional(),
 }).strict()
 
+const BADGE_KEYS = new Set([
+  ...WINE_REGIONS.map((region) => `region:${region.id}`),
+  ...COLLECTION_BADGES.map((badge) => `collection:${badge.id}`),
+])
+const badgesSeenSchema = z.object({
+  badges: z.array(z.object({
+    id: z.string().refine((id) => BADGE_KEYS.has(id), "Badge inconnu."),
+    tier: z.number().int().min(1).max(3),
+  }).strict()).min(1).max(BADGE_KEYS.size),
+}).strict()
+
 const onboardingSchema = z.object({
   welcomeSeen: z.literal(true).optional(),
   guardSeen: z.literal(true).optional(),
@@ -1704,8 +1715,7 @@ export function createVinoraRouter({
     res.json({ data: { currentYear, references: rows.length, bottles, byColor, byFamily, byStatus } })
   }))
 
-  router.get("/badges", asyncRoute(async (req, res) => {
-    const user = await requireUser(req, auth)
+  const readAtlas = (userId: number) => {
     const rows = db.all(
       `SELECT w.id, w.region, w.appellation,
               COALESCE(sum(sp.quantity_on_hand), 0) AS quantity
@@ -1713,7 +1723,7 @@ export function createVinoraRouter({
        LEFT JOIN stock_positions sp ON sp.user_id = w.user_id AND sp.wine_id = w.id
        WHERE w.user_id = ? AND w.archived_at IS NULL
        GROUP BY w.id`,
-      [user.id],
+      [userId],
     ) as Array<{ id: number; region: string | null; appellation: string | null; quantity: number }>
 
     const byRegion = new Map<string, { bottles: number; references: number; appellations: Set<string> }>()
@@ -1764,7 +1774,66 @@ export function createVinoraRouter({
       silver: regions.filter((region) => region.tier === 2).length,
       gold: regions.filter((region) => region.tier === 3).length,
     }
-    res.json({ data: { regions, unlockedCount, collections, tiers, unmatched, tierThresholds: BADGE_TIERS } })
+    return { regions, unlockedCount, collections, tiers, unmatched, tierThresholds: BADGE_TIERS }
+  }
+
+  router.get("/badges", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    res.json({ data: readAtlas(user.id) })
+  }))
+
+  const readSeenBadges = (userId: number) => {
+    const row = db.get("SELECT seen FROM user_badge_celebrations WHERE user_id = ?", [userId]) as { seen: string } | undefined
+    return row ? JSON.parse(row.seen) as Record<string, number> : null
+  }
+  const writeSeenBadges = (userId: number, seen: Record<string, number>) => {
+    const now = new Date().toISOString()
+    db.run(
+      `INSERT INTO user_badge_celebrations (user_id, seen, created_at, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET seen = excluded.seen, updated_at = excluded.updated_at`,
+      [userId, JSON.stringify(seen), now, now],
+    )
+  }
+
+  /** Badges obtenus mais pas encore fêtés à l'écran. */
+  router.get("/badges/pending", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const pending = withTransaction(db, () => {
+      const atlas = readAtlas(user.id)
+      const unlocked = atlas.collections.filter((badge) => badge.unlocked)
+      let seen = readSeenBadges(user.id)
+      if (!seen) {
+        // Premier passage : les badges déjà acquis ne sont pas annoncés en rafale.
+        seen = Object.fromEntries([
+          ...atlas.regions.filter((region) => region.unlocked).map((region) => [`region:${region.id}`, region.tier]),
+          ...unlocked.map((badge) => [`collection:${badge.id}`, 1]),
+        ]) as Record<string, number>
+        writeSeenBadges(user.id, seen)
+      }
+      const known = seen
+      return {
+        unlockedCount: atlas.unlockedCount,
+        regions: atlas.regions
+          .map(({ id, label, tone, position, bottles, tier }) =>
+            ({ id, label, tone, position, bottles, tier, previousTier: known[`region:${id}`] ?? 0 }))
+          .filter((region) => region.tier > region.previousTier),
+        collections: unlocked
+          .filter((badge) => !known[`collection:${badge.id}`])
+          .map(({ id, label, required }) => ({ id, label, required })),
+      }
+    })
+    res.json({ data: pending })
+  }))
+
+  router.post("/badges/seen", asyncRoute(async (req, res) => {
+    const user = await requireUser(req, auth)
+    const input = parse(badgesSeenSchema, req.body)
+    withTransaction(db, () => {
+      const seen = readSeenBadges(user.id) ?? {}
+      for (const badge of input.badges) seen[badge.id] = Math.max(seen[badge.id] ?? 0, badge.tier)
+      writeSeenBadges(user.id, seen)
+    })
+    res.status(204).end()
   }))
 
   router.get("/dashboard", asyncRoute(async (req, res) => {
