@@ -264,7 +264,7 @@
   stroke-dasharray: 2 3;
 }
 
-.vinora-badges__medal use {
+.vinora-badges__medal-mark {
   color: color-mix(in srgb, var(--aura-surface) 94%, transparent);
 }
 

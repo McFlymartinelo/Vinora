@@ -11,6 +11,7 @@ import { ShoppingAutoSync } from "./features/scanner/ShoppingAutoSync"
 import { DatasetAutoSync } from "./features/dataset/DatasetAutoSync"
 import { DatasetPage } from "./features/dataset/DatasetPage"
 import { AlertScheduleSync } from "./features/alerts/AlertScheduleSync"
+import { BadgeCelebrations } from "./features/badges/BadgeCelebrations"
 import { AdvisorPage } from "./features/recommendations/AdvisorPage"
 import { OnboardingProvider } from "./features/onboarding/OnboardingProvider"
 import { OnboardingLayer } from "./features/onboarding/OnboardingLayer"
@@ -96,6 +97,7 @@ export function App() {
       <AlertScheduleSync />
       <ShoppingAutoSync />
       <DatasetAutoSync />
+      <BadgeCelebrations onOpenAtlas={() => { setCellarView(null); setCellarStatus(null); setCellarBadge(null); setFocusedBottleId(null); setDatasetOpen(false); setTab("badges") }} />
       <div className="aura-frame">
         {tab === "scanner" ? null : <AppBar
           leading={<span className="vinora-logo"><BrandMark className="vinora-mark vinora-mark--appbar" /></span>}

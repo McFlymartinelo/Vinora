@@ -3,6 +3,7 @@ import { Badge, Button, Card, EmptyState, Skeleton } from "../../aura/react"
 import { Sheet } from "../../shared/Sheet"
 import { BackButton } from "../../BackButton"
 import { FRANCE_MAP_VIEWBOX, FRANCE_OUTLINE_PATH, projectLonLat } from "../statistics/france-map"
+import { Medal } from "./Medal"
 import "./badges.css"
 
 type BadgeTier = 0 | 1 | 2 | 3
@@ -105,18 +106,6 @@ export function BadgesPage({ onBack, onOpenCellar, onOpenBottlesByRegion }: {
 
   return (
     <div className="aura-content vinora-badges">
-      <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
-        <symbol id="vinora-badges-grape" viewBox="0 0 32 32">
-          <path d="M16 4c0 4-2 6-5 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          <path d="M12 5c-4-3-7-2-9 0 3 3 6 3 9 1z" fill="currentColor" opacity=".85" />
-          <g fill="currentColor">
-            <circle cx="16" cy="12" r="3.1" /><circle cx="11" cy="16" r="3.1" /><circle cx="21" cy="16" r="3.1" />
-            <circle cx="8.8" cy="21" r="3.1" /><circle cx="16" cy="20.4" r="3.1" /><circle cx="23.2" cy="21" r="3.1" />
-            <circle cx="12" cy="25.5" r="3" /><circle cx="20" cy="25.5" r="3" /><circle cx="16" cy="29.6" r="2.6" />
-          </g>
-        </symbol>
-      </svg>
-
       <BackButton onClick={onBack} />
       <header className="vinora-badges__heading">
         <p className="aura-eyebrow">Votre collection</p>
@@ -211,7 +200,7 @@ export function BadgesPage({ onBack, onOpenCellar, onOpenBottlesByRegion }: {
               disabled={!region.unlocked}
               onClick={() => setSelectedId(region.id)}
             >
-              <Medal region={region} />
+              <Medal tier={region.tier} tone={region.tone} />
               <span className="vinora-badges__badge-copy">
                 <strong>{region.unlocked ? region.label : "Région secrète"}</strong>
                 <small>{region.unlocked ? `${region.bottles} bouteille${region.bottles > 1 ? "s" : ""}` : "Pas encore explorée"}</small>
@@ -257,7 +246,7 @@ export function BadgesPage({ onBack, onOpenCellar, onOpenBottlesByRegion }: {
         {selected ? (
           <div className="vinora-badges__sheet">
             <div className="vinora-badges__sheet-head">
-              <Medal region={selected} large />
+              <Medal tier={selected.tier} tone={selected.tone} large />
               <p className="vinora-badges__stars" aria-hidden="true">{"✦".repeat(selected.tier) + "✧".repeat(3 - selected.tier)}</p>
               <Badge tone={selected.tier === 3 ? "warn" : "neutral"}>{tierLabel(selected.tier, data.tierThresholds)}</Badge>
               <p className="aura-small">
@@ -283,25 +272,6 @@ export function BadgesPage({ onBack, onOpenCellar, onOpenBottlesByRegion }: {
         ) : null}
       </Sheet>
     </div>
-  )
-}
-
-function Medal({ region, large = false }: { region: BadgeRegion; large?: boolean }) {
-  return (
-    <span
-      className={`vinora-badges__medal${region.tier === 0 ? " is-locked" : ""}${large ? " is-large" : ""}`}
-      data-tier={region.tier}
-      data-tone={region.tone}
-    >
-      <svg viewBox="0 0 64 64" aria-hidden="true">
-        <circle className="vinora-badges__medal-ring" cx="32" cy="32" r="30" />
-        <circle className="vinora-badges__medal-disc" cx="32" cy="32" r="24.5" />
-        <circle className="vinora-badges__medal-rib" cx="32" cy="32" r="21" />
-        {region.tier === 0
-          ? <text x="32" y="43" textAnchor="middle" className="vinora-badges__medal-lock">?</text>
-          : <use href="#vinora-badges-grape" x="20" y="16" width="24" height="24" />}
-      </svg>
-    </span>
   )
 }
 

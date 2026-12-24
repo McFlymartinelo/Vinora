@@ -188,6 +188,12 @@ export const openapiDocument = {
     "/onboarding/cellar": {
       post: { summary: "Décrire sa cave depuis le tutoriel : configuration et emplacements « Ma cave » + une étagère par niveau si aucun emplacement n’existe", responses: { "201": { description: "Cave créée et état du tutoriel" }, "400": { description: "Données invalides" } } },
     },
+    "/badges/pending": {
+      get: { summary: "Badges obtenus mais pas encore annoncés ; au premier appel, la cave existante sert de point de départ", responses: { "200": { description: "Régions (niveau précédent et atteint) et collections à annoncer" } } },
+    },
+    "/badges/seen": {
+      post: { summary: "Marquer des badges comme annoncés, au niveau atteint", responses: { "204": { description: "Badges marqués" }, "400": { description: "Données invalides" } } },
+    },
     "/cellar-stock": {
       get: { summary: "Bouteilles réellement en stock, regroupées par couleur", responses: { "200": { description: "Stock par couleur" } } },
     },

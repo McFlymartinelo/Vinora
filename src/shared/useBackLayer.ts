@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react"
 import { createBackStack } from "./back-stack"
 
-/** Ordre de superposition : un onglet, un sous-écran, une fiche, un panneau. */
-export const BACK_LEVEL = { tab: 0, view: 1, detail: 2, sheet: 3 } as const
+/** Ordre de superposition : un onglet, un sous-écran, une fiche, un panneau, un badge fêté. */
+export const BACK_LEVEL = { tab: 0, view: 1, detail: 2, sheet: 3, celebration: 4 } as const
 
 const DEPTH_KEY = "vinoraDepth"
 
