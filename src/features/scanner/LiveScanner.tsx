@@ -292,7 +292,7 @@ export function LiveScanner({ active, frozen, mode, busyMessage, successMessage,
           <p className="aura-h3">{camera === "ask" ? "Scannez avec la caméra" : "La caméra n’est pas accessible"}</p>
           <p>{camera === "ask"
             ? "Elle lira l’étiquette ou le code-barres. Ensuite, elle s’ouvrira toute seule ici."
-            : "Vérifiez l’autorisation dans les réglages du navigateur, ou ajoutez le vin ci-dessous."}</p>
+            : "Vérifiez l’autorisation dans les réglages du navigateur, ou ajoutez le vin à la main."}</p>
           <Button onClick={() => { setCamera("starting"); setAccepted(true) }}>{camera === "ask" ? "Autoriser la caméra" : "Réessayer"}</Button>
         </div>
       ) : (

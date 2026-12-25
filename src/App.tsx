@@ -16,6 +16,7 @@ import { AdvisorPage } from "./features/recommendations/AdvisorPage"
 import { OnboardingProvider } from "./features/onboarding/OnboardingProvider"
 import { OnboardingLayer } from "./features/onboarding/OnboardingLayer"
 import { BACK_LEVEL, useBackLayer } from "./shared/useBackLayer"
+import { useTabletLayout } from "./shared/useTabletLayout"
 
 const StatisticsPage = lazy(() => import("./features/statistics/StatisticsPage").then((module) => ({ default: module.StatisticsPage })))
 const BadgesPage = lazy(() => import("./features/badges/BadgesPage").then((module) => ({ default: module.BadgesPage })))
@@ -27,6 +28,7 @@ const FriendsPage = lazy(() => import("./features/friends/FriendsPage").then((mo
 
 export function App() {
   const { status, user } = useAuth()
+  const tablet = useTabletLayout()
   const [tab, setTab] = useState("home")
   const [focusedBottleId, setFocusedBottleId] = useState<number | null>(null)
   const [tasteOnOpen, setTasteOnOpen] = useState(false)
@@ -99,7 +101,7 @@ export function App() {
       <DatasetAutoSync />
       <BadgeCelebrations onOpenAtlas={() => { setCellarView(null); setCellarStatus(null); setCellarBadge(null); setFocusedBottleId(null); setDatasetOpen(false); setTab("badges") }} />
       <div className="aura-frame">
-        {tab === "scanner" ? null : <AppBar
+        {tab === "scanner" && !tablet ? null : <AppBar
           leading={<span className="vinora-logo"><BrandMark className="vinora-mark vinora-mark--appbar" /></span>}
           actions={
             <button

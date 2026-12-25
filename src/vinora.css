@@ -1944,6 +1944,7 @@
 .vinora-home [data-status="soon"] { --s: var(--aura-warn); }
 .vinora-home [data-status="overdue"] { --s: var(--aura-danger); }
 
+.vinora-home__col { display: contents; }
 .vinora-home__heading { display: grid; gap: var(--aura-space-1); }
 .vinora-home__heading .aura-eyebrow,
 .vinora-home__heading .aura-h1 { margin: 0; }
@@ -2215,6 +2216,9 @@
   font-size: var(--aura-text-xs);
   cursor: pointer;
 }
+
+/* Regroupements utiles à la tablette seulement. */
+:is(.vinora-tasting-form__notes, .vinora-tasting-form__stock) { display: contents; }
 
 .vinora-tasting-notes { display: grid; gap: var(--aura-space-2); }
 .vinora-tasting-notes .aura-label { margin: 0; }

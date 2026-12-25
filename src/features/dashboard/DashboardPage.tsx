@@ -147,6 +147,8 @@ export function DashboardPage({ onOpenStatistics, onOpenAdvisor, onOpenCellar, o
         onOpenCellar3D={onOpenCellarConfig}
       />
 
+      {/* Deux colonnes sur tablette horizontale ; ailleurs ces blocs s’effacent (display: contents). */}
+      <div className="vinora-home__col">
       {tonight ? (
         <Card variant="hero" className="vinora-home__tonight" data-color={tonight.color ?? "other"}>
           <span className="vinora-hero-pill" data-status={tonight.drinkStatus ?? "mature"}><i aria-hidden="true" />{DRINK_STATUS_LABELS[tonight.drinkStatus ?? "mature"].toUpperCase()}</span>
@@ -185,7 +187,7 @@ export function DashboardPage({ onOpenStatistics, onOpenAdvisor, onOpenCellar, o
         </button>
       </section>
 
-      <section className="vinora-home__section" aria-labelledby="cave-title">
+      <section className="vinora-home__section vinora-home__cave-section" aria-labelledby="cave-title">
         <div className="vinora-home__section-head">
           <h2 className="aura-h2" id="cave-title">Ma cave en un coup d’œil</h2>
           <button type="button" onClick={() => onOpenCellar()}>Voir tout</button>
@@ -210,6 +212,9 @@ export function DashboardPage({ onOpenStatistics, onOpenAdvisor, onOpenCellar, o
         </div>
       </section>
 
+      </div>
+
+      <div className="vinora-home__col">
       {nextWines.length > 0 ? (
         <section className="vinora-home__section" aria-labelledby="priority-title">
           <div className="vinora-home__section-head">
@@ -286,6 +291,8 @@ export function DashboardPage({ onOpenStatistics, onOpenAdvisor, onOpenCellar, o
           </div>
         ) : <p className="aura-muted">Vos dégustations s’afficheront ici.</p>}
       </section>
+
+      </div>
 
       <PwaInstallCard
         appName="VINORA"

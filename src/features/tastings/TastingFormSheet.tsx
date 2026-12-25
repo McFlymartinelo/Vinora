@@ -142,7 +142,7 @@ export function TastingFormSheet({
       onClose={onClose}
       title="Déguster une bouteille"
       description={`La dégustation de ${wineName} retirera la quantité choisie du stock.`}
-      className="vinora-form-sheet"
+      className="vinora-form-sheet vinora-tasting-sheet"
       footer={(
         <>
           <Button variant="ghost" onClick={onClose} disabled={saving}>Annuler</Button>
@@ -185,6 +185,7 @@ export function TastingFormSheet({
           </div>
         </section>
 
+        <div className="vinora-tasting-form__notes">
         <section className="vinora-tasting-notes" aria-label="Notes de dégustation">
           <p className="aura-label">Notes de dégustation</p>
           <div className="vinora-tasting-notes__tabs" role="group" aria-label="Catégorie de notes">
@@ -204,6 +205,9 @@ export function TastingFormSheet({
         <Textarea name="comment" label="Mon impression" rows={3} maxLength={4000} placeholder="En quelques mots…" />
         <Input name="pairing" label="Accompagnement" maxLength={500} placeholder="Ex. Chèvre chaud, poisson grillé" />
 
+        </div>
+
+        <div className="vinora-tasting-form__stock">
         <Select name="stockPositionId" label="Lot et emplacement" defaultValue={availablePositions[0]?.id ?? ""} required>
           {availablePositions.map((position) => (
             <option key={position.id} value={position.id}>
@@ -220,6 +224,7 @@ export function TastingFormSheet({
           </div>
         </div>
         <Input name="tastedAt" label="Date et heure" type="datetime-local" defaultValue={localNow} required />
+        </div>
         {error ? <p className="aura-error-text" role="alert">{error}</p> : null}
       </form>
     </Sheet>

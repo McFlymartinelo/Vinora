@@ -3,6 +3,7 @@ import { useNotify } from "../../aura/notify/react"
 import { Button, Card, EmptyState, Skeleton } from "../../aura/react"
 import { Sheet } from "../../shared/Sheet"
 import { BACK_LEVEL, useBackLayer } from "../../shared/useBackLayer"
+import { useTabletLayout } from "../../shared/useTabletLayout"
 import { announceInventoryChanged } from "../../shared/app-events"
 import { WINE_REGIONS } from "../../../lib/wine-regions"
 import { BottleDetailPage } from "./BottleDetailPage"
@@ -111,6 +112,7 @@ export function InventoryPage({
   const requestNumber = useRef(0)
   const listScroll = useRef(0)
   const { notify } = useNotify()
+  const tablet = useTabletLayout()
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSearch(searchInput.trim()), 220)
@@ -199,20 +201,37 @@ export function InventoryPage({
   }, [initialSelectedId])
 
   function handleBottleSaved(id: number) {
+    const isNew = editing == null
     setFormOpen(false)
     setEditing(null)
     setReloadRevision((value) => value + 1)
-    if (selectedId != null) setDetailRevision((value) => value + 1)
-    else setSelectedId(id)
+    if (!isNew) {
+      setDetailRevision((value) => value + 1)
+      return
+    }
+    // À côté de la liste, un filtre actif masquerait la référence qu’on vient d’ajouter.
+    if (tablet) clearFilters()
+    openDetail(id)
+  }
+
+  function clearFilters() {
+    setSearchInput("")
+    setSearch("")
+    setFamily("")
+    setDrinkStatus("")
+    setBadge("")
   }
 
   function openDetail(id: number) {
     listScroll.current = document.querySelector(".aura-screen")?.scrollTop ?? 0
+    // La demande venue de l’Accueil (« Ouvrir cette bouteille ») ne vaut que pour sa bouteille.
+    if (id !== initialSelectedId) onInitialSelectionHandled?.()
     setSelectedId(id)
   }
 
   // La fiche s’ouvre en haut ; au retour, la liste reprend là où on l’avait laissée.
-  const detailOpen = selectedId != null
+  // Sur tablette, la liste et la fiche défilent chacune de leur côté.
+  const detailOpen = selectedId != null && !tablet
   useLayoutEffect(() => {
     document.querySelector(".aura-screen")?.scrollTo({ top: detailOpen ? 0 : listScroll.current })
   }, [detailOpen])
@@ -230,7 +249,7 @@ export function InventoryPage({
   }
 
   useBackLayer(collection === "spirits" || showLocationManager || showCellarConfig || showCellar3D, BACK_LEVEL.view, closeSubView)
-  useBackLayer(collection === "wines" && selectedId != null, BACK_LEVEL.detail, closeDetail)
+  useBackLayer(collection === "wines" && detailOpen, BACK_LEVEL.detail, closeDetail)
 
   async function deleteBottle() {
     if (!deletingBottle || deleting) return
@@ -245,6 +264,7 @@ export function InventoryPage({
       if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "Impossible de supprimer cette référence.")
       announceInventoryChanged()
       notify({ message: "Référence retirée de la cave. Son historique est conservé.", tone: "success" })
+      if (deletingBottle.id === selectedId) closeDetail()
       setDeletingBottle(null)
       setReloadRevision((value) => value + 1)
     } catch (caught) {
@@ -262,32 +282,39 @@ export function InventoryPage({
     )
   }
 
-  if (selectedId != null) {
+  function renderDetail(id: number) {
     return (
-      <>
-        <BottleDetailPage
-          id={selectedId}
-          revision={detailRevision}
-          locations={locations}
-          initialTasting={initialTasting && selectedId === initialSelectedId}
-          onBack={closeDetail}
-          onEdit={(bottle) => { setEditing(bottle); setFormOpen(true) }}
-          onChanged={() => {
-            setDetailRevision((value) => value + 1)
-            setReloadRevision((value) => value + 1)
-          }}
-          onArchived={() => { setSelectedId(null); onInitialSelectionHandled?.(); setReloadRevision((value) => value + 1) }}
-        />
-        <BottleFormSheet
-          open={formOpen}
-          onClose={() => setFormOpen(false)}
-          locations={locations}
-          initial={editing}
-          onSaved={handleBottleSaved}
-        />
-      </>
+      <BottleDetailPage
+        key={id}
+        id={id}
+        revision={detailRevision}
+        locations={locations}
+        embedded={tablet}
+        initialTasting={initialTasting && id === initialSelectedId}
+        onBack={closeDetail}
+        onEdit={(bottle) => { setEditing(bottle); setFormOpen(true) }}
+        onChanged={() => {
+          // Le stock a pu changer l’ordre de la liste : on reste sur cette bouteille.
+          setSelectedId(id)
+          setDetailRevision((value) => value + 1)
+          setReloadRevision((value) => value + 1)
+        }}
+        onArchived={() => { closeDetail(); setReloadRevision((value) => value + 1) }}
+      />
     )
   }
+
+  const formSheet = (
+    <BottleFormSheet
+      open={formOpen}
+      onClose={() => setFormOpen(false)}
+      locations={locations}
+      initial={editing}
+      onSaved={handleBottleSaved}
+    />
+  )
+
+  if (selectedId != null && !tablet) return <>{renderDetail(selectedId)}{formSheet}</>
 
   if (showLocationManager) {
     return <LocationManagerPage onBack={() => setShowLocationManager(false)} onChanged={() => { void loadLocations() }} />
@@ -314,6 +341,14 @@ export function InventoryPage({
   const scale = yearScale(bottles, currentYear)
   const shownBottles = bottles.reduce((total, bottle) => total + bottle.quantityAvailable, 0)
 
+  // La fiche affichée à côté de la liste : la bouteille choisie, sinon la première
+  // (la plus urgente par défaut), y compris quand un filtre écarte la sélection.
+  const keepsSelection = selectedId != null && (!filtersActive || bottles.some((bottle) => bottle.id === selectedId))
+  const paneId = !tablet ? null : keepsSelection ? selectedId : bottles[0]?.id ?? null
+  // Trop étroite pour deux colonnes de cartes : la grille redevient une liste.
+  const activeView = tablet && view === "grid" ? "list" : view
+  const views = tablet ? (["list", "group"] as const) : (["list", "grid", "group"] as const)
+
   function renderCard(bottle: BottleRow) {
     return (
       <BottleCard
@@ -321,146 +356,158 @@ export function InventoryPage({
         bottle={bottle}
         currentYear={currentYear}
         scale={scale}
+        selected={bottle.id === paneId}
         onOpen={() => openDetail(bottle.id)}
         onActions={() => setActionBottle(bottle)}
       />
     )
   }
 
-  return (
-    <div className="aura-content vinora-inventory">
-      <CollectionSwitch
-        value="wines"
-        onChange={(next) => { if (next === "spirits") setCollection("spirits") }}
-      />
-      <div className="vinora-inventory__heading">
-        <div>
-          <p className="aura-eyebrow">VOTRE COLLECTION</p>
-          <h1 className="aura-h1">Ma cave</h1>
-        </div>
-        <Button onClick={() => { setEditing(null); setFormOpen(true) }}>+ Ajouter un vin</Button>
+  const collectionSwitch = (
+    <CollectionSwitch
+      value="wines"
+      onChange={(next) => { if (next === "spirits") setCollection("spirits") }}
+    />
+  )
+
+  const heading = (
+    <div className="vinora-inventory__heading">
+      <div>
+        <p className="aura-eyebrow">VOTRE COLLECTION</p>
+        <h1 className="aura-h1">Ma cave</h1>
       </div>
+      <Button onClick={() => { setEditing(null); setFormOpen(true) }}>+ Ajouter un vin</Button>
+    </div>
+  )
 
-      {summary ? (
-        <section className="vinora-cave-stats" aria-label="Résumé de la cave">
-          <Card variant="hero" className="vinora-cave-stats__hero">
-            <p className="aura-hero__eyebrow">EN CAVE</p>
-            <p className="aura-hero__value">{summary.bottles}<small>bouteille{summary.bottles === 1 ? "" : "s"} · {summary.references} référence{summary.references === 1 ? "" : "s"}</small></p>
-            {summary.bottles > 0 ? (
-              <div className="vinora-cave-stats__split" aria-hidden="true">
-                {FAMILY_ORDER.map((key) => {
-                  const entry = summary.byFamily[key]
-                  return entry && entry.bottles > 0
-                    ? <i key={key} data-color={key} style={{ width: `${(entry.bottles / summary.bottles) * 100}%` }} />
-                    : null
-                })}
-              </div>
-            ) : null}
-          </Card>
-          {(["mature", "soon", "overdue"] as const).map((key) => (
-            <button
-              type="button"
-              key={key}
-              className="vinora-cave-stats__item"
-              data-status={key}
-              aria-pressed={drinkStatus === key}
-              onClick={() => toggleStatus(key)}
-            >
-              <span className="aura-stat__label"><i aria-hidden="true" />{STATUS_SHORT[key]}</span>
-              <span className="aura-stat__value aura-num">{summary.byStatus[key].bottles}<small>bt.</small></span>
-            </button>
-          ))}
-        </section>
-      ) : null}
-
-      <div className="vinora-cave-tiles">
-        <button type="button" onClick={() => setShowCellar3D(true)}><CubeGlyph />Voir en 3D</button>
-        <button type="button" onClick={() => setShowCellarConfig(true)}><ShelfGlyph />Mes étagères</button>
-      </div>
-
-      <div className="vinora-cave-tools">
-        <div className="vinora-cave-search">
-          <label>
-            <SearchGlyph />
-            <span className="aura-sr-only">Rechercher dans ma cave</span>
-            <input type="search" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="Nom, domaine, appellation…" />
-          </label>
-          <button type="button" aria-label="Trier et changer l’affichage" onClick={() => setOptionsOpen(true)}><OptionsGlyph /></button>
-        </div>
-        <div className="vinora-cave-chips" role="group" aria-label="Type de vin">
-          <button type="button" aria-pressed={family === ""} onClick={() => setFamily("")}>Tous{summary ? <em>{summary.references}</em> : null}</button>
-          {FAMILY_ORDER.map((key) => {
-            const entry = summary?.byFamily[key]
-            if (!entry) return null
-            return (
-              <button type="button" key={key} data-color={key} aria-pressed={family === key} onClick={() => setFamily(family === key ? "" : key)}>
-                <i aria-hidden="true" />{FAMILY_LABELS[key].one}<em>{entry.references}</em>
-              </button>
-            )
-          })}
-        </div>
-        {badge ? (
-          <div className="vinora-cave-chips" role="group" aria-label="Région">
-            <button type="button" aria-pressed="true" onClick={() => setBadge("")}>
-              Région : {WINE_REGIONS.find((region) => region.id === badge)?.label ?? badge} ✕
-            </button>
+  const stats = summary ? (
+    <section className="vinora-cave-stats" aria-label="Résumé de la cave">
+      <Card variant="hero" className="vinora-cave-stats__hero">
+        <p className="aura-hero__eyebrow">EN CAVE</p>
+        <p className="aura-hero__value">{summary.bottles}<small>bouteille{summary.bottles === 1 ? "" : "s"} · {summary.references} référence{summary.references === 1 ? "" : "s"}</small></p>
+        {summary.bottles > 0 ? (
+          <div className="vinora-cave-stats__split" aria-hidden="true">
+            {FAMILY_ORDER.map((key) => {
+              const entry = summary.byFamily[key]
+              return entry && entry.bottles > 0
+                ? <i key={key} data-color={key} style={{ width: `${(entry.bottles / summary.bottles) * 100}%` }} />
+                : null
+            })}
           </div>
         ) : null}
+      </Card>
+      {(["mature", "soon", "overdue"] as const).map((key) => (
+        <button
+          type="button"
+          key={key}
+          className="vinora-cave-stats__item"
+          data-status={key}
+          aria-pressed={drinkStatus === key}
+          onClick={() => toggleStatus(key)}
+        >
+          <span className="aura-stat__label"><i aria-hidden="true" />{STATUS_SHORT[key]}</span>
+          <span className="aura-stat__value aura-num">{summary.byStatus[key].bottles}<small>bt.</small></span>
+        </button>
+      ))}
+    </section>
+  ) : null
+
+  const tiles = (
+    <div className="vinora-cave-tiles">
+      <button type="button" onClick={() => setShowCellar3D(true)}><CubeGlyph />Voir en 3D</button>
+      <button type="button" onClick={() => setShowCellarConfig(true)}><ShelfGlyph />Mes étagères</button>
+    </div>
+  )
+
+  const tools = (
+    <div className="vinora-cave-tools">
+      <div className="vinora-cave-search">
+        <label>
+          <SearchGlyph />
+          <span className="aura-sr-only">Rechercher dans ma cave</span>
+          <input type="search" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="Nom, domaine, appellation…" />
+        </label>
+        <button type="button" aria-label="Trier et changer l’affichage" onClick={() => setOptionsOpen(true)}><OptionsGlyph /></button>
       </div>
-
-      <div className="vinora-inventory__sub-actions">
-        <p className="aura-small" aria-live="polite">
-          {loading ? "Mise à jour…" : `${bottles.length} référence${bottles.length === 1 ? "" : "s"} · ${shownBottles} bouteille${shownBottles === 1 ? "" : "s"}`}{!loading && !filtersActive ? ` · ${SORT_LABELS[sort].toLowerCase()}` : ""}
-        </p>
-        {filtersActive ? (
-          <Button variant="ghost" size="sm" onClick={() => { setSearchInput(""); setSearch(""); setFamily(""); setDrinkStatus(""); setBadge("") }}>Effacer les filtres</Button>
-        ) : null}
+      <div className="vinora-cave-chips" role="group" aria-label="Type de vin">
+        <button type="button" aria-pressed={family === ""} onClick={() => setFamily("")}>Tous{summary ? <em>{summary.references}</em> : null}</button>
+        {FAMILY_ORDER.map((key) => {
+          const entry = summary?.byFamily[key]
+          if (!entry) return null
+          return (
+            <button type="button" key={key} data-color={key} aria-pressed={family === key} onClick={() => setFamily(family === key ? "" : key)}>
+              <i aria-hidden="true" />{FAMILY_LABELS[key].one}<em>{entry.references}</em>
+            </button>
+          )
+        })}
       </div>
-
-      {error ? (
-        <div className="vinora-inventory__error" role="alert">
-          <p>{error}</p>
-          <Button variant="outline" size="sm" onClick={() => setReloadRevision((value) => value + 1)}>Réessayer</Button>
-        </div>
-      ) : loading ? (
-        <div className="aura-stack" aria-live="polite" aria-busy="true">
-          <Skeleton lines={3} height={56} />
-          <Skeleton lines={3} height={56} />
-          <span className="aura-sr-only">Chargement des bouteilles</span>
-        </div>
-      ) : bottles.length === 0 ? (
-        <EmptyState
-          title={filtersActive ? "Aucun vin ne correspond" : "Votre cave est encore vide"}
-          description={filtersActive ? "Modifiez la recherche ou les filtres." : "Ajoutez une référence manuellement depuis ce bouton ou depuis le scanner."}
-          action={<Button onClick={() => { setEditing(null); setFormOpen(true) }}>Ajouter un vin</Button>}
-        />
-      ) : view === "group" ? (
-        <div className="vinora-cave-groups">
-          {FAMILY_ORDER.map((key) => {
-            const group = bottles.filter((bottle) => wineFamily(bottle.color, bottle.wineType) === key)
-            if (group.length === 0) return null
-            return (
-              <section key={key} data-color={key}>
-                <h2 className="vinora-cave-groups__title"><i aria-hidden="true" />{FAMILY_LABELS[key].many}<small>{group.length} réf. · {group.reduce((total, bottle) => total + bottle.quantityAvailable, 0)} bt.</small></h2>
-                <div className="vinora-cave-list">{group.map(renderCard)}</div>
-              </section>
-            )
-          })}
-        </div>
-      ) : (
-        <div className={view === "grid" ? "vinora-cave-list vinora-cave-list--grid" : "vinora-cave-list"}>
-          {bottles.map(renderCard)}
-        </div>
-      )}
-
-      {!loading && hasMore ? (
-        <div className="vinora-inventory__more">
-          <Button variant="outline" loading={loadingMore} onClick={() => nextCursor && void loadPage(nextCursor, true)}>
-            Charger la suite
-          </Button>
+      {badge ? (
+        <div className="vinora-cave-chips" role="group" aria-label="Région">
+          <button type="button" aria-pressed="true" onClick={() => setBadge("")}>
+            Région : {WINE_REGIONS.find((region) => region.id === badge)?.label ?? badge} ✕
+          </button>
         </div>
       ) : null}
+    </div>
+  )
 
+  const subActions = (
+    <div className="vinora-inventory__sub-actions">
+      <p className="aura-small" aria-live="polite">
+        {loading ? "Mise à jour…" : `${bottles.length} référence${bottles.length === 1 ? "" : "s"} · ${shownBottles} bouteille${shownBottles === 1 ? "" : "s"}`}{!loading && !filtersActive ? ` · ${SORT_LABELS[sort].toLowerCase()}` : ""}
+      </p>
+      {filtersActive ? (
+        <Button variant="ghost" size="sm" onClick={clearFilters}>Effacer les filtres</Button>
+      ) : null}
+    </div>
+  )
+
+  const results = error ? (
+    <div className="vinora-inventory__error" role="alert">
+      <p>{error}</p>
+      <Button variant="outline" size="sm" onClick={() => setReloadRevision((value) => value + 1)}>Réessayer</Button>
+    </div>
+  ) : loading && !(tablet && bottles.length > 0) ? (
+    <div className="aura-stack" aria-live="polite" aria-busy="true">
+      <Skeleton lines={3} height={56} />
+      <Skeleton lines={3} height={56} />
+      <span className="aura-sr-only">Chargement des bouteilles</span>
+    </div>
+  ) : bottles.length === 0 ? (
+    <EmptyState
+      title={filtersActive ? "Aucun vin ne correspond" : "Votre cave est encore vide"}
+      description={filtersActive ? "Modifiez la recherche ou les filtres." : "Ajoutez une référence manuellement depuis ce bouton ou depuis le scanner."}
+      action={<Button onClick={() => { setEditing(null); setFormOpen(true) }}>Ajouter un vin</Button>}
+    />
+  ) : activeView === "group" ? (
+    <div className="vinora-cave-groups">
+      {FAMILY_ORDER.map((key) => {
+        const group = bottles.filter((bottle) => wineFamily(bottle.color, bottle.wineType) === key)
+        if (group.length === 0) return null
+        return (
+          <section key={key} data-color={key}>
+            <h2 className="vinora-cave-groups__title"><i aria-hidden="true" />{FAMILY_LABELS[key].many}<small>{group.length} réf. · {group.reduce((total, bottle) => total + bottle.quantityAvailable, 0)} bt.</small></h2>
+            <div className="vinora-cave-list">{group.map(renderCard)}</div>
+          </section>
+        )
+      })}
+    </div>
+  ) : (
+    <div className={activeView === "grid" ? "vinora-cave-list vinora-cave-list--grid" : "vinora-cave-list"}>
+      {bottles.map(renderCard)}
+    </div>
+  )
+
+  const more = !loading && hasMore ? (
+    <div className="vinora-inventory__more">
+      <Button variant="outline" loading={loadingMore} onClick={() => nextCursor && void loadPage(nextCursor, true)}>
+        Charger la suite
+      </Button>
+    </div>
+  ) : null
+
+  const sheets = (
+    <>
       <Sheet open={optionsOpen} onClose={() => setOptionsOpen(false)} title="Trier et afficher">
         <div className="vinora-cave-options">
           <fieldset>
@@ -472,8 +519,8 @@ export function InventoryPage({
           <div>
             <p className="aura-label">Affichage</p>
             <div className="vinora-cave-view" role="group" aria-label="Affichage">
-              {(["list", "grid", "group"] as const).map((key) => (
-                <button type="button" key={key} aria-pressed={view === key} onClick={() => changeView(key)}>{VIEW_LABELS[key]}</button>
+              {views.map((key) => (
+                <button type="button" key={key} aria-pressed={activeView === key} onClick={() => changeView(key)}>{VIEW_LABELS[key]}</button>
               ))}
             </div>
           </div>
@@ -484,19 +531,13 @@ export function InventoryPage({
           <Button block onClick={() => setOptionsOpen(false)}>Voir la cave</Button>
         </div>
       </Sheet>
-      <BottleFormSheet
-        open={formOpen}
-        onClose={() => setFormOpen(false)}
-        locations={locations}
-        initial={editing}
-        onSaved={handleBottleSaved}
-      />
+      {formSheet}
       {exitBottle ? (
         <BottleExitSheet
           open
           bottle={exitBottle}
           onClose={() => setExitBottle(null)}
-          onSaved={() => setReloadRevision((value) => value + 1)}
+          onSaved={() => { setDetailRevision((value) => value + 1); setReloadRevision((value) => value + 1) }}
         />
       ) : null}
       <Sheet
@@ -533,6 +574,45 @@ export function InventoryPage({
       >
         {deleteError ? <p className="aura-error-text" role="alert">{deleteError}</p> : null}
       </Sheet>
+    </>
+  )
+
+  if (tablet) {
+    return (
+      <div className="vinora-inventory vinora-cave-split">
+        <header className="vinora-cave-split__top">
+          {collectionSwitch}
+          {heading}
+          {stats}
+        </header>
+        <section className="vinora-cave-split__list" aria-label="Bouteilles">
+          {tools}
+          {subActions}
+          <div className="vinora-cave-split__items">
+            {results}
+            {more}
+          </div>
+          {tiles}
+        </section>
+        <section className="vinora-cave-split__card" aria-label="Fiche de la bouteille" key={paneId ?? "empty"}>
+          {paneId != null ? renderDetail(paneId) : null}
+        </section>
+        {sheets}
+      </div>
+    )
+  }
+
+  return (
+    <div className="aura-content vinora-inventory">
+      {collectionSwitch}
+      {heading}
+      {stats}
+      {tiles}
+      {tools}
+      {subActions}
+      {results}
+      {more}
+      {sheets}
     </div>
   )
 }
@@ -559,10 +639,11 @@ function readStoredView(): InventoryView {
   return "list"
 }
 
-function BottleCard({ bottle, currentYear, scale, onOpen, onActions }: {
+function BottleCard({ bottle, currentYear, scale, selected, onOpen, onActions }: {
   bottle: BottleRow
   currentYear: number
   scale: YearScale
+  selected: boolean
   onOpen: () => void
   onActions: () => void
 }) {
@@ -570,8 +651,8 @@ function BottleCard({ bottle, currentYear, scale, onOpen, onActions }: {
   const family = wineFamily(bottle.color, bottle.wineType)
   const meta = [bottle.domaine, bottle.vintageYear ?? "Sans millésime"].filter(Boolean).join(" · ")
   return (
-    <article className="vinora-cave-card" data-color={family} data-status={bottle.drinkStatus}>
-      <button type="button" className="vinora-cave-card__main" onClick={onOpen} aria-label={`Ouvrir la fiche de ${bottle.name}, ${bottle.quantityAvailable} en stock, ${DRINK_STATUS_LABELS[bottle.drinkStatus].toLowerCase()}`}>
+    <article className="vinora-cave-card" data-color={family} data-status={bottle.drinkStatus} data-selected={selected || undefined}>
+      <button type="button" aria-current={selected || undefined} className="vinora-cave-card__main" onClick={onOpen} aria-label={`Ouvrir la fiche de ${bottle.name}, ${bottle.quantityAvailable} en stock, ${DRINK_STATUS_LABELS[bottle.drinkStatus].toLowerCase()}`}>
         <span className="vinora-cave-card__glyph" aria-hidden="true">
           <svg viewBox="0 0 30 64">
             <path d="M12 2h6v6c0 3 1.5 4.5 3 7 2 3 3 5 3 9v36a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V24c0-4 1-6 3-9 1.5-2.5 3-4 3-7z" />

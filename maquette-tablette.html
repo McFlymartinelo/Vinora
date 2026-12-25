@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F6F2EA">
+<title>VINORA — Maquette : tablette 11" (OnePlus Pad Lite)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Tokens repris de src/vinora.css */
+:root{
+  --bg:#f6f2ea;--surface:#fcfaf6;--surface-2:#ede6d9;--ink:#26201f;--muted:#6a6059;--line:#dcd3c3;
+  --accent:#6e2337;--accent-strong:#561a2b;--on-accent:#fbf7f0;--ok:#55662a;--warn:#8f5a10;--bad:#b3261e;--young:#666b77;
+  --soft:color-mix(in srgb,var(--accent) 8%,var(--surface));
+  --red:#6e2337;--white:#d8c48c;--sparkling:#a98f4e;--rose:#d98a86;
+  --desk:#ddd5c7;
+  --display:"Bricolage Grotesque","Avenir Next","Segoe UI",system-ui,sans-serif;
+  --text:"Inter Tight",Inter,system-ui,"Segoe UI",Roboto,sans-serif;
+}
+[data-theme=dark]{
+  --bg:#171314;--surface:#211c1d;--surface-2:#2b2526;--ink:#f3ede3;--muted:#b5aba0;--line:#3b3334;
+  --accent:#d2788e;--accent-strong:#e08fa3;--on-accent:#2a0f17;--ok:#a9bc6a;--warn:#e2a94a;--bad:#f08a80;--young:#a9aebb;
+  --soft:color-mix(in srgb,var(--accent) 16%,var(--surface));--red:#a8465f;--desk:#0c0a0a;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--desk);color:var(--ink);font:15px/1.45 var(--text)}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,p,ul,dl,dd{margin:0;padding:0}ul{list-style:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+[data-c=red]{--c:var(--red)}[data-c=white]{--c:var(--white)}[data-c=sparkling]{--c:var(--sparkling)}[data-c=rose]{--c:var(--rose)}
+[data-s=too_young]{--s:var(--young)}[data-s=mature]{--s:var(--ok)}[data-s=soon]{--s:var(--warn)}[data-s=overdue]{--s:var(--bad)}
+
+/* ---------- Présentation (hors application) ---------- */
+.stage{display:grid;grid-template-columns:300px minmax(0,1fr);height:100dvh}
+.side{display:flex;flex-direction:column;gap:22px;padding:28px 8px 24px 28px;overflow:auto}
+.side h1{font:700 25px/1.12 var(--display);letter-spacing:-.03em;text-wrap:balance}
+.side>p,.side footer{color:var(--muted);font-size:14px}
+.side h2{margin-bottom:8px;font:600 16px/1.3 var(--display)}
+.side li{padding:9px 0;border-top:1px solid color-mix(in srgb,var(--ink) 14%,transparent);font-size:14px}
+.ctl{display:grid;gap:8px}
+.seg{display:flex;padding:3px;border-radius:12px;background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.seg button{flex:1;min-height:38px;padding:0 6px;border:0;border-radius:9px;background:none;font-size:13.5px;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--accent-strong)}
+.side a{color:var(--accent-strong);font-weight:600}
+.table{position:relative;overflow:auto;display:grid;place-items:center;padding:20px}
+.fit{flex:none}
+.tablet{width:max-content;padding:20px;border-radius:44px;background:#1b1819;transform-origin:0 0;box-shadow:0 40px 80px -40px rgb(40 20 15/.55)}
+.dev{width:800px;height:1280px;border-radius:24px}
+.tablet.land .dev{width:1280px;height:800px}
+.plein .stage{display:block}.plein .side{display:none}
+.plein .table{display:block;padding:0;height:100dvh;overflow:hidden}
+.plein .fit{width:auto!important;height:auto!important}
+.plein .tablet{width:auto;padding:0;border-radius:0;box-shadow:none;transform:none!important;background:none}
+.plein .dev,.plein .tablet.land .dev{width:100vw;height:100dvh;border-radius:0}
+.plein .status{display:none}
+@media(max-width:900px){body:not(.plein) .stage{display:block;height:auto}.side{padding:24px 20px 0}}
+
+/* ---------- Coque tablette ---------- */
+.dev{container:dev/size;position:relative;overflow:hidden;background:var(--bg)}
+.app{display:grid;grid-template:"st" auto "bar" auto "main" minmax(0,1fr) "nav" auto/minmax(0,1fr);height:100%}
+.status{grid-area:st;display:flex;justify-content:space-between;height:28px;padding:6px 24px 0;font-size:12.5px;font-weight:600}
+.bar{grid-area:bar;display:flex;align-items:center;gap:12px;height:64px;padding:0 24px}
+.brand{height:30px;color:var(--accent)}
+.bar b{display:block;font:700 18px/1.1 var(--display)}
+.bar small{color:var(--muted);font-size:13px}
+.me{width:46px;height:46px;margin-left:auto;border:1px solid var(--line);border-radius:50%;background:var(--surface-2);color:var(--accent);font-weight:700}
+main{grid-area:main;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.nav{grid-area:nav;display:flex;justify-content:center;padding:8px 24px 16px}
+.nav .brand,.nav .me{display:none}
+.tabs{display:flex;gap:4px;width:min(100%,480px);padding:6px;border:1px solid var(--line);border-radius:99px;background:var(--surface);box-shadow:0 18px 40px -24px rgb(38 32 31/.35)}
+.tab{display:flex;flex:1;align-items:center;justify-content:center;gap:9px;min-height:52px;border:0;border-radius:99px;background:none;color:var(--muted);font-size:14.5px;font-weight:600}
+.tab svg{width:24px;height:24px}
+.tab[aria-current=page]{background:var(--soft);color:var(--accent-strong)}
+.tab.cta{flex:1.1;background:var(--accent);color:var(--on-accent)}
+
+/* ---------- Éléments partagés ---------- */
+h2{font:650 20px/1.2 var(--display);letter-spacing:-.02em}
+.eyebrow{color:var(--accent-strong);font-size:12px;font-weight:600;letter-spacing:.1em}
+.h1{font:700 32px/1.1 var(--display);letter-spacing:-.03em}
+.sub{color:var(--muted);font-size:13.5px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border:1px solid var(--line);border-radius:99px;background:var(--surface);font-weight:600;white-space:nowrap}
+.btn.pri{border-color:transparent;background:var(--accent);color:var(--on-accent)}
+.link{min-height:44px;padding:0 4px;border:0;background:none;color:var(--accent-strong);font-size:14px;font-weight:600}
+.head{display:flex;align-items:center;justify-content:space-between;min-height:32px;margin-bottom:8px}
+.head .link{margin-block:-8px}
+.hero{border-radius:28px;color:#fbf7f0;background:radial-gradient(90% 110% at 100% 0,var(--tint,#8a3049),transparent 65%),linear-gradient(150deg,#3a1722,#1d0d13)}
+.hero[data-c=white],.hero[data-c=sparkling]{--tint:color-mix(in srgb,#d8c48c 38%,#8a3049)}
+.hero[data-c=rose]{--tint:color-mix(in srgb,#d98a86 38%,#8a3049)}
+.hero[data-c=red]{--c:#a8465f}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:99px;background:rgb(255 255 255/.14);font-size:12.5px;font-weight:700}
+.pill i{width:8px;height:8px;border-radius:50%;background:#b8bcc8}
+.pill[data-s=mature] i{background:oklch(78% .12 140)}.pill[data-s=soon] i{background:oklch(82% .13 85)}.pill[data-s=overdue] i{background:oklch(70% .17 25)}
+.track{position:relative;height:8px;border-radius:8px;background:rgb(255 255 255/.16)}
+.track i{position:absolute;inset-block:0;border-radius:8px;background:oklch(82% .13 85)}
+.track b{position:absolute;top:-5px;width:3px;height:18px;border-radius:2px;background:#fff}
+.years{display:flex;justify-content:space-between;margin-top:9px;font-size:13px}
+.lite .track,.track.lite{height:6px;background:var(--surface-2)}.track.lite i{background:var(--s)}.track.lite b{top:-4px;height:14px;width:2px;background:var(--ink)}
+.box{border:1px solid var(--line);border-radius:22px;background:var(--surface)}
+.split{display:flex;height:10px;border-radius:9px;overflow:hidden}.split i{background:var(--c)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13.5px;color:var(--muted)}
+.legend i,.dot{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:50%;background:var(--c)}
+.legend b{color:var(--ink)}
+.big{font:700 38px/1 var(--display);letter-spacing:-.04em}
+.big small{margin-left:7px;color:var(--muted);font:450 14px var(--text);letter-spacing:0}
+.glyph path{fill:var(--c)}.glyph rect{fill:#fffdf8;opacity:.86}
+.glyph{display:block}
+
+/* ---------- Accueil ---------- */
+.home{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:22px 16px;padding:10px 24px 28px}
+.home>.wide{grid-column:1/-1}
+.tonight{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px 28px;padding:26px 28px}
+.tonight .name{margin:12px 0 6px;font:700 38px/1.02 var(--display);letter-spacing:-.035em;text-wrap:balance}
+.tonight .meta{opacity:.85}
+.tonight .glyph{width:92px;height:196px;margin-right:14px;grid-row:1/3;grid-column:2;align-self:center}
+.tonight .advice{margin-bottom:14px}
+.tonight .acts{grid-column:1/-1;display:flex;align-items:center;gap:8px 20px}
+.tonight .btn{flex:1;max-width:330px;min-height:54px;border:0;background:#fff;color:#561a2b;font-size:16px}
+.tonight .link{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.sum{display:grid;align-content:space-between;gap:14px;padding:18px 20px}
+.sum>div:first-child{display:flex;align-items:end;justify-content:space-between}
+.sum .val{text-align:right;font-size:13px;color:var(--muted)}.sum .val b{display:block;color:var(--ink);font:680 20px var(--display)}
+.alerts{display:grid;gap:10px}
+.alerts button{display:flex;align-items:center;gap:14px;min-height:66px;padding:0 18px;border:1px solid var(--line);border-radius:18px;background:var(--surface);text-align:left;font-weight:600}
+.alerts b{min-width:26px;color:var(--s);font:700 32px/1 var(--display)}
+.prio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.prio button{position:relative;display:grid;align-content:start;gap:3px;padding:20px 16px 14px;overflow:hidden;border:1px solid var(--line);border-radius:18px;background:var(--surface);text-align:left}
+.prio button::before{content:"";position:absolute;inset:0 0 auto;height:5px;background:var(--c)}
+.prio em{color:var(--s);font-size:13px;font-weight:700;font-style:normal}
+.prio strong{font:650 17px/1.2 var(--display)}
+.prio .track{margin-top:14px}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tools button{display:grid;align-content:center;min-height:68px;padding:8px 16px;border:0;border-radius:16px;background:var(--surface-2);text-align:left}
+.tools span{color:var(--muted);font-size:13px}
+.rows li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;border-top:1px solid var(--line)}
+.rows li:first-child{border:0}.rows small{display:block;color:var(--muted);font-size:13px}
+
+/* ---------- Ma cave : liste + fiche ---------- */
+.cave{display:grid;grid-template:"top top" auto "list card" minmax(0,1fr)/320px minmax(0,1fr);height:100%}
+.top{grid-area:top;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px 20px;padding:8px 24px 16px}
+.coll{justify-self:center;width:230px}.coll button{min-height:42px}
+.coll.seg{background:var(--surface-2)}
+.strip{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.7fr) repeat(3,minmax(0,1fr));gap:10px}
+.strip>div{display:grid;gap:10px;padding:14px 18px;border-radius:18px}
+.strip .big small{color:inherit;opacity:.8}
+.strip button{display:grid;align-content:center;padding:8px 14px;border:1px solid var(--line);border-radius:18px;background:var(--surface);text-align:left;font-size:13px;font-weight:600}
+.strip button b{font:700 24px/1.15 var(--display)}
+.strip button .dot{background:var(--s)}
+.strip button[aria-pressed=true]{border-color:var(--s);box-shadow:0 0 0 2px color-mix(in srgb,var(--s) 28%,transparent)}
+.list{grid-area:list;display:flex;flex-direction:column;min-height:0;border-top:1px solid var(--line);border-right:1px solid var(--line)}
+.find{display:grid;gap:8px;padding:12px 0 8px}
+.find label{display:flex;align-items:center;gap:9px;height:48px;margin:0 14px 0 24px;padding:0 14px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--muted)}
+.find label:focus-within{border-color:var(--accent)}
+.find input{width:100%;min-width:0;border:0;outline:0;background:none;color:var(--ink);font-size:16px}
+.find svg{flex:none;width:20px}
+.chips{display:flex;gap:7px;padding:0 14px 2px 24px;overflow-x:auto;scrollbar-width:none}
+.chips button{display:flex;flex:none;align-items:center;min-height:44px;padding:0 13px;border:1px solid var(--line);border-radius:99px;background:var(--surface);font-size:13.5px}
+.chips button[aria-pressed=true]{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
+.count{display:flex;align-items:center;justify-content:space-between;padding:0 14px 0 24px;color:var(--muted);font-size:13px}
+.items{flex:1;min-height:0;overflow:auto;scrollbar-width:none}
+.item{position:relative;display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:2px 14px;width:100%;padding:13px 16px 13px 24px;border:0;border-top:1px solid var(--line);background:none;text-align:left}
+.item:first-child{border-top-color:transparent}
+.item .glyph{grid-row:1/4;width:26px;height:56px;align-self:center}
+.item strong{font:650 16px/1.2 var(--display)}
+.item .q{font:680 19px/1 var(--display)}
+.item .sub{grid-column:2/4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.item em{grid-column:2/4;display:flex;justify-content:space-between;color:var(--s);font-size:13px;font-weight:600;font-style:normal}
+.item em span{color:var(--muted);font-weight:450}
+.item[aria-current=true]{background:var(--soft)}
+.item[aria-current=true]::before{content:"";position:absolute;inset:0 auto 0 0;width:5px;background:var(--accent)}
+.none{padding:36px 24px;text-align:center;color:var(--muted)}
+.card{grid-area:card;display:flex;flex-direction:column;min-height:0;border-top:1px solid var(--line)}
+.scroll{flex:1;min-height:0;overflow:auto;padding:16px 24px 20px 20px;display:grid;align-content:start;gap:16px;scrollbar-width:none}
+.fhero{padding:20px 22px}
+.fhero .t{display:flex;justify-content:space-between;gap:14px;margin-bottom:18px}
+.fhero h2{margin:10px 0 4px;font-size:28px;font-weight:700;line-height:1.05;text-wrap:balance}
+.fhero .meta{font-size:14px;opacity:.86}
+.fhero .tile{display:grid;flex:none;place-items:center;width:82px;height:112px;border-radius:14px;background:linear-gradient(160deg,#efe3c8,#d9c598)}
+.fhero .tile .glyph{width:42px;height:88px}
+.fhero[data-c=red] .tile{--c:#6e2337}
+.fhero .track i:first-child{background:rgb(255 255 255/.32)}.fhero .track i+i{background:oklch(74% .13 140)}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.facts div{padding:12px 14px}.facts div+div{border-left:1px solid var(--line)}
+.facts span{display:block;color:var(--muted);font-size:12.5px}.facts b{font:680 18px/1.25 var(--display)}
+.pane{display:grid;gap:18px}
+.pane h3{margin-bottom:7px;font:650 16px var(--display)}
+.pairs{display:flex;flex-wrap:wrap;gap:7px}.pairs li{padding:7px 13px;border-radius:99px;background:var(--surface-2);font-size:14px}
+.kv{display:grid;grid-template-columns:auto 1fr}
+.kv>*{padding:8px 0;border-top:1px solid var(--line)}.kv>:nth-child(-n+2){border:0}
+.kv dt{color:var(--muted)}.kv dd{text-align:right;font-weight:600}
+.cta{display:flex;gap:10px;padding:10px 24px 12px 20px;border-top:1px solid var(--line)}
+.cta .btn{min-height:54px}.list .cta{padding:10px 14px 12px 24px}.list .cta .btn{flex:1;padding:0 8px;font-size:14px}.cta .pri{flex:1;font-size:16px}
+
+/* ---------- Scanner ---------- */
+.scan{display:grid;grid-template-rows:minmax(0,1.25fr) minmax(0,1fr);height:100%}
+.cam{position:relative;display:grid;place-items:center;margin:0 24px;overflow:hidden;border-radius:28px;background:radial-gradient(70% 60% at 50% 45%,#54443b,#1c1614);color:#fff}
+.cam .glyph{height:88%;--c:#2f1119}
+.cam .aim{position:absolute;inset:16% 24%;border-radius:26px;--l:linear-gradient(#fff 0 0);background:var(--l) 0 0/44px 4px,var(--l) 0 0/4px 44px,var(--l) 100% 0/44px 4px,var(--l) 100% 0/4px 44px,var(--l) 0 100%/44px 4px,var(--l) 0 100%/4px 44px,var(--l) 100% 100%/44px 4px,var(--l) 100% 100%/4px 44px;background-repeat:no-repeat}
+.cam p{position:absolute;bottom:22px;padding:9px 18px;border-radius:99px;background:rgb(0 0 0/.55);font-weight:600}
+.cam h1{position:absolute;top:20px;left:24px;font:700 24px var(--display)}
+.cam .btn{position:absolute;top:16px;right:18px;border:0;background:rgb(0 0 0/.5);color:#fff}
+.found{display:flex;flex-direction:column;gap:14px;min-height:0;padding:18px 24px 8px;overflow:auto}
+.hit{display:flex;align-items:center;gap:16px;padding:14px 18px}
+.hit .glyph{width:28px;height:60px}.hit>div{flex:1;min-width:0}
+.hit strong{font:650 18px/1.2 var(--display)}
+.ways{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.sw{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;padding:0;border:0;background:none;text-align:left}
+.sw i{position:relative;width:52px;height:32px;border-radius:99px;background:var(--line)}
+.sw i::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .18s}
+.sw[aria-checked=true] i{background:var(--accent)}.sw[aria-checked=true] i::after{transform:translateX(20px)}
+.tag{padding:4px 11px;border-radius:99px;background:color-mix(in srgb,var(--ok) 13%,var(--surface));color:var(--ok);font-size:13px;font-weight:600}
+.tag.w{background:var(--surface-2);color:var(--muted)}
+
+/* ---------- Dégustation : une seule feuille, deux colonnes ---------- */
+.scrim{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:24px;background:rgb(20 10 12/.5)}
+.sheet{display:flex;flex-direction:column;width:min(100%,712px);max-height:100%;border-radius:28px;background:var(--surface);overflow:hidden}
+.sheet header{padding:20px 24px 14px}.sheet header h2{font-size:23px}
+.cols{display:grid;grid-template-columns:270px minmax(0,1fr);gap:22px;padding:4px 24px 20px;overflow:auto}
+.cols>div{display:grid;align-content:start;gap:16px}
+.score{display:grid;justify-items:center;gap:10px;padding:22px 14px;border-radius:22px;text-align:center}
+.score strong{font:700 60px/1 var(--display);letter-spacing:-.05em}.score strong small{margin-left:5px;font:450 18px var(--text);letter-spacing:0;opacity:.7}
+.stars{display:flex}.stars button{width:46px;height:46px;border:0;background:none;color:rgb(255 255 255/.28);font-size:34px;line-height:1}
+.stars [aria-pressed=true]{color:oklch(82% .13 85)}
+.lab{display:block;margin-bottom:6px;font-size:14px;font-weight:600}
+.step{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:16px}
+.step button{width:54px;height:52px;border:0;background:none;font-size:24px}.step b{font:680 20px var(--display)}
+.wrap{display:flex;flex-wrap:wrap;gap:8px;min-height:148px;align-content:start}
+.wrap button{min-height:44px;padding:0 15px;border:1px solid var(--line);border-radius:99px;background:none}
+.wrap [aria-pressed=true]{border-color:var(--accent);background:var(--soft);color:var(--accent-strong);font-weight:600}
+.cols textarea,.cols input{display:block;width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:var(--bg);font-size:16px;resize:none}
+.sheet footer{display:flex;justify-content:flex-end;gap:10px;padding:14px 24px 18px;border-top:1px solid var(--line)}
+
+/* ---------- Horizontal : le rail remplace les deux barres ---------- */
+@container dev (orientation:landscape){
+  .app{grid-template:"st st" auto "nav main" minmax(0,1fr)/100px minmax(0,1fr)}
+  .bar{display:none}
+  .nav{flex-direction:column;align-items:center;justify-content:space-between;padding:14px 10px 18px;border-right:1px solid var(--line)}
+  .nav .brand,.nav .me{display:block;margin:0}.nav .brand{height:38px}
+  .tabs{flex-direction:column;gap:8px;width:auto;padding:0;border:0;background:none;box-shadow:none}
+  .tab,.tab.cta{flex:none;flex-direction:column;gap:3px;width:80px;min-height:66px;border-radius:20px;font-size:13px}
+  .home{grid-template-columns:repeat(2,minmax(0,1fr)) repeat(2,minmax(0,1fr));gap:18px 20px;padding:14px 24px 24px;align-content:start}
+  .home>*{grid-column:3/5}
+  .home>.wide{grid-column:3/5}
+  .home>.hi{grid-column:1/-1}
+  .home>.tonight{grid-column:1/3;grid-row:2/4}
+  .home>.pr{grid-row:2/4}
+  .home>.sum{grid-column:1/3;grid-row:4}.home>.alerts{grid-column:1/3;grid-row:5;grid-template-columns:1fr 1fr}
+  .home>.ex{grid-row:4/6}.home>.act{grid-column:1/-1}
+  .tonight .name{font-size:33px}.tonight .glyph{width:72px;height:154px;margin-right:0}
+  .prio{gap:10px}.prio button{padding-inline:13px}
+  .cave{grid-template-columns:372px minmax(0,1fr)}
+  .top{grid-template-columns:auto auto minmax(0,1fr) auto;padding-top:12px}
+  .strip{grid-column:3;grid-row:1;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr))}
+  .strip>div{padding:8px 14px;gap:6px}.strip .split{height:6px}.strip .big{font-size:24px}.strip button{padding:6px 11px;font-size:12.5px}.strip button b{font-size:19px}
+  .top .h1{font-size:26px}.top .eyebrow{display:none}.coll{width:178px}
+  .top .btn{grid-column:4;padding:0 16px}
+  .scroll{padding:16px 24px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);column-gap:24px}
+  .scroll>.pane,.scroll>.chips{grid-column:2}.scroll>.chips{grid-row:1;margin:0;padding:0;align-self:start}
+  .scroll>.fhero{grid-row:1/3}.scroll>.facts{grid-row:3}.scroll>.pane{grid-row:2/9}
+  .scan{grid-template:minmax(0,1fr)/minmax(0,1.35fr) minmax(0,1fr)}
+  .cam{margin:14px 0 18px 24px}.found{padding-top:16px}.cam .aim{inset:14% 27%}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="side">
+    <h1>Vinora sur OnePlus Pad Lite 11"</h1>
+    <p>1920 × 1200 px, soit environ 800 × 1280 px utiles en vertical. Touchez l’écran : la maquette est cliquable.</p>
+    <div class="ctl">
+      <div class="seg" role="group" aria-label="Orientation" data-set="sens"><button data-v="portrait">Vertical</button><button data-v="paysage">Horizontal</button></div>
+      <div class="seg" role="group" aria-label="Thème" data-set="theme"><button data-v="light">Clair</button><button data-v="dark">Sombre</button></div>
+      <div class="seg" role="group" aria-label="Taille" data-set="zoom"><button data-v="fit">Ajusté</button><button data-v="reel">Taille 100 %</button></div>
+    </div>
+    <section><h2>Ce qui change ici</h2><ul id="notes"></ul></section>
+    <footer>Sur la tablette, ouvrez la <a href="#plein">version plein écran</a>. Les bouteilles sont fictives.</footer>
+  </aside>
+  <div class="table"><div class="fit"><div class="tablet"><div class="dev">
+    <div class="app">
+      <div class="status" aria-hidden="true"><span>19:42</span><span>84 %</span></div>
+      <header class="bar"><svg class="brand" viewBox="0 0 30 64" fill="currentColor" aria-hidden="true"><use href="#btl"/></svg><div><b>VINORA</b><small>Bonjour, Alexandre</small></div><button class="me" aria-label="Ouvrir mon profil">AL</button></header>
+      <main id="main"></main>
+      <nav class="nav" aria-label="Navigation principale">
+        <svg class="brand" viewBox="0 0 30 64" fill="currentColor" aria-hidden="true"><use href="#btl"/></svg>
+        <div class="tabs">
+          <button class="tab" data-go="accueil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v11h14V9M9 20v-6h6v6"/></svg>Accueil</button>
+          <button class="tab cta" data-go="scanner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10M9 10v4m3-4v4m3-4v4"/></svg>Scanner</button>
+          <button class="tab" data-go="cave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v3l-1.5 2v3c0 2 3 3.5 3 6v1a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3v-1c0-2.5 3-4 3-6V8L8 6V3ZM8 15c2.5 1 5.5 1 8 0"/></svg>Ma cave</button>
+        </div>
+        <button class="me" aria-label="Ouvrir mon profil">AL</button>
+      </nav>
+    </div>
+    <div id="over"></div>
+  </div></div></div></div>
+</div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><path id="btl" d="M12 2h6v6c0 3 1.5 4.5 3 7 2 3 3 5 3 9v36a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V24c0-4 1-6 3-9 1.5-2.5 3-4 3-7z"/></defs></svg>
+
+<script>
+const YEAR=2026
+// Bouteilles fictives : [nom, domaine, millésime, appellation, couleur, garde de, garde à, stock, prix, étagère, °C, carafage, accords, cépages, région]
+const W=[
+["Les Terrasses","Domaine des Ormes",2017,"Saint-Joseph","red",2020,2026,2,24,"Étagère 2",16,"30 min",["Agneau rôti","Lentilles","Saint-marcellin"],"Syrah","Rhône"],
+["Clos du Moulin","Domaine Valin",2020,"Sancerre","white",2022,2026,3,19,"Étagère 1",10,"Non",["Chèvre chaud","Poisson grillé"],"Sauvignon","Loire"],
+["Vieilles Vignes","Château Bellerive",2016,"Médoc","red",2021,2027,4,22,"Étagère 3",17,"1 h",["Entrecôte","Gibier","Comté"],"Cabernet sauvignon, merlot","Bordeaux"],
+["Brut Réserve","Maison Aubry-Lys",2018,"Champagne","sparkling",2021,2027,3,34,"Étagère 1",9,"Non",["Huîtres","Apéritif"],"Pinot noir, chardonnay","Champagne"],
+["La Côte Blonde","Domaine Perrachon",2021,"Morgon","red",2023,2029,6,16,"Étagère 2",15,"Non",["Charcuterie","Volaille rôtie"],"Gamay","Beaujolais"],
+["Les Grands Champs","Domaine Rivière",2020,"Meursault","white",2024,2031,2,58,"Étagère 1",12,"30 min",["Homard","Volaille à la crème"],"Chardonnay","Bourgogne"],
+["Cuvée Garance","Mas de l’Olivette",2024,"Bandol","rose",2025,2028,4,17,"Étagère 1",11,"Non",["Bouillabaisse","Rougets"],"Mourvèdre, cinsault","Provence"],
+["Clos Saint-Jean","Domaine Morel",2019,"Gevrey-Chambertin","red",2025,2034,3,62,"Étagère 4",16,"45 min",["Bœuf bourguignon","Époisses"],"Pinot noir","Bourgogne"],
+["Réserve du Château","Château Lagrave",2021,"Pauillac","red",2029,2042,6,48,"Étagère 4",17,"2 h",["Côte de bœuf","Agneau de lait"],"Cabernet sauvignon","Bordeaux"],
+["Coteau Noir","Domaine Astier",2022,"Cornas","red",2028,2038,3,45,"Étagère 3",16,"2 h",["Daube","Sanglier"],"Syrah","Rhône"]
+].map((a,id)=>{const[n,d,v,ap,c,from,to,q,p,place,temp,car,pairs,grapes,region]=a
+  const s=YEAR<from?"too_young":to<=YEAR?"overdue":to-YEAR<=1?"soon":"mature"
+  return{id,n,d,v,ap,c,from,to,q,p,place,temp,car,pairs,grapes,region,s}})
+const ST={too_young:"Trop jeune",mature:"À maturité",soon:"À boire bientôt",overdue:"À boire vite"}
+const FAM={red:["Rouge","Rouges"],white:["Blanc","Blancs"],sparkling:["Bulles","Bulles"],rose:["Rosé","Rosés"]}
+const TAGS={Nez:["Fruits rouges","Fruits noirs","Épices","Violette","Sous-bois","Vanille","Cuir"],Bouche:["Souple","Charpentée","Fraîche","Tanins fondus","Ample"],Finale:["Courte","Longue","Épicée","Minérale"]}
+const NOTES={
+accueil:["Le conseil du soir prend toute la largeur ; la bouteille et l’action se lisent de loin.","Les trois bouteilles urgentes sont visibles d’un coup, sans carrousel à faire glisser.","La cave, les alertes et les outils tiennent sur le même écran."],
+cave:["La liste reste affichée à gauche pendant que la fiche s’ouvre à droite : plus d’aller-retour.","La fiche garde la largeur du téléphone, donc la même mise en page.","« Déguster » reste toujours sous la main, en bas à droite."],
+scanner:["La caméra occupe le haut ; le vin reconnu s’affiche dessous sans la masquer.","En mode courses, la liste des vins scannés reste visible en permanence."],
+deguster:["Une seule feuille en deux colonnes : la note à gauche, les impressions à droite.","Tout se remplit sans défiler."]}
+const P=new URLSearchParams(location.search)
+const S={go:P.get("ecran")||"accueil",sens:P.get("sens")||"portrait",theme:P.get("theme")||"light",zoom:"fit",sel:0,fam:"",st:"",q:"",tab:"Résumé",dlg:false,rate:4,qty:1,cat:"Nez",tags:new Set(["Fruits noirs","Épices"]),shop:true}
+if(S.go==="deguster"){S.go="cave";S.dlg=true}
+const $=s=>document.querySelector(s),sum=(a,f)=>a.reduce((t,x)=>t+f(x),0)
+const pl=(n,w="bouteille")=>`${n} ${w}${n>1?"s":""}`,eur=n=>new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(n)
+const total=sum(W,w=>w.q),by=(k,v)=>sum(W.filter(w=>w[k]===v),w=>w.q)
+const urgent=[...W].sort((a,b)=>["overdue","soon","mature","too_young"].indexOf(a.s)-["overdue","soon","mature","too_young"].indexOf(b.s)||a.to-b.to)
+const glyph='<svg class="glyph" viewBox="0 0 30 64" aria-hidden="true"><use href="#btl" style="fill:var(--c)"/><rect x="6" y="34" width="18" height="16" rx="2"/></svg>'
+const gauge=(w,cls="",peak)=>{const a=Math.min(w.from,YEAR)-1,z=Math.max(w.to,YEAR)+1,x=y=>(y-a)/(z-a)*100,m=(w.to-w.from)*.3
+  return `<div class="track ${cls}" role="img" aria-label="Garde de ${w.from} à ${w.to}, nous sommes en ${YEAR}"><i style="left:${x(w.from)}%;width:${x(w.to)-x(w.from)}%"></i>${peak?`<i style="left:${x(w.from+m)}%;width:${x(w.to-m)-x(w.from+m)}%"></i>`:""}<b style="left:${x(YEAR)}%"></b></div>`}
+const advice=w=>w.s==="too_young"?`Encore trop jeune : à laisser vieillir jusqu’en ${w.from}.`:w.s==="overdue"?"C’est sa dernière année de garde : à ouvrir sans attendre.":w.s==="soon"?`Prêt à boire : à ouvrir d’ici ${w.to}.`:`Prêt à boire, et rien ne presse : il tient jusqu’en ${w.to}.`
+const split=()=>`<div class="split" aria-hidden="true">${Object.keys(FAM).map(k=>`<i data-c="${k}" style="width:${by("c",k)/total*100}%"></i>`).join("")}</div>`
+
+function accueil(){const t=urgent[0]
+return `<div class="home">
+<header class="wide hi"><p class="eyebrow">CE SOIR · VENDREDI 25 DÉCEMBRE</p><h1 class="h1">Qu’est-ce qu’on ouvre ?</h1></header>
+<section class="hero tonight wide" data-c="${t.c}"><div><span class="pill" data-s="${t.s}"><i></i>${ST[t.s]}</span><p class="name">${t.n}</p><p class="meta">${t.d}, ${t.v}</p><p class="meta">${FAM[t.c][0]}, ${pl(t.q)}, ${t.place.toLowerCase()}</p></div>${glyph}
+<div><p class="advice">${advice(t)}</p>${gauge(t)}<div class="years num"><span>Garde ${t.from}–${t.to}</span><span>Aujourd’hui ${YEAR}</span></div></div>
+<div class="acts"><button class="btn" data-taste="${t.id}">Ouvrir cette bouteille</button><button class="link" data-open="${t.id}">Voir la fiche</button><button class="link">Demander conseil</button></div></section>
+<section class="box sum" aria-label="Ma cave en un coup d’œil"><div><p class="big num">${total}<small>bouteilles, ${W.length} réf.</small></p><p class="val">Valeur d’achat<b class="num">${eur(sum(W,w=>w.q*w.p))}</b></p></div>${split()}<ul class="legend">${Object.keys(FAM).map(k=>`<li data-c="${k}"><i></i>${FAM[k][1]} <b>${by("c",k)}</b></li>`).join("")}</ul></section>
+<section class="alerts" aria-label="Alertes de garde">${["overdue","soon"].map(k=>`<button data-s="${k}" data-status="${k}"><b class="num">${by("s",k)}</b>${ST[k]}</button>`).join("")}</section>
+<section class="wide pr"><div class="head"><h2>À boire en priorité</h2><button class="link" data-go="cave">Tout voir</button></div><div class="prio">${urgent.slice(1,4).map(w=>`<button data-open="${w.id}" data-c="${w.c}" data-s="${w.s}"><em>${ST[w.s]}</em><strong>${w.n}</strong><span class="sub">${w.d}, ${w.v}</span><span class="sub">${pl(w.q)}</span>${gauge(w,"lite")}<span class="years sub num"><span>Garde</span><span>${w.from}–${w.to}</span></span></button>`).join("")}</div></section>
+<section class="wide ex"><div class="head"><h2>Explorer ma cave</h2></div><div class="tools">${[["Calendrier de garde","Quoi boire, et quand"],["Statistiques","Dépenses et valeur"],["Santé de la cave","Forces et manques"],["Atlas des régions","Vos badges"],["Quiz du sommelier","Sur vos bouteilles"],["Bingo des cépages","Au fil des dégustations"]].map(([a,b])=>`<button><strong>${a}</strong><span>${b}</span></button>`).join("")}</div></section>
+<section class="wide act"><div class="head"><h2>Derniers ajouts</h2></div><ul class="rows">${[8,6,9].map(i=>`<li><div>${W[i].n}<small>${W[i].d}, ${W[i].v}</small></div><span class="tag w">${W[i].q} bt.</span></li>`).join("")}</ul></section></div>`}
+
+const norm=s=>s.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase()
+const shown=()=>urgent.filter(w=>(!S.fam||w.c===S.fam)&&(!S.st||w.s===S.st)&&norm([w.n,w.d,w.ap].join(" ")).includes(norm(S.q)))
+function items(){const L=shown();if(L.length&&!L.some(w=>w.id===S.sel))S.sel=L[0].id
+return `<p class="count" aria-live="polite">${pl(L.length,"référence")}, ${pl(sum(L,w=>w.q))}<button class="link">Trier</button></p><div class="items">${L.map(w=>`<button class="item" data-sel="${w.id}" data-c="${w.c}" data-s="${w.s}" aria-current="${w.id===S.sel}">${glyph}<strong>${w.n}</strong><span class="q num">${w.q}</span><span class="sub">${w.d}, ${w.v}</span><em>${ST[w.s]}<span class="num">${w.from}–${w.to}</span></em></button>`).join("")||`<p class="none">Aucun vin ne correspond.<br><button class="link" data-clear>Effacer les filtres</button></p>`}</div>`}
+function fiche(){const w=W[S.sel],T=["Résumé","Stock","Dégustations","Historique"]
+const pane={Résumé:`<section><h3>Service et préparation</h3><div class="facts"><div><span>Service</span><b>${w.temp} °C</b></div><div><span>Carafage</span><b>${w.car}</b></div><div><span>Alcool</span><b>13 %</b></div></div></section><section><h3>Accords mets-vins</h3><ul class="pairs">${w.pairs.map(x=>`<li>${x}</li>`).join("")}</ul></section><section><h3>Origine et cépages</h3><dl class="kv"><dt>Producteur</dt><dd>${w.d}</dd><dt>Région</dt><dd>${w.region}, France</dd><dt>Cépages</dt><dd>${w.grapes}</dd></dl></section>`,
+Stock:`<section><h3>Emplacements et lots</h3><ul class="rows"><li><div>${w.place}<small>Achat du 12 mars 2025, ${eur(w.p)} par bouteille</small></div><b>${w.q} bt.</b></li></ul><div class="ctl" style="grid-template-columns:1fr 1fr"><button class="btn">Déplacer</button><button class="btn">Corriger</button></div></section>`,
+Dégustations:`<p class="sub">Aucune dégustation enregistrée.</p>`,
+Historique:`<section><h3>Mouvements de stock</h3><ul class="rows"><li><div>Achat<small>${w.place}, 12 mars 2025</small></div><b style="color:var(--ok)">+ ${w.q} bt.</b></li></ul></section>`}[S.tab]
+return `<div class="scroll"><section class="hero fhero" data-c="${w.c}"><div class="t"><div><span class="pill" data-s="${w.s}"><i></i>${ST[w.s]}</span><h2>${w.n}</h2><p class="meta">${w.d}, ${w.v}</p><p class="meta">${w.ap}, ${FAM[w.c][0].toLowerCase()}</p></div><span class="tile">${glyph}</span></div>${gauge(w,"",true)}<div class="years num"><span>Garde ${w.from}–${w.to}</span><span>Aujourd’hui ${YEAR}</span></div><p style="margin-top:10px">${advice(w)}</p></section>
+<div class="facts"><div><span>En stock</span><b>${w.q} bt.</b></div><div><span>Emplacement</span><b>${w.place}</b></div><div><span>Prix moyen</span><b>${eur(w.p)}</b></div></div>
+<div class="chips" style="margin:0 -24px 0 -20px;padding-left:20px" role="group" aria-label="Sections de la fiche">${T.map(t=>`<button data-tab="${t}" aria-pressed="${t===S.tab}">${t}</button>`).join("")}</div><div class="pane">${pane}</div></div>
+<div class="cta"><button class="btn">+ Achat</button><button class="btn pri" data-taste="${w.id}">Déguster</button></div>`}
+const chips=()=>`<button data-fam="" aria-pressed="${!S.fam}">Tous</button>`+Object.keys(FAM).map(k=>`<button data-fam="${k}" data-c="${k}" aria-pressed="${S.fam===k}"><i class="dot"></i>${FAM[k][0]}</button>`).join("")
+function cave(){const l=items()
+return `<div class="cave"><header class="top"><div><p class="eyebrow">VOTRE COLLECTION</p><h1 class="h1">Ma cave</h1></div><div class="seg coll" role="group" aria-label="Collection"><button aria-pressed="true">Vins</button><button aria-pressed="false">Spiritueux</button></div><button class="btn pri">+ Ajouter un vin</button>
+<div class="strip"><div class="hero"><p class="big num">${total}<small>bouteilles, ${W.length} réf.</small></p>${split()}</div>${["mature","soon","overdue"].map(k=>`<button data-s="${k}" data-st="${k}" aria-pressed="${S.st===k}"><b class="num">${by("s",k)}</b><span><i class="dot"></i>${{mature:"À maturité",soon:"Bientôt",overdue:"À boire vite"}[k]}</span></button>`).join("")}</div></header>
+<section class="list" aria-label="Bouteilles"><div class="find"><label><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0zM20 20l-4-4"/></svg><input type="search" id="q" placeholder="Nom, domaine…" aria-label="Rechercher dans ma cave" value="${S.q.replace(/"/g,"&quot;")}"></label><div class="chips" id="fams" role="group" aria-label="Type de vin">${chips()}</div></div><div id="items" style="display:contents">${l}</div><div class="cta"><button class="btn">Voir en 3D</button><button class="btn">Mes étagères</button></div></section>
+<section class="card" aria-label="Fiche de la bouteille">${shown().length?fiche():""}</section></div>`}
+
+function scanner(){const w=W[4]
+return `<div class="scan"><section class="cam" data-c="red"><h1>Scanner</h1><button class="btn">Lampe</button>${glyph}<div class="aim"></div><p>Cadrez le code-barres ou l’étiquette</p></section>
+<section class="found" aria-label="Vin reconnu"><div class="box hit" data-c="${w.c}">${glyph}<div><strong>${w.n}</strong><p class="sub">${w.d}, ${w.v}</p><span class="tag">Déjà en cave, ${pl(w.q)}</span></div><button class="btn pri" data-open="${w.id}">Voir la fiche</button></div>
+<div class="ways"><button class="btn">Chercher</button><button class="btn">À la main</button><button class="btn">Photo</button></div>
+<button class="sw" role="switch" aria-checked="${S.shop}" data-shop><span><strong>Mode courses</strong><br><span class="sub">Enchaîner plusieurs vins en magasin</span></span><i></i></button>
+${S.shop?`<div><div class="head"><h2>3 vins scannés</h2><button class="link">Enregistrer</button></div><ul class="rows">${[[4,"Déjà en cave",""],[6,"Déjà en cave",""]].map(([i,t,c])=>`<li><div>${W[i].n}<small>${W[i].d}, ${W[i].v}</small></div><span class="tag ${c}">${t}</span></li>`).join("")}<li><div>Côtes du Ventoux<small>Domaine Bastide, 2023</small></div><span class="tag w">En attente</span></li></ul></div>`:""}</section></div>`}
+
+function dialog(){const w=W[S.sel]
+return `<div class="scrim"><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="dt"><header><h2 id="dt">Déguster une bouteille</h2><p class="sub">${w.n}, ${w.d}, ${w.v}</p></header>
+<div class="cols"><div><div class="hero score"><span>Ma note</span><strong class="num">${S.rate*2}<small> / 10</small></strong><div class="stars" role="group" aria-label="Note en étoiles">${[1,2,3,4,5].map(i=>`<button data-rate="${i}" aria-label="${i*2} sur 10" aria-pressed="${i<=S.rate}">★</button>`).join("")}</div></div>
+<div><span class="lab">Bouteilles consommées</span><div class="step"><button data-qty="-1" aria-label="Moins">−</button><b class="num">${S.qty}</b><button data-qty="1" aria-label="Plus">+</button></div></div>
+<div><span class="lab">Lot et emplacement</span><p>${w.place}, ${pl(w.q)}</p><p class="sub">Il en restera ${w.q-S.qty} après cette dégustation.</p></div></div>
+<div><div><span class="lab">Notes de dégustation</span><div class="seg coll" style="width:100%" role="group" aria-label="Catégorie de notes">${Object.keys(TAGS).map(k=>`<button data-cat="${k}" aria-pressed="${k===S.cat}">${k}</button>`).join("")}</div></div><div class="wrap">${TAGS[S.cat].map(t=>`<button data-tag="${t}" aria-pressed="${S.tags.has(t)}">${t}</button>`).join("")}</div>
+<label><span class="lab">Mon impression</span><textarea rows="3" placeholder="En quelques mots…"></textarea></label><label><span class="lab">Accompagnement</span><input placeholder="Ex. Chèvre chaud, poisson grillé"></label></div></div>
+<footer><button class="btn" data-close>Annuler</button><button class="btn pri" data-close>Enregistrer la dégustation</button></footer></section></div>`}
+
+function draw(){
+  document.documentElement.dataset.theme=S.theme
+  const m=$("#main"),keep=S.last===S.go,old=keep?["#main",".items",".scroll","#fams"].map(s=>[s,$(s)?.scrollTop,$(s)?.scrollLeft]):[]
+  m.innerHTML={accueil,cave,scanner}[S.go]()
+  old.forEach(([s,t,l])=>{const e=$(s);if(e){e.scrollTop=t||0;e.scrollLeft=l||0}});if(!keep)m.scrollTop=0
+  S.last=S.go
+  $("#over").innerHTML=S.dlg?dialog():"";$(".app").inert=S.dlg
+  document.querySelectorAll(".tab").forEach(b=>b.dataset.go===S.go?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"))
+  document.querySelectorAll("[data-set] button").forEach(b=>b.setAttribute("aria-pressed",S[b.parentNode.dataset.set]===b.dataset.v))
+  $("#notes").innerHTML=[...NOTES[S.dlg?"deguster":S.go],...(S.sens==="paysage"?["À l’horizontale, la navigation passe dans un rail à gauche pour libérer la hauteur."]:[])].map(n=>`<li>${n}</li>`).join("")
+  fit()
+}
+function fit(){const t=$(".tablet"),land=S.sens==="paysage";t.classList.toggle("land",land)
+  if(document.body.classList.contains("plein")){$(".fit").style.cssText=t.style.transform="";return}
+  const[w,h]=land?[1320,840]:[840,1320],a=$(".table"),k=S.zoom==="reel"?1:Math.min(1,(a.clientWidth-40)/w,(Math.max(innerHeight,560)-40)/h)
+  t.style.transform=`scale(${k})`;$(".fit").style.cssText=`width:${w*k}px;height:${h*k}px`}
+// #plein : l’application seule ; le bouton Retour de la tablette ramène à la présentation.
+const plein=()=>{document.body.classList.toggle("plein",location.hash==="#plein");fit()}
+addEventListener("hashchange",plein);plein()
+addEventListener("resize",fit)
+addEventListener("keydown",e=>{if(e.key==="Escape"&&S.dlg){S.dlg=false;draw()}})
+document.addEventListener("input",e=>{if(e.target.id!=="q")return;S.q=e.target.value;$("#items").innerHTML=items();$(".card").innerHTML=shown().length?fiche():""})
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset
+  if(b.parentNode.dataset.set)S[b.parentNode.dataset.set]=d.v
+  else if(d.go){S.go=d.go;S.st=S.fam=S.q=""}
+  else if(d.status){S.go="cave";S.st=d.status;S.fam=S.q=""}
+  else if(d.open){S.go="cave";S.sel=+d.open;S.tab="Résumé";S.st=S.fam=S.q=""}
+  else if(d.sel){S.sel=+d.sel;S.tab="Résumé";const c=$(".scroll");if(c)c.scrollTop=0}
+  else if(d.taste){S.sel=+d.taste;S.dlg=true;S.qty=1}
+  else if("fam"in d)S.fam=S.fam===d.fam?"":d.fam
+  else if(d.st)S.st=S.st===d.st?"":d.st
+  else if("clear"in d)S.st=S.fam=S.q=""
+  else if(d.tab)S.tab=d.tab
+  else if(d.rate)S.rate=+d.rate
+  else if(d.qty)S.qty=Math.max(1,Math.min(W[S.sel].q,S.qty+ +d.qty))
+  else if(d.cat)S.cat=d.cat
+  else if(d.tag)S.tags.has(d.tag)?S.tags.delete(d.tag):S.tags.add(d.tag)
+  else if("shop"in d)S.shop=!S.shop
+  else if("close"in d)S.dlg=false
+  else return
+  draw()})
+draw()
+</script>
+</body>
+</html>

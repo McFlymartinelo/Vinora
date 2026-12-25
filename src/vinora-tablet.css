@@ -1,0 +1,234 @@
+/* Disposition tablette (maquette-tablette.html).
+   Seuil partagé avec src/shared/useTabletLayout.ts : ces règles ne concernent
+   ni les téléphones, ni les téléphones tenus à l’horizontale.
+   Vertical : onglets en bas. Horizontal : rail à gauche. */
+@media (min-width: 700px) and (min-height: 480px) {
+  /* ---------- Cadre : tout l’écran, plus de « téléphone » centré ---------- */
+  .aura-app > .aura-frame {
+    max-width: 1360px;
+    height: 100dvh;
+    min-height: 0;
+    margin-block: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .aura-frame > .aura-appbar { padding-inline: 24px; border-bottom: 0; }
+  .aura-frame > .aura-screen { padding-bottom: var(--aura-space-6); }
+
+  /* Les pages sans disposition dédiée gardent une largeur de lecture. */
+  .aura-screen > .aura-content { width: 100%; max-width: 688px; margin-inline: auto; padding-inline: 24px; }
+
+  .aura-frame > .aura-tabbar { padding: 8px 24px calc(14px + env(safe-area-inset-bottom)); }
+  .aura-frame .aura-tabbar__inner { max-width: 480px; margin-inline: auto; }
+  .aura-frame .aura-tab { flex: 1 1 0; flex-direction: row; gap: 9px; min-height: 52px; font-size: 14px; }
+  .aura-frame .aura-tab--cta { background: var(--aura-accent-solid); color: var(--aura-on-accent); }
+  .aura-frame .aura-tab--cta .aura-tab__icon { width: 26px; height: 26px; margin: 0; background: none; box-shadow: none; }
+  .aura-frame .aura-tab--cta .aura-tab__label { margin: 0; }
+
+  /* Notifications en haut : en bas, elles masqueraient les onglets et « Déguster ». */
+  .aura-notify-viewport[data-position] { inset: calc(12px + env(safe-area-inset-top)) 0 auto; width: min(460px, 100% - 48px); margin-inline: auto; }
+
+  /* ---------- Accueil ---------- */
+  .aura-screen > .aura-content.vinora-home {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    grid-auto-flow: dense;
+    align-items: stretch;
+    max-width: none;
+    gap: 22px var(--aura-space-4);
+  }
+
+  .vinora-home > *,
+  .vinora-home__col > * { grid-column: 1 / -1; min-width: 0; }
+
+  .vinora-home__col > .vinora-home__cave-section { grid-column: 1; grid-template-rows: auto 1fr; }
+  .vinora-home__cave { align-content: space-between; }
+
+  .vinora-home__col > .vinora-home__alerts { grid-column: 2; grid-template-columns: minmax(0, 1fr); }
+  .vinora-home__alerts button { padding-inline: var(--aura-space-5); }
+  .vinora-home__alerts strong { min-width: 1.1ch; font-size: 32px; }
+  .vinora-home__alerts span { font-size: var(--aura-text-body); }
+
+  .aura-card.vinora-home__tonight { padding: 26px 28px; }
+
+  .aura-card.vinora-home__tonight[data-color] {
+    grid-template-columns: minmax(0, 300px) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--aura-space-3) var(--aura-space-6);
+  }
+
+  .vinora-home__tonight[data-color] > * { grid-column: 1 / 3; }
+  .vinora-home__tonight .vinora-home__tonight-body { display: contents; }
+  .vinora-home__tonight-body > div { grid-column: 1 / 3; }
+  .vinora-home__tonight .vinora-home__tonight-bottle { grid-column: 3; grid-row: 1 / 5; width: 84px; height: 180px; margin-right: var(--aura-space-3); }
+  .vinora-home__tonight .vinora-dashboard__hero-name { margin-bottom: 6px; font-size: 36px; }
+  .vinora-home__tonight .aura-hero__meta { font-size: var(--aura-text-body); }
+  .vinora-home__tonight[data-color] > .aura-btn { grid-column: 1; min-height: 54px; }
+  .vinora-home__tonight[data-color] > .vinora-home__links { grid-column: 2 / -1; justify-content: flex-start; gap: var(--aura-space-5); margin: 0; }
+
+  /* Trois bouteilles visibles d’un coup ; les suivantes restent à portée de doigt. */
+  .vinora-home__rail { gap: var(--aura-space-3); margin-inline: 0; padding-inline: 0; scroll-padding-inline: 0; }
+  .vinora-home__rail .vinora-home__card { width: calc((100% - 2 * var(--aura-space-3)) / 3); }
+  .vinora-home__extras { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+  /* ---------- Ma cave : liste à gauche, fiche à droite ---------- */
+  .aura-frame > .aura-screen:has(> .vinora-cave-split) { overflow: hidden; padding-bottom: 0; }
+
+  .vinora-inventory.vinora-cave-split {
+    display: grid;
+    grid-template: "top top" auto "list card" minmax(0, 1fr) / 320px minmax(0, 1fr);
+    gap: 0;
+    height: 100%;
+  }
+
+  .vinora-cave-split__top {
+    grid-area: top;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 230px;
+    align-items: center;
+    gap: 14px var(--aura-space-5);
+    padding: 8px 24px var(--aura-space-4);
+    border-bottom: 1px solid var(--aura-line);
+  }
+
+  .vinora-cave-split__top .vinora-inventory__heading { display: contents; }
+  .vinora-cave-split__top .vinora-inventory__heading > div { grid-column: 1; grid-row: 1; }
+  .vinora-cave-split__top .vinora-collection-switch { grid-column: 2; grid-row: 1; }
+  .vinora-cave-split__top { grid-template-columns: auto minmax(180px, 230px) auto; justify-content: space-between; }
+  .vinora-cave-split__top .vinora-cave-stats { grid-column: 1 / -1; grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(0, 1fr)); }
+  .vinora-cave-split__top .vinora-cave-stats__hero { grid-column: auto; align-content: center; gap: 2px; padding: 12px 18px; border-radius: var(--aura-r-md); }
+  .vinora-cave-split__top .aura-hero__eyebrow { display: none; }
+  .vinora-cave-split__top .aura-hero__value { font-size: 30px; line-height: 1.1; white-space: nowrap; }
+  .vinora-cave-split__top .vinora-cave-stats__split { margin-top: 6px; }
+
+  .vinora-cave-split__list {
+    grid-area: list;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    border-right: 1px solid var(--aura-line);
+  }
+
+  .vinora-inventory .vinora-cave-split__list .vinora-cave-tools { position: static; flex: none; margin: 0; padding: var(--aura-space-3) 14px 0 24px; }
+  .vinora-cave-split__list .vinora-cave-tools .vinora-cave-chips { margin-inline: -24px -14px; padding-inline: 24px 14px; }
+  .vinora-cave-split__list .vinora-inventory__sub-actions { flex: none; min-height: 40px; padding: 6px 14px 6px 24px; }
+  .vinora-cave-split__items { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--aura-line); }
+  .vinora-cave-split__items > :is(.vinora-inventory__error, .aura-empty, .aura-stack) { margin: var(--aura-space-4) 14px var(--aura-space-4) 24px; }
+  .vinora-cave-split__items .vinora-cave-groups__title { margin: 0; padding: var(--aura-space-2) 14px var(--aura-space-2) 24px; }
+
+  .vinora-cave-split .vinora-cave-list { gap: 0; }
+  .vinora-cave-split .vinora-cave-card { border-width: 0 0 1px; border-radius: 0; background: transparent; }
+  .vinora-cave-split .vinora-cave-card::before { width: 5px; background: transparent; }
+  .vinora-cave-split .vinora-cave-card__main { min-height: 44px; padding-left: 24px; }
+  .vinora-cave-split .vinora-cave-card[data-selected] { background: var(--aura-accent-soft); }
+  .vinora-cave-split .vinora-cave-card[data-selected]::before { background: var(--aura-accent-solid); }
+
+  .vinora-cave-split__list > .vinora-cave-tiles { flex: none; padding: var(--aura-space-3) 14px 14px 24px; border-top: 1px solid var(--aura-line); }
+  .vinora-cave-split__list > .vinora-cave-tiles button { min-height: 52px; font-size: var(--aura-text-sm); white-space: nowrap; }
+
+  .vinora-cave-split__card { grid-area: card; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .vinora-cave-split__card > .aura-content { min-height: 100%; padding: var(--aura-space-4) 24px 0 20px; }
+  .vinora-cave-split__card > .vinora-fiche { grid-template-rows: auto auto auto 1fr auto; }
+  .vinora-cave-split__card .vinora-fiche__pane { align-content: start; }
+  .vinora-cave-split__card .vinora-fiche__cta { margin: 0 -24px 0 -20px; padding: var(--aura-space-3) 24px 14px 20px; border-top: 1px solid var(--aura-line); }
+  .vinora-cave-split__card .vinora-fiche__cta::before { content: none; }
+  .vinora-cave-split__card .vinora-fiche__cta .vinora-fiche__menu { flex: none; width: 54px; border: 1px solid var(--aura-line); border-radius: 50%; }
+
+  /* ---------- Scanner ---------- */
+  .aura-frame > .vinora-screen--scanner { padding-bottom: 0; }
+  .vinora-screen--scanner .vinora-scanner { background: var(--aura-bg); }
+  .vinora-screen--scanner .vinora-live { flex: 1.3 1 0; margin-inline: 24px; border-radius: var(--aura-r-xl); }
+  .vinora-screen--scanner .vinora-scanner__title { left: 48px; }
+  .vinora-screen--scanner .vinora-live__frame { inset: 76px 24% 130px; }
+  .vinora-screen--scanner .vinora-live__bottom { bottom: 22px; }
+  .vinora-screen--scanner .vinora-live__prompt { inset: 0; }
+
+  .vinora-screen--scanner .vinora-scanner__panel {
+    align-content: start;
+    max-height: 58%;
+    margin-top: 0;
+    padding: var(--aura-space-4) 24px;
+    border-radius: 0;
+  }
+
+  .vinora-shopping .vinora-shopping__items { margin-top: var(--aura-space-2); }
+
+  /* ---------- Dégustation : note à gauche, impressions à droite ---------- */
+  .aura-sheet.vinora-tasting-sheet { max-width: 712px; max-height: 94dvh; }
+  .vinora-tasting-sheet .vinora-form { grid-template: "note notes" auto "stock notes" 1fr / 270px minmax(0, 1fr); gap: var(--aura-space-4) var(--aura-space-6); }
+  .vinora-tasting-sheet .vinora-tasting-score { grid-area: note; }
+  .vinora-tasting-sheet .vinora-tasting-form__notes { grid-area: notes; display: grid; align-content: start; gap: var(--aura-space-4); min-width: 0; }
+  .vinora-tasting-sheet .vinora-tasting-form__stock { grid-area: stock; display: grid; align-content: start; gap: var(--aura-space-4); min-width: 0; }
+  .vinora-tasting-sheet .vinora-form > .aura-error-text { grid-column: 1 / -1; }
+}
+
+/* ---------- Horizontal : le rail remplace l’en-tête et la barre d’onglets ---------- */
+@media (min-width: 900px) and (min-height: 480px) and (orientation: landscape) {
+  .aura-app > .aura-frame {
+    display: grid;
+    grid-template: "logo main" auto "tabs main" minmax(0, 1fr) "account main" auto / 100px minmax(0, 1fr);
+  }
+
+  .aura-frame::before { content: ""; grid-area: 1 / 1 / -1 / 2; border-right: 1px solid var(--aura-line); }
+  .aura-frame > .aura-screen { grid-area: main; }
+
+  .aura-frame > .aura-appbar { display: contents; }
+  .aura-frame > .aura-appbar > .vinora-logo { grid-area: logo; justify-self: center; margin: calc(14px + env(safe-area-inset-top)) 0 0; }
+  .aura-frame > .aura-appbar .vinora-mark--appbar { height: 38px; }
+  .aura-frame > .aura-appbar > .aura-appbar__title { display: none; }
+  .aura-frame > .aura-appbar > .aura-row-flex { grid-area: account; justify-self: center; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+  .aura-frame > .aura-appbar .vinora-account { margin: 0; }
+
+  .aura-frame > .aura-tabbar { grid-area: tabs; align-self: center; padding: 0 10px; background: none; }
+  .aura-frame .aura-tabbar__inner { flex-direction: column; gap: var(--aura-space-2); padding: 0; border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .aura-frame .aura-tab { flex: none; flex-direction: column; gap: 3px; min-height: 66px; border-radius: var(--aura-r-lg); font-size: 13px; }
+
+  /* Accueil : ce soir et la cave à gauche, la suite à droite. */
+  .aura-screen > .aura-content.vinora-home { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 18px var(--aura-space-5); }
+  .vinora-home > .vinora-home__col { display: grid; grid-column: auto; gap: 18px; }
+  .vinora-home__col > .vinora-home__cave-section,
+  .vinora-home__col > .vinora-home__alerts { grid-column: 1 / -1; }
+  .vinora-home__col > .vinora-home__alerts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vinora-home > .vinora-home__col:only-of-type { grid-column: 1 / -1; }
+  .aura-card.vinora-home__tonight { padding: 22px 24px; }
+  .aura-card.vinora-home__tonight[data-color] { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; column-gap: var(--aura-space-4); }
+  .vinora-home__tonight .vinora-home__tonight-bottle { width: 66px; height: 140px; margin-right: 0; }
+  .vinora-home__tonight .vinora-dashboard__hero-name { font-size: 32px; }
+  .vinora-home__tonight[data-color] > .aura-btn { padding-inline: var(--aura-space-3); }
+  .vinora-home__tonight[data-color] > .vinora-home__links { gap: var(--aura-space-3); white-space: nowrap; }
+
+  /* Ma cave : le résumé tient sur la ligne du titre, la fiche passe sur deux colonnes. */
+  .vinora-inventory.vinora-cave-split { grid-template-columns: 360px minmax(0, 1fr); }
+  .vinora-cave-split__top { grid-template-columns: auto 178px minmax(0, 1fr) auto; gap: var(--aura-space-4); padding-block: 12px; }
+  .vinora-cave-split__top .aura-eyebrow { display: none; }
+  .vinora-cave-split__top .aura-h1 { margin: 0; font-size: 26px; white-space: nowrap; }
+  .vinora-cave-split__top .vinora-inventory__heading > .aura-btn { grid-column: 4; grid-row: 1; padding-inline: 14px; }
+  .vinora-cave-split__top .vinora-cave-stats { grid-column: 3; grid-row: 1; grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); }
+  .vinora-cave-split__top .vinora-cave-stats__hero { padding: 6px 12px; }
+  .vinora-cave-split__top .aura-hero__value { font-size: 22px; }
+  .vinora-cave-split__top .vinora-cave-stats__hero small { margin-left: 5px; font-size: 12px; }
+  .vinora-cave-split__top .vinora-cave-stats__split { height: 6px; margin-top: 2px; }
+  .vinora-cave-split__top .vinora-cave-stats__item { gap: 2px; padding: 6px 10px; }
+  .vinora-cave-split__top .vinora-cave-stats__item .aura-stat__value { font-size: 18px; }
+
+  .vinora-cave-split__card > .vinora-fiche {
+    grid-template: "hero tabs" auto "hero pane" auto "stats pane" auto ". pane" 1fr "cta cta" auto / minmax(0, 1.1fr) minmax(0, 1fr);
+    column-gap: 24px;
+    padding-inline: 24px;
+  }
+
+  .vinora-cave-split__card .vinora-fiche__hero { grid-area: hero; align-self: start; }
+  .vinora-cave-split__card .vinora-fiche__stats { grid-area: stats; align-self: start; }
+  .vinora-cave-split__card .vinora-fiche__tabs { grid-area: tabs; gap: 6px; margin: 0; padding-inline: 0; }
+  .vinora-cave-split__card .vinora-fiche__tabs button { padding-inline: 11px; }
+  .vinora-cave-split__card .vinora-fiche__pane { grid-area: pane; padding-bottom: var(--aura-space-4); }
+  .vinora-cave-split__card .vinora-fiche__cta { grid-area: cta; margin-inline: -24px; padding-inline: 24px; }
+
+  /* Scanner : la caméra à gauche, le vin reconnu à droite. */
+  .vinora-screen--scanner .vinora-scanner { flex-direction: row; }
+  .vinora-screen--scanner .vinora-live { flex: 1.35 1 0; margin: 14px 0 18px 24px; }
+  .vinora-screen--scanner .vinora-scanner__title { top: 32px; }
+  .vinora-screen--scanner .vinora-scanner__panel { flex: 1 1 0; max-height: none; }
+}
