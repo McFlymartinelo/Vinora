@@ -11,6 +11,7 @@ import {
 } from "../../aura/react"
 import { BackButton } from "../../BackButton"
 import { PushCard, usePush } from "../../aura/notify/react"
+import { playSound, setSoundsEnabled, soundsEnabled } from "../../shared/sounds"
 import { useOnboarding } from "../onboarding/OnboardingProvider"
 import "./profile.css"
 
@@ -62,6 +63,7 @@ export function ProfilePage({ onBack, onOpenCellarConfig, onOpenLocations, onOpe
   const [sheet, setSheet] = useState<ProfileSheet>(null)
   const [figures, setFigures] = useState<ProfileFigures>({ bottles: null, tastings: null, averageRatingTenths: null, locations: null, cellarType: null })
   const push = usePush()
+  const [soundsOn, setSoundsOn] = useState(soundsEnabled)
   const [passwords, setPasswords] = useState(EMPTY_PASSWORD)
   const [passwordBusy, setPasswordBusy] = useState(false)
   const [passwordError, setPasswordError] = useState<string | null>(null)
@@ -217,6 +219,13 @@ export function ProfilePage({ onBack, onOpenCellarConfig, onOpenLocations, onOpe
     }
   }
 
+  function toggleSounds() {
+    const next = !soundsOn
+    setSoundsEnabled(next)
+    setSoundsOn(next)
+    if (next) void playSound("toast")
+  }
+
   const pushOn = Boolean(push.status?.enabled && push.status?.subscribed)
   const tempNumber = Number(cellarTempC)
 
@@ -280,6 +289,14 @@ export function ProfilePage({ onBack, onOpenCellarConfig, onOpenLocations, onOpe
             value={push.status ? <Badge tone={pushOn ? "success" : "neutral"}>{pushOn ? "Activées" : "Désactivées"}</Badge> : undefined}
             onClick={() => setSheet("notifications")}
           />
+          <SettingRow
+            icon={<SoundGlyph />}
+            title="Sons"
+            hint="Bouchon et verres, sur cet appareil"
+            value={<Badge tone={soundsOn ? "success" : "neutral"}>{soundsOn ? "Activés" : "Désactivés"}</Badge>}
+            pressed={soundsOn}
+            onClick={toggleSounds}
+          />
         </div>
       </section>
 
@@ -300,6 +317,9 @@ export function ProfilePage({ onBack, onOpenCellarConfig, onOpenLocations, onOpe
 
       <button type="button" className="vinora-profile__logout" onClick={() => { setNotice(null); setSheet("signout") }}>Se déconnecter</button>
       <p className="aura-hint vinora-profile__tagline">VINORA · Votre cave, au bon moment.</p>
+      <p className="aura-hint vinora-profile__tagline">
+        Sons : extraits de <a href="https://commons.wikimedia.org/wiki/File:WWS_Sparklingwineopeningpouringandmakingatoast.ogg" target="_blank" rel="noreferrer">Work With Sounds / Technical Museum of Slovenia</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noreferrer">CC BY 4.0</a>.
+      </p>
 
       <Sheet
         open={sheet === "name"}
@@ -415,18 +435,20 @@ export function ProfilePage({ onBack, onOpenCellarConfig, onOpenLocations, onOpe
   )
 }
 
-function SettingRow({ icon, title, hint, value, onClick }: {
+function SettingRow({ icon, title, hint, value, pressed, onClick }: {
   icon: ReactNode
   title: string
   hint: string
   value?: ReactNode
+  /** Ligne qui bascule un réglage sur place, au lieu d'ouvrir un écran. */
+  pressed?: boolean
   onClick: () => void
 }) {
   return (
-    <button type="button" className="vinora-profile__row" onClick={onClick}>
+    <button type="button" className="vinora-profile__row" aria-pressed={pressed} onClick={onClick}>
       <span className="vinora-profile__row-icon" aria-hidden="true">{icon}</span>
       <span className="vinora-profile__row-body"><strong>{title}</strong><small>{hint}</small></span>
-      <span className="vinora-profile__row-value">{value}<i aria-hidden="true">›</i></span>
+      <span className="vinora-profile__row-value">{value}{pressed === undefined ? <i aria-hidden="true">›</i> : null}</span>
     </button>
   )
 }
@@ -500,6 +522,14 @@ function UserGlyph() {
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <circle cx="12" cy="8" r="4" />
       <path d="M4 21a8 8 0 0 1 16 0" />
+    </svg>
+  )
+}
+
+function SoundGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 10v4h3l5 4V6l-5 4H4ZM15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10" />
     </svg>
   )
 }

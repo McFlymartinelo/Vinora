@@ -4,6 +4,7 @@ import { Button, Input, Select, Textarea } from "../../aura/react"
 import { Sheet } from "../../shared/Sheet"
 import { clearIdempotencyKey, idempotencyKeyFor } from "../../shared/idempotency"
 import { announceInventoryChanged } from "../../shared/app-events"
+import { playSound } from "../../shared/sounds"
 
 interface StockPosition {
   id: number
@@ -125,6 +126,7 @@ export function TastingFormSheet({
       const result = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(typeof result.error === "string" ? result.error : "Impossible d’enregistrer cette dégustation.")
       clearIdempotencyKey(requestRef)
+      void playSound("cork")
       announceInventoryChanged()
       notify({ message: "Dégustation enregistrée et stock mis à jour.", tone: "success" })
       onSaved()

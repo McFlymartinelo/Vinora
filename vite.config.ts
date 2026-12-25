@@ -47,7 +47,7 @@ export default defineConfig({
       },
       workbox: {
         importScripts: ["push-sw.js"],
-        globPatterns: ["**/*.{js,css,html,svg,png,webmanifest,woff2}"],
+        globPatterns: ["**/*.{js,css,html,svg,png,webmanifest,woff2,mp3}"],
         // Les ressources OCR (~10 Mo) sont chargées à la demande, pas précachées.
         globIgnores: ["**/tesseract/**"],
         navigateFallback: "/offline.html",

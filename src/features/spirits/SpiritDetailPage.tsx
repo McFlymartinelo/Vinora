@@ -5,6 +5,7 @@ import { Sheet } from "../../shared/Sheet"
 import { BackButton } from "../../BackButton"
 import { clearIdempotencyKey, idempotencyKeyFor } from "../../shared/idempotency"
 import { announceInventoryChanged } from "../../shared/app-events"
+import { playSound } from "../../shared/sounds"
 import { formatAbvPercent, spiritFamilyLabel } from "../../../lib/spirits"
 import { ratingWord } from "../tastings/TastingFormSheet"
 import { GiftGlyph } from "./GiftGlyph"
@@ -111,6 +112,7 @@ export function SpiritDetailPage({
         throw new Error(typeof result.error === "string" ? result.error : "Impossible d’ouvrir cette bouteille.")
       }
       clearIdempotencyKey(openRequestRef)
+      void playSound("cork")
       announceInventoryChanged()
       notify({ message: "Bouteille scellée ouverte · niveau 100 %.", tone: "success" })
       onChanged()

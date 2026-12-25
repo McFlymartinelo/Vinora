@@ -4,6 +4,7 @@ import { Button, Input, Select } from "../../aura/react"
 import { Sheet } from "../../shared/Sheet"
 import { clearIdempotencyKey, idempotencyKeyFor } from "../../shared/idempotency"
 import { announceInventoryChanged } from "../../shared/app-events"
+import { playSound } from "../../shared/sounds"
 
 export function BottleExitSheet({
   open,
@@ -60,6 +61,7 @@ export function BottleExitSheet({
       const result = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(typeof result.error === "string" ? result.error : "Impossible d’enregistrer la sortie.")
       clearIdempotencyKey(requestRef)
+      if (reason === "drunk") void playSound("cork")
       announceInventoryChanged()
       notify({ message: `${quantity} bouteille${quantity === 1 ? "" : "s"} retirée${quantity === 1 ? "" : "s"} de la cave.`, tone: "success" })
       onSaved()

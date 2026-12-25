@@ -89,11 +89,17 @@ Référence : OnePlus Pad Lite 11", 600 à 800 px CSS de large en vertical selon
 | Mes spiritueux / Fiche spiritueux | Carte héro du bar, filtres par famille, liste avec stock scellé et niveau des bouteilles entamées ; fiche avec famille, âge, degré, fût, origine, prix et dégustations. | Ajouter un spiritueux, ouvrir une scellée ou déguster (niveau restant, note, moment). |
 | Dégustation | `Sheet` ou écran dédié selon la longueur : note de 0 à 10, commentaire et accompagnement facultatifs ; récapitulatif explicite avant décrémentation. |
 | Emplacements | Arbre lisible et filtrable, `ListRow` avec quantité ; formulaire léger, transfert avec origine/destination clairement affichées. |
-| Nouveau badge | Une annonce par badge, une seule fois : nouvelle région sur la carte de France tachée de vin, passage argent ou or dans un bandeau qui repart seul, collection en plein écran qui se remplit. Un toucher termine l’animation ; avec le mouvement réduit, l’état final s’affiche directement. Dans l’atlas, toucher la médaille d’une fiche ou un badge de collection débloqué rejoue l’animation. |
+| Nouveau badge | Une annonce par badge, une seule fois : nouvelle région sur la carte de France tachée de vin, passage argent ou or dans un bandeau qui repart seul, collection en plein écran qui se remplit. Un toucher termine l’animation ; avec le mouvement réduit, l’état final s’affiche directement. Dans l’atlas, toucher la médaille d’une fiche ou un badge de collection débloqué rejoue l’animation. Des verres trinquent quand la médaille apparaît. |
 | Alertes | Groupes « À déguster », « À surveiller », « Encore trop jeune » et « Dépassé », chaque ligne ouvrant la fiche et indiquant la raison. |
 | Conseiller | Une seule carte héro « L’accord idéal » (type de vin, explication, cépages), puis grille « À découvrir » avec badges « Pas dans votre cave » / « Déjà dans votre cave », puis liste séparée « Dans votre cave » classée avec mention, barre d’affinité, stock et statut. Liste d’envies locale sur l’appareil. Pas de boîte de dialogue façon assistant IA. |
 | Statistiques | Une vue par sujet avec période sélectionnable ; graphiques Chart.js sobres, accompagnés d’un tableau ou résumé accessible. Aucun graphique 3D ou décoratif. |
-| Profil / réglages | Profil Auth Aura, marge de fin de garde, fuseau, préférences de notification, `PushCard`, thème et procédure d’installation PWA. |
+| Profil / réglages | Profil Auth Aura, marge de fin de garde, fuseau, préférences de notification, `PushCard`, sons, thème et procédure d’installation PWA. |
+
+### Sons
+
+Deux sons seulement : un bouchon qui saute quand une bouteille est ouverte (dégustation, sortie « bue », spiritueux scellé), des verres qui trinquent pour un nouveau badge. Pas de son sur la navigation, les boutons ou les erreurs. Un son ne porte jamais une information à lui seul. Le réglage « Sons » du profil les coupe, appareil par appareil.
+
+`public/sounds/cork.mp3` et `toast.mp3` sont extraits de [Sparkling wine: opening, pouring and making a toast](https://commons.wikimedia.org/wiki/File:WWS_Sparklingwineopeningpouringandmakingatoast.ogg), prise de son Boštjan Troha, Work With Sounds / Technical Museum of Slovenia, CC BY 4.0 (découpés, filtrés, volume ajusté). La licence impose de garder le crédit affiché dans le profil.
 
 ## 7. Contenu du dashboard
 

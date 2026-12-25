@@ -11,10 +11,13 @@ import { AuthProvider } from "./aura/auth/react"
 import { NotifyProvider } from "./aura/notify/react"
 import { ThemeProvider } from "./aura/react"
 import { App } from "./App"
+import { installSounds } from "./shared/sounds"
 // En dernier : ces règles adaptent celles des écrans, importées par App.
 import "./vinora-tablet.css"
 
 const authClient = createHttpAuthClient({ baseUrl: "/api/auth" })
+
+installSounds()
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

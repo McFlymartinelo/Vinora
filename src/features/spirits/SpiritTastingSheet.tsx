@@ -4,6 +4,7 @@ import { Button, Select, Textarea } from "../../aura/react"
 import { Sheet } from "../../shared/Sheet"
 import { clearIdempotencyKey, idempotencyKeyFor } from "../../shared/idempotency"
 import { announceInventoryChanged } from "../../shared/app-events"
+import { playSound } from "../../shared/sounds"
 import { SPIRIT_TASTING_MOMENTS, formatAbvPercent } from "../../../lib/spirits"
 import { SpiritBottleGlyph } from "./SpiritBottleGlyph"
 import type { SpiritDetail } from "./spirit-types"
@@ -130,6 +131,7 @@ export function SpiritTastingSheet({
         throw new Error(typeof result.error === "string" ? result.error : "Impossible d’enregistrer cette dégustation.")
       }
       clearIdempotencyKey(requestRef)
+      if (source === "sealed") void playSound("cork")
       announceInventoryChanged()
       const message = source === "sealed"
         ? safePercent > 0

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type MouseEvent, type ReactNode, type RefObject } from "react"
 import { WINE_REGIONS } from "../../../lib/wine-regions"
 import { Button } from "../../aura/react"
+import { playSound } from "../../shared/sounds"
 import { BACK_LEVEL, useBackLayer } from "../../shared/useBackLayer"
 import { FRANCE_MAP_VIEWBOX, FRANCE_OUTLINE_PATH, projectLonLat } from "../statistics/france-map"
 import type { Celebration } from "./celebration-model"
@@ -35,11 +36,24 @@ type Animate = (selector: string, frames: Keyframe[], delay: number, duration: n
 
 /**
  * Joue la chorégraphie une fois au montage. Le rendu React est l'état final :
- * sans animation (mouvement réduit), l'écran est déjà complet.
+ * sans animation (mouvement réduit), l'écran est déjà complet. Les verres
+ * trinquent à `toastAt`, quand la médaille apparaît.
  */
-function useChoreography(root: RefObject<HTMLElement | null>, play: (animate: Animate, element: HTMLElement) => void) {
+function useChoreography(root: RefObject<HTMLElement | null>, toastAt: number, play: (animate: Animate, element: HTMLElement) => void) {
   const running = useRef<Animation[]>([])
   const playRef = useRef(play)
+  const toastTimer = useRef(0)
+
+  function toast() {
+    toastTimer.current = 0
+    void playSound("toast")
+  }
+
+  useEffect(() => {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    toastTimer.current = window.setTimeout(toast, reduced ? 0 : toastAt)
+    return () => window.clearTimeout(toastTimer.current)
+  }, [toastAt])
 
   useLayoutEffect(() => {
     const element = root.current
@@ -60,6 +74,10 @@ function useChoreography(root: RefObject<HTMLElement | null>, play: (animate: An
   return () => {
     const active = running.current.filter((animation) => animation.playState === "running")
     active.forEach((animation) => animation.finish())
+    if (active.length > 0 && toastTimer.current) {
+      window.clearTimeout(toastTimer.current)
+      toast()
+    }
     return active.length > 0
   }
 }
@@ -74,9 +92,10 @@ function shine(animate: Animate, delay: number) {
 
 /* ---------- Plein écran ---------- */
 
-function Stage({ celebration, last, onClose, onOpenAtlas, className, tone, play, children }: CelebrationViewProps & {
+function Stage({ celebration, last, onClose, onOpenAtlas, className, tone, toastAt, play, children }: CelebrationViewProps & {
   className: string
   tone?: string
+  toastAt: number
   play: (animate: Animate, element: HTMLElement) => void
   children: ReactNode
 }) {
@@ -91,7 +110,7 @@ function Stage({ celebration, last, onClose, onOpenAtlas, className, tone, play,
     dialog.focus({ preventScroll: true })
     return () => dialog.close()
   }, [])
-  const finish = useChoreography(ref, play)
+  const finish = useChoreography(ref, toastAt, play)
 
   // Un toucher pendant l'animation la termine, sans déclencher un bouton encore
   // invisible. `detail` vaut 0 au clavier et avec un lecteur d'écran.
@@ -183,7 +202,7 @@ function RegionMap(props: Of<"regions">) {
   }
 
   return (
-    <Stage {...props} className="vinora-fete--map" play={play}>
+    <Stage {...props} className="vinora-fete--map" toastAt={alone ? 1850 : 750} play={play}>
       <p className="vinora-fete__count"><span>Mon atlas</span><span><b className="aura-num">{unlockedCount}</b> / {WINE_REGIONS.length} régions</span></p>
       <div className="vinora-fete__art" aria-hidden="true">
         <svg viewBox={`0 0 ${FRANCE_MAP_VIEWBOX.width} ${FRANCE_MAP_VIEWBOX.height}`} className="vinora-fete__map">
@@ -258,7 +277,7 @@ function CollectionPour(props: Of<"collection">) {
   }
 
   return (
-    <Stage {...props} className="vinora-fete--pour" play={play}>
+    <Stage {...props} className="vinora-fete--pour" toastAt={2100} play={play}>
       <div className="vinora-fete__veil" aria-hidden="true" />
       <div className="vinora-fete__stream" aria-hidden="true" />
       <div className="vinora-fete__liquid" aria-hidden="true"><Wave back /><Wave /></div>
@@ -294,7 +313,7 @@ function TierBanner({ celebration, onClose, onOpenAtlas }: Of<"tier">) {
 
   useEffect(() => { closeRef.current = onClose })
 
-  useChoreography(ref, (animate) => {
+  useChoreography(ref, 1100, (animate) => {
     animate(".vinora-fete-banner__card", [{ transform: "translateY(-200%)" }, { transform: "none" }], 0, 650, SPRING)
     animate(".vinora-fete-banner__coin", [
       { transform: "rotateY(0deg) scale(1)" },
