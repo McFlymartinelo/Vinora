@@ -69,6 +69,7 @@ export function BottleDetailPage({
   id,
   revision,
   initialTasting = false,
+  embedded = false,
   locations,
   onBack,
   onEdit,
@@ -79,6 +80,8 @@ export function BottleDetailPage({
   revision: number
   /** Ouvre directement la feuille de dégustation (« Ouvrir cette bouteille » depuis l’Accueil). */
   initialTasting?: boolean
+  /** Affichée à côté de la liste (tablette) : pas de retour, le menu rejoint les actions. */
+  embedded?: boolean
   locations: Array<{ id: number; name: string; parentId: number | null }>
   onBack: () => void
   onEdit: (bottle: BottleDetail) => void
@@ -126,7 +129,7 @@ export function BottleDetailPage({
   if (loading) {
     return (
       <div className="aura-content vinora-bottle-detail" aria-busy="true">
-        <BackButton onClick={onBack} />
+        {embedded ? null : <BackButton onClick={onBack} />}
         <Skeleton width="42%" height={14} />
         <Skeleton width="72%" height={34} />
         <Skeleton height={128} />
@@ -139,7 +142,7 @@ export function BottleDetailPage({
   if (error || !bottle) {
     return (
       <div className="aura-content aura-stack">
-        <BackButton onClick={onBack} />
+        {embedded ? null : <BackButton onClick={onBack} />}
         <EmptyState title="Fiche indisponible" description={error ?? "Cette bouteille n’est plus disponible."} />
       </div>
     )
@@ -191,6 +194,10 @@ export function BottleDetailPage({
   ]
   const hasService = bottle.sommelierNote || (bottle.foodPairings && bottle.foodPairings.length > 0)
 
+  const menuButton = (
+    <button type="button" className="vinora-fiche__menu" aria-label="Plus d’actions" onClick={() => setMenuOpen(true)}>⋯</button>
+  )
+
   const guideSteps = onboarding.state?.steps
   const guideReady = Boolean(guideSteps?.cellar && guideSteps.bottle && guideSteps.placed)
 
@@ -211,10 +218,12 @@ export function BottleDetailPage({
           onSkip={onboarding.skip}
         />
       ) : null}
-      <div className="vinora-fiche__bar">
-        <BackButton onClick={onBack} />
-        <button type="button" className="vinora-fiche__menu" aria-label="Plus d’actions" onClick={() => setMenuOpen(true)}>⋯</button>
-      </div>
+      {embedded ? null : (
+        <div className="vinora-fiche__bar">
+          <BackButton onClick={onBack} />
+          {menuButton}
+        </div>
+      )}
 
       <Card variant="hero" className="vinora-fiche__hero" data-color={bottle.color}>
         <div className="vinora-fiche__hero-top">
@@ -401,6 +410,7 @@ export function BottleDetailPage({
       ) : null}
 
       <div className="vinora-fiche__cta">
+        {embedded ? menuButton : null}
         <button type="button" className="vinora-fiche__buy" aria-label="Ajouter un achat" onClick={() => setPurchaseOpen(true)}>
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           {bottle.quantityAvailable > 0 ? "Achat" : "Ajouter un achat"}

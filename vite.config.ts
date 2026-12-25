@@ -35,7 +35,7 @@ export default defineConfig({
         scope: "/",
         display: "standalone",
         display_override: ["standalone", "minimal-ui"],
-        orientation: "portrait",
+        orientation: "any",
         background_color: "#F6F2EA",
         theme_color: "#6E2337",
         categories: ["food", "lifestyle", "utilities"],

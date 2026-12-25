@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react"
 import { Badge, Button, Card, EmptyState, Input, Select } from "../../aura/react"
 import { Sheet } from "../../shared/Sheet"
+import { useTabletLayout } from "../../shared/useTabletLayout"
 import { scanCounts, type BottleColor, type ScanStatus, type ShoppingScan, type WineType } from "./shopping-model"
 
 const COLORS: Array<{ value: BottleColor; label: string }> = [
@@ -60,6 +61,7 @@ export function ShoppingSession({
   const [draft, setDraft] = useState<ShoppingScan | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [listOpen, setListOpen] = useState(false)
+  const tablet = useTabletLayout()
 
   useEffect(() => {
     setDraft(editing ? { ...editing } : null)
@@ -101,6 +103,59 @@ export function ShoppingSession({
     })
   }
 
+  const list = (
+    <>
+      {scans.length === 0 ? (
+        <EmptyState
+          title="Aucune bouteille pour l’instant"
+          description="Scanne un code-barres : chaque EAN reconnu apparaîtra ici. Tu pourras corriger les noms avant d’enregistrer."
+        />
+      ) : (
+        <ul className="vinora-shopping__items">
+          {scans.map((scan) => {
+            const status = STATUS[scan.status]
+            return (
+              <li key={scan.id} className="vinora-shopping__item">
+                <div className="vinora-shopping__item-main">
+                  <p className="vinora-shopping__item-title">
+                    {scan.name}
+                    {scan.count > 1 ? <span className="vinora-shopping__count">×{scan.count}</span> : null}
+                  </p>
+                  <p className="aura-muted vinora-shopping__item-sub">
+                    {[
+                      scan.ean ? `EAN ${scan.ean}` : null,
+                      scan.vintageYear ? String(scan.vintageYear) : "Sans millésime",
+                      scan.drinkFromYear && scan.drinkToYear ? `${scan.drinkFromYear}–${scan.drinkToYear}` : null,
+                    ].filter(Boolean).join(" · ")}
+                  </p>
+                  {scan.note ? <p className="aura-hint">{scan.note}</p> : null}
+                  {scan.error ? <p className="aura-error-text">{scan.error}</p> : null}
+                </div>
+                <Badge tone={status.tone}>{status.label}</Badge>
+                {scan.status !== "done" && scan.status !== "syncing" && scan.status !== "existing" ? (
+                  <div className="vinora-shopping__item-actions">
+                    <Button size="sm" variant="ghost" onClick={() => onEdit(scan)}>Corriger</Button>
+                    <Button size="sm" variant="ghost" onClick={() => onRemove(scan.id)}>Retirer</Button>
+                  </div>
+                ) : scan.status === "existing" ? (
+                  <div className="vinora-shopping__item-actions">
+                    <Button size="sm" variant="ghost" onClick={() => onRemove(scan.id)}>Retirer</Button>
+                  </div>
+                ) : null}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <div className="vinora-shopping__actions-row">
+        <Button size="sm" variant="ghost" onClick={onClearDone} disabled={counts.done === 0}>
+          Retirer les enregistrées
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => { setListOpen(false); onExit() }}>Terminer la session</Button>
+      </div>
+    </>
+  )
+
   return (
     <div className="vinora-shopping">
       <Card variant="soft" className="vinora-shopping__intro">
@@ -110,7 +165,11 @@ export function ShoppingSession({
             <span>bouteille{counts.bottles === 1 ? "" : "s"} scannée{counts.bottles === 1 ? "" : "s"}</span>
           </p>
           <Badge tone={online ? "success" : "warn"}>{online ? "En ligne" : "Hors-ligne"}</Badge>
-          <Button size="sm" variant="outline" onClick={() => setListOpen(true)}>Voir la liste</Button>
+          {tablet ? (
+            <Button size="sm" onClick={onSync} loading={syncing} disabled={toSend === 0 || !online}>Enregistrer {toSend}</Button>
+          ) : (
+            <Button size="sm" variant="outline" onClick={() => setListOpen(true)}>Voir la liste</Button>
+          )}
         </div>
         {!online ? (
           <p className="aura-hint" role="status">
@@ -120,8 +179,11 @@ export function ShoppingSession({
         {notice ? <p className="aura-hint vinora-shopping__notice" role="status">{notice}</p> : null}
       </Card>
 
+      {/* La place ne manque pas sur tablette : la liste reste sous les yeux. */}
+      {tablet ? list : null}
+
       <Sheet
-        open={listOpen && draft == null}
+        open={listOpen && draft == null && !tablet}
         onClose={() => setListOpen(false)}
         title="Session courses"
         description={`${scans.length} référence${scans.length === 1 ? "" : "s"} · ${counts.pending} en attente${counts.done > 0 ? ` · ${counts.done} enregistrée${counts.done === 1 ? "" : "s"}` : ""}${counts.existing > 0 ? ` · ${counts.existing} déjà en cave` : ""}`}
@@ -135,54 +197,7 @@ export function ShoppingSession({
           </>
         )}
       >
-        {scans.length === 0 ? (
-          <EmptyState
-            title="Aucune bouteille pour l’instant"
-            description="Scanne un code-barres : chaque EAN reconnu apparaîtra ici. Tu pourras corriger les noms avant d’enregistrer."
-          />
-        ) : (
-          <ul className="vinora-shopping__items">
-            {scans.map((scan) => {
-              const status = STATUS[scan.status]
-              return (
-                <li key={scan.id} className="vinora-shopping__item">
-                  <div className="vinora-shopping__item-main">
-                    <p className="vinora-shopping__item-title">
-                      {scan.name}
-                      {scan.count > 1 ? <span className="vinora-shopping__count">×{scan.count}</span> : null}
-                    </p>
-                    <p className="aura-muted vinora-shopping__item-sub">
-                      {[
-                        scan.ean ? `EAN ${scan.ean}` : null,
-                        scan.vintageYear ? String(scan.vintageYear) : "Sans millésime",
-                        scan.drinkFromYear && scan.drinkToYear ? `${scan.drinkFromYear}–${scan.drinkToYear}` : null,
-                      ].filter(Boolean).join(" · ")}
-                    </p>
-                    {scan.note ? <p className="aura-hint">{scan.note}</p> : null}
-                    {scan.error ? <p className="aura-error-text">{scan.error}</p> : null}
-                  </div>
-                  <Badge tone={status.tone}>{status.label}</Badge>
-                  {scan.status !== "done" && scan.status !== "syncing" && scan.status !== "existing" ? (
-                    <div className="vinora-shopping__item-actions">
-                      <Button size="sm" variant="ghost" onClick={() => onEdit(scan)}>Corriger</Button>
-                      <Button size="sm" variant="ghost" onClick={() => onRemove(scan.id)}>Retirer</Button>
-                    </div>
-                  ) : scan.status === "existing" ? (
-                    <div className="vinora-shopping__item-actions">
-                      <Button size="sm" variant="ghost" onClick={() => onRemove(scan.id)}>Retirer</Button>
-                    </div>
-                  ) : null}
-                </li>
-              )
-            })}
-          </ul>
-        )}
-        <div className="vinora-shopping__actions-row">
-          <Button size="sm" variant="ghost" onClick={onClearDone} disabled={counts.done === 0}>
-            Retirer les enregistrées
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => { setListOpen(false); onExit() }}>Terminer la session</Button>
-        </div>
+        {list}
       </Sheet>
 
       <Sheet

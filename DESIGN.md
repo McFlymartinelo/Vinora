@@ -50,9 +50,20 @@ Les valeurs colorimétriques personnalisées restent centralisées dans `src/vin
 - Dans **Ma cave**, une bascule **Vins / Spiritueux** (sans onglet supplémentaire) donne accès à la page **Mes spiritueux** : résumé du bar (scellées / entamées / cadeaux / valeur d’achat), recherche, filtres par famille et liste des références. La fiche spiritueux remplace la fenêtre de garde par l’âge, le degré, le fût et le niveau restant des bouteilles entamées ; la dégustation met à jour ce niveau. Un switch **« C’est un cadeau »** dans le formulaire d’ajout et de modification marque la référence (précisions facultatives « Offert par » et « Occasion ») ; un repère Cadeau apparaît dans la liste et la fiche, et la puce **Cadeaux** filtre le bar.
 - Navigation verticale ; défilement horizontal uniquement pour une liste de filtres/chips utile.
 
+### Tablette
+
+Référence : OnePlus Pad Lite 11", environ 800 × 1280 px CSS en vertical. Maquette : `maquette-tablette.html`. Styles : `src/vinora-tablet.css` ; seuil (700 px de large, 480 px de haut) partagé avec `src/shared/useTabletLayout.ts`.
+
+- **Vertical** : onglets en bas. **Horizontal** (dès 900 px) : rail à gauche avec logo, onglets et profil.
+- **Ma cave** : liste et fiche côte à côte, chacune avec son défilement. La première bouteille est ouverte d’office ; pas de vue Grille.
+- **Accueil** : « Ce soir » en pleine largeur, trois bouteilles prioritaires visibles ; deux colonnes à l’horizontale.
+- **Scanner** : caméra et panneau séparés ; en mode courses, la liste reste affichée.
+- **Dégustation** : note et stock à gauche, impressions à droite.
+- Les autres pages gardent une colonne de lecture centrée de 688 px maximum. Les téléphones, même à l’horizontale, gardent l’affichage mobile.
+
 ### Ordinateur
 
-- Même hiérarchie, palette, libellés et composants ; la navigation passe dans un rail ou une barre adaptée à la largeur.
+- Même hiérarchie, palette, libellés et composants ; la navigation passe dans un rail : c’est la disposition de la tablette horizontale, limitée à 1360 px.
 - Les listes peuvent s’élargir pour afficher davantage de métadonnées, sans forcer un tableau dense sur téléphone.
 - Un cadre de lecture reste centré ; les formulaires et fiches ne s’étirent pas sur toute la largeur du moniteur.
 
