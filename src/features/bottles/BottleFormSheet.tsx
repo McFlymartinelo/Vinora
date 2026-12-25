@@ -3,6 +3,7 @@ import { useNotify } from "../../aura/notify/react"
 import { Button, Input, Select, Textarea } from "../../aura/react"
 import { Sheet } from "../../shared/Sheet"
 import { announceInventoryChanged } from "../../shared/app-events"
+import { playSound } from "../../shared/sounds"
 import { useOnboarding } from "../onboarding/OnboardingProvider"
 
 export interface PhotoAsset {
@@ -222,6 +223,7 @@ export function BottleFormSheet({
       const result = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(typeof result.error === "string" ? result.error : "Impossible d’enregistrer la référence.")
       const bottleId = initial ? initial.id : Number(result.id)
+      if (payload.openingPurchase) playSound("shelf")
       announceInventoryChanged()
       notify({ message: initial ? "Référence mise à jour." : "Référence ajoutée à la cave.", tone: "success" })
       onSaved(bottleId)

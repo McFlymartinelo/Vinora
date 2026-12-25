@@ -223,7 +223,7 @@ export function ProfilePage({ onBack, onOpenCellarConfig, onOpenLocations, onOpe
     const next = !soundsOn
     setSoundsEnabled(next)
     setSoundsOn(next)
-    if (next) void playSound("toast")
+    if (next) playSound("toast")
   }
 
   const pushOn = Boolean(push.status?.enabled && push.status?.subscribed)
@@ -292,7 +292,7 @@ export function ProfilePage({ onBack, onOpenCellarConfig, onOpenLocations, onOpe
           <SettingRow
             icon={<SoundGlyph />}
             title="Sons"
-            hint="Bouchon et verres, sur cet appareil"
+            hint="Bouchon, verres et scanner, sur cet appareil"
             value={<Badge tone={soundsOn ? "success" : "neutral"}>{soundsOn ? "Activés" : "Désactivés"}</Badge>}
             pressed={soundsOn}
             onClick={toggleSounds}

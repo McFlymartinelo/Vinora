@@ -112,7 +112,7 @@ export function SpiritDetailPage({
         throw new Error(typeof result.error === "string" ? result.error : "Impossible d’ouvrir cette bouteille.")
       }
       clearIdempotencyKey(openRequestRef)
-      void playSound("cork")
+      playSound("cork")
       announceInventoryChanged()
       notify({ message: "Bouteille scellée ouverte · niveau 100 %.", tone: "success" })
       onChanged()

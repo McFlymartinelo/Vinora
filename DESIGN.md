@@ -97,9 +97,20 @@ Référence : OnePlus Pad Lite 11", 600 à 800 px CSS de large en vertical selon
 
 ### Sons
 
-Deux sons seulement : un bouchon qui saute quand une bouteille est ouverte (dégustation, sortie « bue », spiritueux scellé), des verres qui trinquent pour un nouveau badge. Pas de son sur la navigation, les boutons ou les erreurs. Un son ne porte jamais une information à lui seul. Le réglage « Sons » du profil les coupe, appareil par appareil.
+| Son | Moment | Origine |
+| --- | --- | --- |
+| `cork` | Une bouteille est ouverte : dégustation, sortie « bue », spiritueux scellé | Work With Sounds |
+| `shelf` | Des bouteilles entrent en cave : nouvelle référence avec stock, achat, spiritueux | Work With Sounds |
+| `scan` | Le scanner a lu un code-barres ou pris l’étiquette, en même temps que la vibration | Deux notes synthétisées |
+| `toast` | La médaille d’un nouveau badge apparaît | Work With Sounds |
+| `pour` | L’écran d’un badge de collection se remplit, juste avant `toast` | Pouring iced tea |
 
-`public/sounds/cork.mp3` et `toast.mp3` sont extraits de [Sparkling wine: opening, pouring and making a toast](https://commons.wikimedia.org/wiki/File:WWS_Sparklingwineopeningpouringandmakingatoast.ogg), prise de son Boštjan Troha, Work With Sounds / Technical Museum of Slovenia, CC BY 4.0 (découpés, filtrés, volume ajusté). La licence impose de garder le crédit affiché dans le profil.
+Pas de son sur la navigation, les boutons ou les erreurs. Un son ne porte jamais une information à lui seul. Le réglage « Sons » du profil les coupe, appareil par appareil.
+
+Les fichiers sont dans `public/sounds/`, découpés, filtrés et ajustés en volume :
+
+- [Work With Sounds](https://commons.wikimedia.org/wiki/File:WWS_Sparklingwineopeningpouringandmakingatoast.ogg) : prise de son Boštjan Troha, Technical Museum of Slovenia, CC BY 4.0. La licence impose de garder le crédit affiché dans le profil.
+- [Pouring iced tea](https://commons.wikimedia.org/wiki/File:Pouring_iced_tea.ogg) : chocoholic (PDSounds), domaine public.
 
 ## 7. Contenu du dashboard
 

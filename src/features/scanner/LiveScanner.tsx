@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Button } from "../../aura/react"
+import { playSound } from "../../shared/sounds"
 import { readBarcodeFromCanvas } from "./barcode-reader"
 import { bottleInsideFrame } from "./bottle-frame"
 import { evaluateFileQuality } from "./image-quality"
@@ -192,6 +193,7 @@ export function LiveScanner({ active, frozen, mode, busyMessage, successMessage,
           holdRef.current = null
           if (!repeated) {
             navigator.vibrate?.(40)
+            playSound("scan")
             callbacksRef.current.onBarcode(code)
           }
         }
@@ -221,6 +223,7 @@ export function LiveScanner({ active, frozen, mode, busyMessage, successMessage,
         return
       }
       navigator.vibrate?.(60)
+      playSound("scan")
       armedRef.current = false
       const type = blob.type || "image/jpeg"
       await callbacksRef.current.onPhoto(new File([blob], `vinora-etiquette-${Date.now()}.${type.includes("png") ? "png" : "jpg"}`, { type }))

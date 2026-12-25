@@ -131,7 +131,7 @@ export function SpiritTastingSheet({
         throw new Error(typeof result.error === "string" ? result.error : "Impossible d’enregistrer cette dégustation.")
       }
       clearIdempotencyKey(requestRef)
-      if (source === "sealed") void playSound("cork")
+      if (source === "sealed") playSound("cork")
       announceInventoryChanged()
       const message = source === "sealed"
         ? safePercent > 0

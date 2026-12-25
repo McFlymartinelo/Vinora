@@ -32,28 +32,40 @@ const IN = "cubic-bezier(.55,0,.9,.45)"
 const SPRING = "cubic-bezier(.34,1.46,.64,1)"
 const IN_OUT = "cubic-bezier(.65,0,.35,1)"
 
+/** Le vin atteint le bas de l'écran. */
+const POUR_AT = 200
+
 type Animate = (selector: string, frames: Keyframe[], delay: number, duration: number, easing: string, stagger?: number) => void
 
 /**
  * Joue la chorégraphie une fois au montage. Le rendu React est l'état final :
  * sans animation (mouvement réduit), l'écran est déjà complet. Les verres
- * trinquent à `toastAt`, quand la médaille apparaît.
+ * trinquent à `toastAt`, quand la médaille apparaît ; avec `pour`, on entend
+ * d'abord le vin couler.
  */
-function useChoreography(root: RefObject<HTMLElement | null>, toastAt: number, play: (animate: Animate, element: HTMLElement) => void) {
+function useChoreography(root: RefObject<HTMLElement | null>, toastAt: number, play: (animate: Animate, element: HTMLElement) => void, pour = false) {
   const running = useRef<Animation[]>([])
   const playRef = useRef(play)
   const toastTimer = useRef(0)
+  const stopPour = useRef(() => {})
 
   function toast() {
     toastTimer.current = 0
-    void playSound("toast")
+    playSound("toast")
   }
 
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     toastTimer.current = window.setTimeout(toast, reduced ? 0 : toastAt)
-    return () => window.clearTimeout(toastTimer.current)
-  }, [toastAt])
+    if (pour && !reduced) {
+      const pourTimer = window.setTimeout(() => { stopPour.current = playSound("pour") }, POUR_AT)
+      stopPour.current = () => window.clearTimeout(pourTimer)
+    }
+    return () => {
+      window.clearTimeout(toastTimer.current)
+      stopPour.current()
+    }
+  }, [toastAt, pour])
 
   useLayoutEffect(() => {
     const element = root.current
@@ -76,6 +88,7 @@ function useChoreography(root: RefObject<HTMLElement | null>, toastAt: number, p
     active.forEach((animation) => animation.finish())
     if (active.length > 0 && toastTimer.current) {
       window.clearTimeout(toastTimer.current)
+      stopPour.current()
       toast()
     }
     return active.length > 0
@@ -92,10 +105,11 @@ function shine(animate: Animate, delay: number) {
 
 /* ---------- Plein écran ---------- */
 
-function Stage({ celebration, last, onClose, onOpenAtlas, className, tone, toastAt, play, children }: CelebrationViewProps & {
+function Stage({ celebration, last, onClose, onOpenAtlas, className, tone, toastAt, pour, play, children }: CelebrationViewProps & {
   className: string
   tone?: string
   toastAt: number
+  pour?: boolean
   play: (animate: Animate, element: HTMLElement) => void
   children: ReactNode
 }) {
@@ -110,7 +124,7 @@ function Stage({ celebration, last, onClose, onOpenAtlas, className, tone, toast
     dialog.focus({ preventScroll: true })
     return () => dialog.close()
   }, [])
-  const finish = useChoreography(ref, toastAt, play)
+  const finish = useChoreography(ref, toastAt, play, pour)
 
   // Un toucher pendant l'animation la termine, sans déclencher un bouton encore
   // invisible. `detail` vaut 0 au clavier et avec un lecteur d'écran.
@@ -277,7 +291,7 @@ function CollectionPour(props: Of<"collection">) {
   }
 
   return (
-    <Stage {...props} className="vinora-fete--pour" toastAt={2100} play={play}>
+    <Stage {...props} className="vinora-fete--pour" toastAt={2100} pour play={play}>
       <div className="vinora-fete__veil" aria-hidden="true" />
       <div className="vinora-fete__stream" aria-hidden="true" />
       <div className="vinora-fete__liquid" aria-hidden="true"><Wave back /><Wave /></div>

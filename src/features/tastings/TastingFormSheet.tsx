@@ -126,7 +126,7 @@ export function TastingFormSheet({
       const result = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(typeof result.error === "string" ? result.error : "Impossible d’enregistrer cette dégustation.")
       clearIdempotencyKey(requestRef)
-      void playSound("cork")
+      playSound("cork")
       announceInventoryChanged()
       notify({ message: "Dégustation enregistrée et stock mis à jour.", tone: "success" })
       onSaved()

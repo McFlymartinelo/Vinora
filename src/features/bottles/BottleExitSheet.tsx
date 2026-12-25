@@ -61,7 +61,7 @@ export function BottleExitSheet({
       const result = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(typeof result.error === "string" ? result.error : "Impossible d’enregistrer la sortie.")
       clearIdempotencyKey(requestRef)
-      if (reason === "drunk") void playSound("cork")
+      if (reason === "drunk") playSound("cork")
       announceInventoryChanged()
       notify({ message: `${quantity} bouteille${quantity === 1 ? "" : "s"} retirée${quantity === 1 ? "" : "s"} de la cave.`, tone: "success" })
       onSaved()

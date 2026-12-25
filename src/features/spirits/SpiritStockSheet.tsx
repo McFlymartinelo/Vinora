@@ -4,6 +4,7 @@ import { Button, Input } from "../../aura/react"
 import { Sheet } from "../../shared/Sheet"
 import { clearIdempotencyKey, idempotencyKeyFor } from "../../shared/idempotency"
 import { announceInventoryChanged } from "../../shared/app-events"
+import { playSound } from "../../shared/sounds"
 import type { SpiritDetail } from "./spirit-types"
 
 export function SpiritStockSheet({
@@ -64,6 +65,7 @@ export function SpiritStockSheet({
         throw new Error(typeof result.error === "string" ? result.error : "Impossible d’ajouter du stock.")
       }
       clearIdempotencyKey(requestRef)
+      playSound("shelf")
       announceInventoryChanged()
       notify({ message: `${quantity} bouteille${quantity > 1 ? "s" : ""} scellée${quantity > 1 ? "s" : ""} ajoutée${quantity > 1 ? "s" : ""}.`, tone: "success" })
       onSaved()

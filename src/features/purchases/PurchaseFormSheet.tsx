@@ -5,6 +5,7 @@ import { Sheet } from "../../shared/Sheet"
 import { clearIdempotencyKey, idempotencyKeyFor } from "../../shared/idempotency"
 import { euroToCents } from "../../shared/money"
 import { announceInventoryChanged } from "../../shared/app-events"
+import { playSound } from "../../shared/sounds"
 
 interface LocationOption {
   id: number
@@ -81,6 +82,7 @@ export function PurchaseFormSheet({
       const result = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(typeof result.error === "string" ? result.error : "Impossible d’enregistrer cet achat.")
       clearIdempotencyKey(requestRef)
+      playSound("shelf")
       announceInventoryChanged()
       notify({ message: `${quantity} ${quantity === 1 ? "bouteille ajoutée" : "bouteilles ajoutées"} au stock.`, tone: "success" })
       onSaved()

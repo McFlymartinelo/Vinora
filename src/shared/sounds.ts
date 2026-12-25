@@ -1,5 +1,16 @@
-/** Extraits d'un enregistrement Work With Sounds (CC BY 4.0), crédité dans le profil. */
-const SOURCES = { cork: "/sounds/cork.mp3", toast: "/sounds/toast.mp3" } as const
+/** Origine et licence de chaque son : voir « Sons » dans DESIGN.md. */
+const SOURCES = {
+  /** Une bouteille est ouverte. */
+  cork: "/sounds/cork.mp3",
+  /** Une bouteille entre en cave. */
+  shelf: "/sounds/shelf.mp3",
+  /** Le scanner a lu un code ou pris l'étiquette. */
+  scan: "/sounds/scan.mp3",
+  /** Un badge apparaît. */
+  toast: "/sounds/toast.mp3",
+  /** Un badge de collection remplit l'écran. */
+  pour: "/sounds/pour.mp3",
+} as const
 
 export type SoundName = keyof typeof SOURCES
 
@@ -61,18 +72,31 @@ function load(audio: AudioContext, name: SoundName): Promise<AudioBuffer> {
   return buffer
 }
 
-/** Joue un son si c'est possible. Un son est un bonus : il n'échoue jamais. */
-export async function playSound(name: SoundName) {
+/**
+ * Joue un son si c'est possible, et renvoie de quoi l'arrêter en fondu.
+ * Un son est un bonus : il n'échoue jamais.
+ */
+export function playSound(name: SoundName): () => void {
   const audio = context
-  if (!audio || !soundsEnabled()) return
+  if (!audio || !soundsEnabled()) return () => {}
   const askedAt = performance.now()
-  try {
-    const buffer = await load(audio, name)
-    if (audio.state !== "running") await audio.resume()
-    if (document.hidden || performance.now() - askedAt > LATE_MS) return
-    const source = audio.createBufferSource()
-    source.buffer = buffer
-    source.connect(audio.destination)
-    source.start()
-  } catch { /* son indisponible */ }
+  const volume = audio.createGain()
+  let stopped = false
+
+  void (async () => {
+    try {
+      const buffer = await load(audio, name)
+      if (audio.state !== "running") await audio.resume()
+      if (stopped || document.hidden || performance.now() - askedAt > LATE_MS) return
+      const source = audio.createBufferSource()
+      source.buffer = buffer
+      source.connect(volume).connect(audio.destination)
+      source.start()
+    } catch { /* son indisponible */ }
+  })()
+
+  return () => {
+    stopped = true
+    volume.gain.setTargetAtTime(0, audio.currentTime, 0.04)
+  }
 }

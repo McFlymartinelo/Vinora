@@ -3,6 +3,7 @@ import { useNotify } from "../../aura/notify/react"
 import { Button, Input, Select, Switch, Textarea } from "../../aura/react"
 import { Sheet } from "../../shared/Sheet"
 import { announceInventoryChanged } from "../../shared/app-events"
+import { playSound } from "../../shared/sounds"
 import { SPIRIT_CATEGORIES, SPIRIT_CATEGORY_LABELS } from "../../../lib/spirits"
 import { GiftGlyph } from "./GiftGlyph"
 import type { SpiritDetail } from "./spirit-types"
@@ -120,6 +121,7 @@ export function SpiritFormSheet({
         throw new Error(typeof result.error === "string" ? result.error : "Impossible d’enregistrer le spiritueux.")
       }
       const spiritId = initial ? initial.id : Number(result.id)
+      if (!initial) playSound("shelf")
       announceInventoryChanged()
       notify({ message: initial ? "Spiritueux mis à jour." : "Spiritueux ajouté à votre bar.", tone: "success" })
       onSaved(spiritId)
