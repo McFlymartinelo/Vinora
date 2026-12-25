@@ -2,7 +2,7 @@
    Seuil partagé avec src/shared/useTabletLayout.ts : ces règles ne concernent
    ni les téléphones, ni les téléphones tenus à l’horizontale.
    Vertical : onglets en bas. Horizontal : rail à gauche. */
-@media (min-width: 700px) and (min-height: 480px) {
+@media (min-width: 600px) and (min-height: 450px) {
   /* ---------- Cadre : tout l’écran, plus de « téléphone » centré ---------- */
   .aura-app > .aura-frame {
     max-width: 1360px;
@@ -165,7 +165,7 @@
 }
 
 /* ---------- Horizontal : le rail remplace l’en-tête et la barre d’onglets ---------- */
-@media (min-width: 900px) and (min-height: 480px) and (orientation: landscape) {
+@media (min-width: 900px) and (min-height: 450px) and (orientation: landscape) {
   .aura-app > .aura-frame {
     display: grid;
     grid-template: "logo main" auto "tabs main" minmax(0, 1fr) "account main" auto / 100px minmax(0, 1fr);
@@ -231,4 +231,37 @@
   .vinora-screen--scanner .vinora-live { flex: 1.35 1 0; margin: 14px 0 18px 24px; }
   .vinora-screen--scanner .vinora-scanner__title { top: 32px; }
   .vinora-screen--scanner .vinora-scanner__panel { flex: 1 1 0; max-height: none; }
+}
+
+/* ---------- Petite tablette ou affichage agrandi ---------- */
+@media (min-width: 600px) and (max-width: 719px) and (min-height: 450px) {
+  .vinora-inventory.vinora-cave-split { grid-template-columns: 288px minmax(0, 1fr); }
+  .vinora-cave-split__top { column-gap: var(--aura-space-3); }
+  .vinora-cave-split__top .aura-eyebrow { white-space: nowrap; }
+  .vinora-cave-split__top .vinora-cave-stats__hero { padding-inline: 14px; }
+  .vinora-cave-split__top .vinora-cave-stats__hero small { margin-left: 6px; font-size: 12px; }
+  .vinora-cave-split__list > .vinora-cave-tiles button { gap: 6px; padding-inline: var(--aura-space-2); }
+  .vinora-cave-split__card .vinora-fiche__cta .aura-btn { padding-inline: var(--aura-space-3); }
+  .vinora-tasting-sheet .vinora-form { grid-template-columns: 240px minmax(0, 1fr); column-gap: var(--aura-space-4); }
+}
+
+@media (min-width: 900px) and (max-width: 1159px) and (min-height: 450px) and (orientation: landscape) {
+  .aura-app > .aura-frame { grid-template-columns: 88px minmax(0, 1fr); }
+
+  .aura-card.vinora-home__tonight[data-color] { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .vinora-home__tonight[data-color] > .aura-btn { grid-column: 1 / -1; }
+  .vinora-home__tonight[data-color] > .vinora-home__links { grid-column: 1 / -1; }
+  .vinora-home__tonight .vinora-home__tonight-bottle { width: 54px; height: 116px; }
+  .vinora-home__rail .vinora-home__card { width: calc((100% - var(--aura-space-3)) / 2); }
+  .vinora-home__extras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  /* La fiche redevient une seule colonne : deux seraient illisibles ici. */
+  .vinora-inventory.vinora-cave-split { grid-template-columns: 330px minmax(0, 1fr); }
+  .vinora-cave-split__top { column-gap: var(--aura-space-3); grid-template-columns: auto 160px minmax(0, 1fr) auto; }
+  .vinora-cave-split__top .vinora-cave-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .vinora-cave-split__top .vinora-cave-stats__hero { display: none; }
+  .vinora-cave-split__top .vinora-cave-stats__item { white-space: nowrap; }
+  .vinora-cave-split__card > .vinora-fiche {
+    grid-template: "hero" auto "stats" auto "tabs" auto "pane" 1fr "cta" auto / minmax(0, 1fr);
+  }
 }

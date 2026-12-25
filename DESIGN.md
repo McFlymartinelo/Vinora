@@ -52,7 +52,7 @@ Les valeurs colorimétriques personnalisées restent centralisées dans `src/vin
 
 ### Tablette
 
-Référence : OnePlus Pad Lite 11", environ 800 × 1280 px CSS en vertical. Maquette : `maquette-tablette.html`. Styles : `src/vinora-tablet.css` ; seuil (700 px de large, 480 px de haut) partagé avec `src/shared/useTabletLayout.ts`.
+Référence : OnePlus Pad Lite 11", 600 à 800 px CSS de large en vertical selon la taille d’affichage réglée sur la tablette. Maquette : `maquette-tablette.html`. Styles : `src/vinora-tablet.css` ; seuil (600 px de large, 450 px de haut) partagé avec `src/shared/useTabletLayout.ts`.
 
 - **Vertical** : onglets en bas. **Horizontal** (dès 900 px) : rail à gauche avec logo, onglets et profil.
 - **Ma cave** : liste et fiche côte à côte, chacune avec son défilement. La première bouteille est ouverte d’office ; pas de vue Grille.
